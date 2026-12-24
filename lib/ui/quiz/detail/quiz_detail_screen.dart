@@ -13,6 +13,7 @@ import 'package:quiz_monster/ui/quiz/detail/widgets/playable_frame.dart';
 import 'package:quiz_monster/ui/quiz/detail/widgets/quiz_detail_success_view.dart';
 import 'package:quiz_monster/ui/quiz/etc/liar/liar_screen.dart';
 import 'package:quiz_monster/ui/quiz/etc/reaction/reaction_rate_screen.dart';
+import 'package:quiz_monster/ui/quiz_settings/time/set_time_view_model.dart';
 
 class QuizDetailScreen extends ConsumerWidget {
   static String get routeName => 'quiz-detail';
@@ -21,6 +22,8 @@ class QuizDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // 문항 응답이 카운트다운보다 늦어도 설정 시간이 폐기되지 않게 한다.
+    ref.watch(timeViewModelProvider);
     final detailState = ref.watch(quizDetailViewModelProvider(qid));
     return DefaultLayout(
       needPadding: true,
@@ -75,6 +78,14 @@ class QuizDetailScreen extends ConsumerWidget {
       return ReactionRateScreen();
     }
     return QuizDetailSuccessView(
+      key: type == QuizType.image
+          ? ValueKey((
+              qid,
+              ref.watch(
+                quizRoundProvider.select((round) => round?.id),
+              ),
+            ))
+          : null,
       quiz: state.quiz,
       items: state.items,
     );

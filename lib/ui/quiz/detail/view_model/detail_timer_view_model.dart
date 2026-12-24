@@ -1,53 +1,57 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
-import 'package:quiz_monster/core/provider/selected_quiz_provider.dart';
-import 'package:quiz_monster/ui/quiz_settings/time/set_time_view_model.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
-final detailTimerViewModelProvider = NotifierProvider.autoDispose(
-  () => DetailTimerViewModel(),
-);
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:quiz_monster/ui/quiz_settings/time/set_time_view_model.dart';
+
+typedef DetailTimerKey = ({int? roundId, bool waitForImage});
+
+final detailTimerViewModelProvider = NotifierProvider.autoDispose
+    .family(
+      (DetailTimerKey key) => DetailTimerViewModel(key.waitForImage),
+    );
 
 class DetailTimerViewModel extends Notifier<int> {
-  int? timeToSec;
+  DetailTimerViewModel(this.waitForImage);
+
+  final bool waitForImage;
   Timer? _timer;
+
+  bool get isRunning => _timer?.isActive ?? false;
 
   @override
   int build() {
-    ref.onDispose(() {
-      stopTimer();
-    });
-    return restartTimer();
+    ref.onDispose(stopTimer);
+    final seconds = ref.read(timeViewModelProvider).inSeconds;
+    if (!waitForImage && seconds > 0) _schedule();
+    return seconds;
+  }
+
+  int resetTimer() {
+    stopTimer();
+    state = ref.read(timeViewModelProvider).inSeconds;
+    return state;
   }
 
   int restartTimer() {
-    // 기존 타이머 중지
-    stopTimer();
-    final selectedTime = ref.read(timeViewModelProvider);
-    final min = selectedTime.inMinutes.remainder(60);
-    final sec = selectedTime.inSeconds.remainder(60);
-    timeToSec = min * 60 + sec;
-
-    // 시간을 초기값으로 리셋
-    state = timeToSec!;
+    resetTimer();
     startTimer();
-
     return state;
   }
 
   void startTimer() {
-    _timer = Timer.periodic(Duration(seconds: 1), (timer) {
-      if (state > 0) {
-        state--;
-      } else {
-        _timer?.cancel();
-      }
+    if (isRunning || state <= 0) return;
+    _schedule();
+  }
+
+  void _schedule() {
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (state == 1) timer.cancel();
+      state--;
     });
   }
 
   void stopTimer() {
     _timer?.cancel();
+    _timer = null;
   }
 }

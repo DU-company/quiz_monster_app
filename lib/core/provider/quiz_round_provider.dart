@@ -26,12 +26,16 @@ class QuizRoundController extends Notifier<QuizRound?> {
   bool _continued = false;
   bool _playable = false;
   bool _exited = false;
+  final _displayedImages = <int>{};
+
+  int get displayedImageCount => _displayedImages.length;
 
   @override
   QuizRound? build() => null;
 
   void prepare(GameEntry entry) {
     _entry = entry;
+    _displayedImages.clear();
     state = null;
   }
 
@@ -60,6 +64,7 @@ class QuizRoundController extends Notifier<QuizRound?> {
       liars: liars,
     );
     _continued = _playable = _exited = false;
+    _displayedImages.clear();
     state = round;
 
     // 기존 일별 통계와 신규 이벤트는 각각 한 번만 전송한다.
@@ -91,6 +96,19 @@ class QuizRoundController extends Notifier<QuizRound?> {
     ref
         .read(interstitialAdViewModelProvider.notifier)
         .showBeforeStart(roundId: round.id, onContinue: proceed);
+  }
+
+  void imageDisplayed(int roundId, int index) {
+    if (state?.id != roundId ||
+        state?.type != QuizType.image ||
+        !_continued ||
+        _exited ||
+        index < 0) {
+      return;
+    }
+    if (!_displayedImages.add(index)) return;
+    // 실패나 미리 읽은 이웃을 제외하고 첫 표시만 시작 통계에 반영한다.
+    playable(roundId);
   }
 
   // 첫 조작 화면 통계는 뒤늦게 그려진 이전 판을 제외한다.

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +12,7 @@ import 'package:quiz_monster/data/models/quiz_detail_model.dart';
 import 'package:quiz_monster/data/models/quiz_model.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
 import 'package:quiz_monster/ui/quiz/detail/view_model/detail_timer_view_model.dart';
+import 'package:quiz_monster/ui/quiz/detail/view_model/image_load_view_model.dart';
 import 'package:quiz_monster/ui/quiz/detail/widgets/detail_app_bar.dart';
 import 'package:quiz_monster/ui/quiz/detail/widgets/exit_dialog.dart';
 import 'package:quiz_monster/ui/quiz/etc/fly/fly_screen.dart';
@@ -23,6 +26,20 @@ final showAnswerProvider = StateProvider.autoDispose<bool>(
 );
 
 final currentIndexProvider = StateProvider<int>((ref) => 0);
+
+typedef WarningSound = ({VoidCallback play, VoidCallback stop});
+
+final warningSoundProvider = Provider.autoDispose<WarningSound>((
+  ref,
+) {
+  final player = AudioPlayer();
+  ref.onDispose(player.dispose);
+  return (
+    play: () =>
+        unawaited(player.play(AssetSource('three_counts.mp3'))),
+    stop: () => unawaited(player.stop()),
+  );
+});
 
 class QuizDetailSuccessView extends ConsumerStatefulWidget {
   final QuizModel quiz;
@@ -40,37 +57,66 @@ class QuizDetailSuccessView extends ConsumerStatefulWidget {
 
 class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
     with SingleTickerProviderStateMixin {
-  final AudioPlayer player = AudioPlayer();
-  late AnimationController animationController;
+  late final AnimationController animationController;
+  late final int? _roundId;
+  bool _warned = false;
+  bool _moving = false;
+  bool _leaving = false;
+  bool _review = false;
+  int _sequence = 1;
+
+  bool get _isImage => widget.quiz.type == QuizType.image;
+  late final _timerProvider = detailTimerViewModelProvider((
+    roundId: _roundId,
+    waitForImage: _isImage,
+  ));
+  DetailTimerViewModel get _timer =>
+      ref.read(_timerProvider.notifier);
 
   @override
   void initState() {
-    final time = ref.read(timeViewModelProvider);
+    super.initState();
+    _roundId = ref.read(quizRoundProvider)?.id;
     animationController = AnimationController(
       vsync: this,
-      duration: time,
-    )..forward();
-    super.initState();
+      duration: ref.read(timeViewModelProvider),
+    );
+    if (!_isImage) {
+      animationController.forward();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _warnIfNeeded();
+      });
+    }
   }
 
   @override
   void dispose() {
     animationController.dispose();
-    player.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final showAnswer = ref.watch(showAnswerProvider);
     final currentIndex = ref.watch(currentIndexProvider);
-    final remainingSeconds = ref.watch(detailTimerViewModelProvider);
+    final remainingSeconds = ref.watch(_timerProvider);
     final pageController = ref.watch(pageControllerProvider);
     ref.watch(timeViewModelProvider);
+    ref.watch(warningSoundProvider);
+    ref.listen(_timerProvider, (_, seconds) {
+      if (seconds == 3) _warnIfNeeded();
+    });
 
-    if (!showAnswer && remainingSeconds == 3) {
-      playSound();
-    }
+    final attempt = (
+      roundId: _roundId,
+      index: currentIndex,
+      sequence: _sequence,
+    );
+    final imageState = _isImage && !_moving && !_leaving
+        ? ref.watch(imageLoadProvider(attempt))
+        : null;
+    final waiting =
+        imageState == ImageLoadState.waiting &&
+        ModalRoute.isCurrentOf(context) == true;
 
     return PopScope(
       canPop: false,
@@ -88,28 +134,31 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
             remainingSeconds: remainingSeconds,
             onBackPressed: onBackPressed,
           ),
-
-          /// Pass
           if (widget.quiz.type == QuizType.pass)
             PassQuizScreen(
               items: widget.items,
               pageController: pageController,
               remainingSeconds: remainingSeconds,
             ),
-
-          /// NoPass
-          if (widget.quiz.type == QuizType.image ||
-              widget.quiz.type == QuizType.question)
+          if (_isImage || widget.quiz.type == QuizType.question)
             NoPassQuizScreen(
               items: widget.items,
               remainingSeconds: remainingSeconds,
               pageController: pageController,
-              onNextPressed: onNextPressed,
-              onPrevPressed: onPrevPressed,
+              onNextPressed: () => _move(1),
+              onPrevPressed: () => _move(-1),
+              onPageChanged: _pageChanged,
               showAnswerPressed: showAnswerPressed,
+              imageAttempt: waiting ? _sequence : null,
+              onImageResult: waiting
+                  ? (ok) => _imageResult(attempt, ok)
+                  : null,
+              imageFailed: imageState == ImageLoadState.failed,
+              canReveal:
+                  !_moving &&
+                  (!_isImage || imageState == ImageLoadState.visible),
+              onReturnToList: _leave,
             ),
-
-          /// ETC
           if (widget.quiz.type == QuizType.fly)
             FlyScreen(
               showAnswerPressed: showAnswerPressed,
@@ -121,77 +170,145 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
     );
   }
 
-  void playSound() async {
-    await player.play(
-      AssetSource('three_counts.mp3'),
-    ); // 효과음 파일 추가 필요
+  void _imageResult(ImageAttempt attempt, bool success) {
+    if (!mounted ||
+        _leaving ||
+        _moving ||
+        ModalRoute.isCurrentOf(context) != true ||
+        _sequence != attempt.sequence ||
+        ref.read(currentIndexProvider) != attempt.index ||
+        ref.read(quizRoundProvider)?.id != attempt.roundId ||
+        ref.read(showAnswerProvider)) {
+      return;
+    }
+    final accepted = ref
+        .read(imageLoadProvider(attempt).notifier)
+        .resolve(success);
+    if (!accepted || !success) return;
+    final id = attempt.roundId;
+    if (id != null &&
+        ref.read(quizRoundProvider)?.quizId == widget.quiz.id) {
+      // 활성 문항의 첫 표시가 확정된 뒤에만 기록한다.
+      ref
+          .read(quizRoundProvider.notifier)
+          .imageDisplayed(id, attempt.index);
+    }
+    if (_review) return;
+    _timer.startTimer();
+    animationController.forward(from: 0);
+    _warnIfNeeded();
   }
 
-  void stopSound() {
-    player.stop();
+  void _warnIfNeeded() {
+    if (_leaving ||
+        _warned ||
+        !_timer.isRunning ||
+        ref.read(_timerProvider) != 3 ||
+        ref.read(showAnswerProvider)) {
+      return;
+    }
+    _warned = true;
+    ref.read(warningSoundProvider).play();
   }
 
-  void restartAnimation() {
-    animationController.reset();
-    animationController.forward();
-  }
-
-  void allStop() {
-    stopSound();
+  void _stop() {
+    ref.read(warningSoundProvider).stop();
     animationController.stop();
-    ref.read(detailTimerViewModelProvider.notifier).stopTimer();
-    ref.read(showAnswerProvider.notifier).state = false;
+    _timer.stopTimer();
   }
 
-  void onPrevPressed() {
-    ref.read(pageControllerProvider.notifier).previousPage();
-    allStop();
+  void _move(int direction) {
+    final next = ref.read(currentIndexProvider) + direction;
+    if (_moving ||
+        _leaving ||
+        next < 0 ||
+        next >= widget.items.length) {
+      return;
+    }
+    setState(() {
+      _moving = true;
+      _review = direction < 0;
+      _sequence++;
+    });
+    if (_isImage || _review) {
+      _stop();
+      ref.read(showAnswerProvider.notifier).state = false;
+      if (_isImage) {
+        _timer.resetTimer();
+        animationController.reset();
+        _warned = false;
+      }
+    } else {
+      onReplay();
+    }
+    final pages = ref.read(pageControllerProvider.notifier);
+    if (_review) {
+      pages.previousPage();
+    } else {
+      pages.nextPage();
+    }
   }
 
-  /// 파리가 몇 마리?
+  void _pageChanged(int index) {
+    if (_leaving) return;
+    _moving = false;
+    ref.read(currentIndexProvider.notifier).state = index;
+  }
+
   void onReplay() {
-    stopSound();
-    restartAnimation();
+    _stop();
+    _warned = false;
     ref.read(showAnswerProvider.notifier).state = false;
-    ref.read(detailTimerViewModelProvider.notifier).restartTimer();
-  }
-
-  void onNextPressed() {
-    onReplay();
-    ref.read(pageControllerProvider.notifier).nextPage();
+    _timer.restartTimer();
+    animationController.forward(from: 0);
+    _warnIfNeeded();
   }
 
   void showAnswerPressed() {
-    allStop();
+    if (_moving || _leaving) return;
+    if (_isImage) {
+      final attempt = (
+        roundId: _roundId,
+        index: ref.read(currentIndexProvider),
+        sequence: _sequence,
+      );
+      if (ref.read(imageLoadProvider(attempt)) !=
+          ImageLoadState.visible) {
+        return;
+      }
+    }
+    _stop();
     ref.read(showAnswerProvider.notifier).state = true;
   }
 
   void onBackPressed() {
-    final roundId = ref.read(quizRoundProvider)?.id;
+    if (_leaving || ModalRoute.isCurrentOf(context) != true) return;
     showDialog(
       context: context,
-      builder: (_) =>
-          ExitDialog(onTapConfirm: () => onTapConfirm(roundId)),
+      builder: (_) => ExitDialog(
+        onTapConfirm: () {
+          context.pop();
+          _leave();
+        },
+      ),
     );
   }
 
-  // pop
-  void onTapConfirm(int? roundId) {
+  void _leave() {
+    if (_leaving || !mounted) return;
+    setState(() => _leaving = true);
     final passEnded =
         widget.quiz.type == QuizType.pass &&
-        (ref.read(detailTimerViewModelProvider) <= 0 ||
+        (ref.read(_timerProvider) <= 0 ||
             ref.read(currentIndexProvider) >= widget.items.length);
-    // 패스 게임이 끝난 뒤의 이동은 중도 종료로 기록하지 않는다.
     if (!passEnded) {
-      ref.read(quizRoundProvider.notifier).exit(roundId);
+      // 종료 확인과 마지막 이미지 실패 후 목록 복귀는 완료로 기록하지 않는다.
+      ref.read(quizRoundProvider.notifier).exit(_roundId);
     }
-    // pop dialog
-    context.pop();
+    _stop();
     ref.read(showAnswerProvider.notifier).state = false;
     ref.read(levelProvider.notifier).state = null;
-    stopSound();
     ref.read(currentIndexProvider.notifier).state = 0;
-
     context.goNamed(QuizScreen.routeName);
   }
 }
