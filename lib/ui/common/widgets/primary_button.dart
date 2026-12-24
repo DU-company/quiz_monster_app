@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:quiz_monster/core/const/data.dart';
+import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 
 class PrimaryButton extends ConsumerWidget {
@@ -21,45 +23,36 @@ class PrimaryButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = ref.watch(themeServiceProvider);
-    final colors = theme.color;
-    final layout = theme.layout;
-    final fill = backgroundColor ?? colors.primary;
-    // 기존 빨간 화면에서도 같은 색의 실행 버튼 경계를 구분한다.
-    final onMatchingSurface =
-        Scaffold.maybeOf(context)?.widget.backgroundColor == fill;
+    final theme = ref.read(themeServiceProvider);
 
     return OutlinedButton(
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
-        minimumSize: Size(layout.touchTarget, layout.buttonHeight),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(layout.buttonRadius),
+          borderRadius: BorderRadius.circular(8),
         ),
-        padding: EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: layout.gap,
-        ),
-        textStyle: theme.typo.button,
-        backgroundColor: fill,
-        foregroundColor: foregroundColor ?? colors.onPrimary,
-        disabledBackgroundColor: colors.mutedSurface,
-        disabledForegroundColor: colors.subtext,
+        padding: const EdgeInsets.all(16.0),
+
+        /// Color
+        backgroundColor: backgroundColor ?? theme.color.secondary,
+        foregroundColor: foregroundColor ?? theme.color.onSecondary,
+        disabledBackgroundColor: theme.color.inactiveContainer,
+        disabledForegroundColor: theme.color.onInactiveContainer,
         side: BorderSide(
-          color:
-              borderColor ??
-              (onMatchingSurface
-                  ? colors.onPrimary
-                  : Colors.transparent),
+          color: borderColor ?? Colors.transparent,
+          width: 0.5,
         ),
+        splashFactory: InkSparkle.splashFactory,
       ),
-      child: child == null
-          ? Text(label, textAlign: TextAlign.center)
-          : Semantics(
-              label: label,
-              excludeSemantics: true,
-              child: child,
+      child:
+          child ??
+          Text(
+            label,
+            style: theme.typo.subtitle1.copyWith(
+              color: foregroundColor,
+              fontWeight: theme.typo.semiBold,
             ),
+          ),
     );
   }
 }

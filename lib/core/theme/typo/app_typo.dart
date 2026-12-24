@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:quiz_monster/core/theme/color/app_color.dart';
 import 'package:quiz_monster/core/theme/typo/typo.dart';
 
 class AppTypo {
@@ -7,29 +6,9 @@ class AppTypo {
   final Typo typo;
 
   /// Font Color
-  final AppColor colors;
-  Color get fontColor => colors.text;
+  final Color fontColor;
 
-  AppTypo({required this.typo, required this.colors});
-
-  late final TextStyle quizTitle = subtitle1.copyWith(
-    fontSize: 18,
-    fontWeight: semiBold,
-    color: colors.ink,
-  );
-  late final TextStyle quizSubtitle = body1.copyWith(
-    fontWeight: regular,
-    color: colors.subtext,
-  );
-  late final TextStyle number = headline1.copyWith(
-    fontFamily: 'Roboto',
-    fontWeight: FontWeight.w700,
-    color: colors.ink,
-  );
-  late final TextStyle button = subtitle1.copyWith(
-    fontWeight: semiBold,
-    color: colors.onPrimary,
-  );
+  AppTypo({required this.typo, required this.fontColor});
 
   /// Font Weight
   late FontWeight light = typo.light;

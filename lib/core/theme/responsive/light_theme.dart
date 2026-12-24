@@ -3,7 +3,6 @@ import 'package:quiz_monster/core/theme/app_theme.dart';
 import 'package:quiz_monster/core/theme/color/app_color.dart';
 import 'package:quiz_monster/core/theme/color/app_deco.dart';
 import 'package:quiz_monster/core/theme/color/palette.dart';
-import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/typo/app_typo.dart';
 import 'package:quiz_monster/core/theme/typo/typo.dart';
 
@@ -14,15 +13,7 @@ class LightTheme implements AppTheme {
   Brightness brightness = Brightness.light;
 
   @override
-  final AppLayout layout = const AppLayout();
-
-  @override
   AppColor color = AppColor(
-    canvas: Palette.white,
-    ink: Palette.ink,
-    mutedSurface: Palette.mutedSurface,
-    divider: Palette.divider,
-
     /// Surface
     surface: Palette.red,
     background: Palette.black.withValues(alpha: 0.55),
@@ -55,7 +46,10 @@ class LightTheme implements AppTheme {
   );
 
   @override
-  late AppTypo typo = AppTypo(typo: NotoSans(), colors: color);
+  late AppTypo typo = AppTypo(
+    typo: NotoSans(),
+    fontColor: color.text,
+  );
 
   @override
   AppDeco deco = AppDeco(

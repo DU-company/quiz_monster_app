@@ -1,18 +1,5 @@
 import 'package:flutter/material.dart';
 
-class AppLayout {
-  const AppLayout();
-
-  final double pagePadding = 20;
-  final double gap = 12;
-  final double quizRowHeight = 81;
-  final double quizIconSize = 40;
-  final double shortcutIconSize = 36;
-  final double touchTarget = 48;
-  final double buttonHeight = 58;
-  final double buttonRadius = 14;
-}
-
 abstract class Breakpoints {
   static const double mobile = 600;
   static const double tablet = 1000;
@@ -24,7 +11,12 @@ abstract class Breakpoints {
 extension LayoutExt on BuildContext {
   Size get screenSize => MediaQuery.of(this).size;
 
-  T layout<T>(T base, {T? mobile, T? tablet, T? desktop}) {
+  T layout<T>(
+    T base, {
+    T? mobile,
+    T? tablet,
+    T? desktop,
+  }) {
     if (screenSize.width < Breakpoints.mobile) {
       return mobile ?? base;
     } else if (screenSize.width < Breakpoints.tablet) {

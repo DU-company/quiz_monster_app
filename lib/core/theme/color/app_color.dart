@@ -1,12 +1,6 @@
 import 'package:flutter/material.dart';
 
 class AppColor {
-  /// 03 RED의 흰 바탕과 그 위에 쓰는 색상
-  final Color canvas;
-  final Color ink;
-  final Color mutedSurface;
-  final Color divider;
-
   /// Surface
   final Color surface;
   final Color background;
@@ -38,10 +32,6 @@ class AppColor {
   final Color onTertiary;
 
   const AppColor({
-    required this.canvas,
-    required this.ink,
-    required this.mutedSurface,
-    required this.divider,
     required this.surface,
     required this.background,
     required this.text,

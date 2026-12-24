@@ -7,9 +7,6 @@ abstract class Palette {
   static Color yellow = const Color(0xFFFEC85B);
 
   /// Achromatic color (무채색)
-  static const ink = Color(0xFF161616);
-  static const mutedSurface = Color(0xFFF4F4F2);
-  static const divider = Color(0xFFE8E8E5);
   static Color white = const Color(0xFFFFFFFF);
   static Color grey100 = const Color(0xFFFAFAFA);
   static Color grey150 = const Color(0xFFF5F5F5);

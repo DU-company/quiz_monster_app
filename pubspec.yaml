@@ -98,9 +98,6 @@ flutter:
 
   assets:
     - assets/img/
-    - assets/icons/quiz/
-    - assets/icons/mini/
-    - assets/icons/level/
     - assets/beep.mp3
     - assets/three_counts.mp3
     - .env
