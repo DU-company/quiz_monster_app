@@ -1,0 +1,136 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
+import 'package:quiz_monster/core/provider/selected_quiz_provider.dart';
+import 'package:quiz_monster/core/router/router_provider.dart';
+import 'package:quiz_monster/core/theme/theme_provider.dart';
+import 'package:quiz_monster/data/data_sources/quiz_statistics_data_source.dart';
+import 'package:quiz_monster/data/models/pagination_state.dart';
+import 'package:quiz_monster/ui/ad/ad_count_provider.dart';
+import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
+import 'package:quiz_monster/ui/ad/monetization_settings_provider.dart';
+import 'package:quiz_monster/ui/mini_game/throw_model.dart';
+import 'package:quiz_monster/ui/mini_game/throw_screen.dart';
+import 'package:quiz_monster/ui/mini_game/throw_sound.dart';
+import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
+import 'package:quiz_monster/ui/quiz/base/quiz_view_model.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../data/quiz_statistics_test.dart'
+    show FakeStatisticsSource, quiz;
+
+class _Catalog extends QuizViewModel {
+  _Catalog(this.initial);
+  final PaginationState initial;
+
+  @override
+  PaginationState build() => initial;
+}
+
+class _StartAd extends InterstitialAdViewModel {
+  int starts = 0;
+
+  @override
+  InterstitialStatus build() => InterstitialStatus.idle;
+
+  @override
+  void showBeforeStart({
+    required int roundId,
+    required VoidCallback onContinue,
+  }) {
+    starts++;
+    onContinue();
+  }
+}
+
+// 목록 로딩 표시가 계속 움직이므로 경로 전환에 필요한 프레임만 진행한다.
+Future<void> _transition(WidgetTester tester) async {
+  for (var frame = 0; frame < 9; frame++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+void main() {
+  for (final (label, catalog) in [
+    ('로딩', PaginationLoading()),
+    ('실패', PaginationError(message: '목록 오류')),
+    ('성공', PaginationSuccess(items: [quiz(1)])),
+  ]) {
+    testWidgets('목록 $label 중에도 두 게임을 바로 실행하고 퀴즈·광고 시작 없이 복귀한다', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      final stats = FakeStatisticsSource();
+      final ad = _StartAd();
+      final container = ProviderContainer(
+        overrides: [
+          throwSoundProvider.overrideWith(
+            (ref, game) => (play: (_) {}, stop: () {}),
+          ),
+          quizViewModelProvider.overrideWith(() => _Catalog(catalog)),
+          quizStatisticsDataSourceProvider.overrideWithValue(stats),
+          monetizationSettingsProvider.overrideWithValue(
+            const AsyncData({}),
+          ),
+          interstitialAdViewModelProvider.overrideWith(() => ad),
+        ],
+      );
+      addTearDown(container.dispose);
+      final selected = quiz(41);
+      container.read(selectedQuizProvider.notifier).state = selected;
+      final router = container.read(goRouterProvider);
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            theme: container.read(themeProvider),
+            routerConfig: router,
+          ),
+        ),
+      );
+      await _transition(tester);
+      expect(find.text('돌림판'), findsNothing);
+      expect(find.text('추첨볼'), findsNothing);
+      expect(find.byTooltip('다음 미니게임'), findsNothing);
+      for (final (name, screen, action, game) in [
+        ('주사위', DiceScreen, '굴리기', ThrowGame.dice),
+        ('윷 던지기', YutScreen, '던지기', ThrowGame.yut),
+      ]) {
+        await tester.tap(find.text(name));
+        await _transition(tester);
+        expect(find.byType(screen), findsOneWidget);
+        await tester.tap(find.text(action));
+        await tester.pump();
+        final model = throwModelProvider(game);
+        expect(container.read(model).phase, ThrowPhase.rolling);
+        if (game == ThrowGame.dice) {
+          await tester.pumpAndSettle();
+          expect(container.read(model).phase, ThrowPhase.settled);
+          await tester.tap(find.byTooltip('뒤로 가기'));
+        } else {
+          await tester.pump(const Duration(milliseconds: 100));
+          await tester.binding.handlePopRoute();
+        }
+        await _transition(tester);
+        expect(
+          find.byType(screen, skipOffstage: false),
+          findsNothing,
+        );
+        expect(container.exists(model), isFalse, reason: name);
+        expect(find.byType(QuizScreen), findsOneWidget);
+        expect(find.text(name).hitTestable(), findsOneWidget);
+        expect(container.read(quizViewModelProvider), same(catalog));
+        expect(container.read(selectedQuizProvider), same(selected));
+        expect(container.read(quizRoundProvider), isNull);
+        expect(stats.ids, isEmpty);
+        expect(ad.starts, 0);
+        expect(container.read(adCountProvider), 0);
+      }
+    });
+  }
+}

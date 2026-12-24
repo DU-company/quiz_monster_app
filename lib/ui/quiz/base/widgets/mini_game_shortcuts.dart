@@ -95,7 +95,7 @@ class _MiniGameShortcutsState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(inset, 21, inset, 15),
+          padding: EdgeInsets.fromLTRB(inset, 0, inset, 15),
           child: Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -235,6 +235,9 @@ class _MiniGameShortcutsState
       button: true,
       child: InkWell(
         onTap: item.onTap,
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: Colors.transparent,
+        hoverColor: Colors.transparent,
         borderRadius: BorderRadius.circular(theme.layout.gap),
         child: Column(
           mainAxisSize: MainAxisSize.min,

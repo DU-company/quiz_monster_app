@@ -48,6 +48,7 @@ dependencies:
   fluttertoast: ^8.2.11
   flutter_svg: ^2.2.3
   vector_graphics_compiler: ^1.1.19
+  vector_math: ^2.2.0
 
   # UX
   audioplayers: ^5.2.1
@@ -104,6 +105,10 @@ flutter:
     - assets/icons/quiz-default.svg
     - assets/icons/mini/
     - assets/icons/level/
+    - assets/dice_throw.mp3
+    - assets/yut_throw.mp3
+    - assets/wheel_spin.mp3
+    - assets/ball_draw.mp3
     - assets/beep.mp3
     - assets/three_counts.mp3
     - .env

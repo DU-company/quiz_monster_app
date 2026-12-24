@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:go_router/go_router.dart';
 import 'package:quiz_monster/core/provider/monetization_recorder_provider.dart';
 import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
@@ -13,6 +14,7 @@ import 'package:quiz_monster/ui/ad/banner_ad_view_model.dart';
 import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
 import 'package:quiz_monster/ui/common/layout/default_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
+import 'package:quiz_monster/ui/mini_game/throw_screen.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_view_model.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/mini_game_shortcuts.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/quiz_app_bar.dart';
@@ -25,24 +27,56 @@ final _homeStorage = Provider((ref) => PageStorageBucket());
 final _groupProvider = StateProvider((ref) => QuizGroup.guess);
 final _gridProvider = StateProvider((ref) => false);
 
+// 홈 상단만 고정하고 목록 끝의 반동은 기기 기본 동작을 유지한다.
+class _HomeScrollPhysics extends ScrollPhysics {
+  const _HomeScrollPhysics({super.parent});
+
+  @override
+  _HomeScrollPhysics applyTo(ScrollPhysics? ancestor) =>
+      _HomeScrollPhysics(parent: buildParent(ancestor));
+
+  @override
+  double applyBoundaryConditions(
+    ScrollMetrics position,
+    double value,
+  ) {
+    if (value < position.minScrollExtent) {
+      return const ClampingScrollPhysics().applyBoundaryConditions(
+        position,
+        value,
+      );
+    }
+    return super.applyBoundaryConditions(position, value);
+  }
+}
+
 class QuizScreen extends ConsumerStatefulWidget {
   static String get routeName => 'quiz';
 
-  const QuizScreen({
-    super.key,
-    this.candidate,
-    this.shortcuts = const [],
-  });
+  const QuizScreen({super.key, this.candidate, this.shortcuts});
   final QuizModel? candidate;
-
-  // 실행 경로가 준비된 게임만 순서대로 등록한다.
-  final List<MiniGameShortcut> shortcuts;
+  final List<MiniGameShortcut>? shortcuts;
 
   @override
   ConsumerState<QuizScreen> createState() => _QuizScreenState();
 }
 
 class _QuizScreenState extends ConsumerState<QuizScreen> {
+  List<MiniGameShortcut> get _shortcuts =>
+      widget.shortcuts ??
+      [
+        MiniGameShortcut(
+          label: '주사위',
+          asset: 'assets/icons/mini/dice.svg',
+          onTap: () => context.pushNamed(DiceScreen.routeName),
+        ),
+        MiniGameShortcut(
+          label: '윷 던지기',
+          asset: 'assets/icons/mini/yut.svg',
+          onTap: () => context.pushNamed(YutScreen.routeName),
+        ),
+      ];
+
   @override
   void initState() {
     super.initState();
@@ -104,11 +138,11 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
           bucket: ref.watch(_homeStorage),
           child: CustomScrollView(
             key: const PageStorageKey('quiz-home'),
+            physics: const _HomeScrollPhysics(),
             slivers: [
               QuizAppBar(items, loadFailed: state is PaginationError),
-              const SliverToBoxAdapter(child: QuizSlogan()),
               SliverToBoxAdapter(
-                child: MiniGameShortcuts(items: widget.shortcuts),
+                child: MiniGameShortcuts(items: _shortcuts),
               ),
               SliverToBoxAdapter(
                 child: Padding(

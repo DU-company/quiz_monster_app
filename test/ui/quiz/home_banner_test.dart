@@ -142,12 +142,19 @@ void main() {
         );
         expect(bounds.width, ad.size.width.toDouble());
         expect(bounds.height, ad.size.height.toDouble());
-        expect(original.bottom, lessThan(bounds.top));
+        final viewport = tester.getRect(
+          find.byType(CustomScrollView),
+        );
+        expect(viewport.bottom, lessThan(bounds.top));
         expect(tester.getRect(card), original);
         ad.loaded();
         await tester.pumpAndSettle();
         expect(tester.getRect(banner(ad)), bounds);
         expect(tester.getRect(card), original);
+        await tester.ensureVisible(card);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(card).bottom, lessThan(bounds.top));
+        expect(tester.getRect(banner(ad)), bounds);
         expect(requests, ['homeBanner']);
       },
     );

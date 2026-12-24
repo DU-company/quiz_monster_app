@@ -27,6 +27,11 @@ class QuizCategoryList extends ConsumerWidget {
         length: CATEGORIES.length,
         child: TabBar(
           key: const PageStorageKey('quiz-categories'),
+          splashFactory: NoSplash.splashFactory,
+          overlayColor: const WidgetStateProperty<Color?>.fromMap({
+            WidgetState.focused: null,
+            WidgetState.any: Colors.transparent,
+          }),
           isScrollable: true,
           tabAlignment: TabAlignment.start,
           padding: EdgeInsets.symmetric(

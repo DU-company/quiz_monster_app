@@ -1,5 +1,7 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -15,6 +17,7 @@ import 'package:quiz_monster/data/models/pagination_state.dart';
 import 'package:quiz_monster/data/models/quiz_model.dart';
 import 'package:quiz_monster/ui/ad/monetization_settings_provider.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_view_model.dart';
+import 'package:quiz_monster/ui/quiz/base/widgets/quiz_app_bar.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/quiz_card.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/start_quiz_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -55,9 +58,10 @@ Future<GoRouter> _pumpHome(
   WidgetTester tester,
   List<QuizModel> items, {
   double scale = 1,
+  Size size = const Size(320, 640),
   http.Client? iconClient,
 }) async {
-  tester.view.physicalSize = const Size(320, 640);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -103,7 +107,141 @@ Future<GoRouter> _pumpHome(
   return router;
 }
 
+Future<ByteData> _homePixels(WidgetTester tester) async {
+  final frame = tester.renderObject<RenderRepaintBoundary>(
+    find
+        .ancestor(
+          of: find.byType(CustomScrollView),
+          matching: find.byType(RepaintBoundary),
+        )
+        .first,
+  );
+  final data = await tester.runAsync(() async {
+    final image = await frame.toImage();
+    try {
+      return await image.toByteData();
+    } finally {
+      image.dispose();
+    }
+  });
+  return data!;
+}
+
 void main() {
+  testWidgets('카테고리와 미니게임 아이콘·라벨을 누르고 있어도 배경이 변하지 않는다', (
+    tester,
+  ) async {
+    await _pumpHome(tester, [_model(1, QuizGroup.guess, '국기 맞추기')]);
+    final tile = find.ancestor(
+      of: find.text('주사위'),
+      matching: find.byType(InkWell),
+    );
+    for (final target in [
+      find.text('맞추기'),
+      find.text('라이어 게임'),
+      find.descendant(of: tile, matching: find.byType(SvgPicture)),
+      find.text('주사위'),
+    ]) {
+      final before = await _homePixels(tester);
+      final press = await tester.startGesture(
+        tester.getCenter(target),
+      );
+      await tester.pump(const Duration(milliseconds: 120));
+      await tester.pump(const Duration(milliseconds: 160));
+      expect(
+        listEquals(
+          before.buffer.asUint8List(),
+          (await _homePixels(tester)).buffer.asUint8List(),
+        ),
+        isTrue,
+        reason: target.toString(),
+      );
+      await press.cancel();
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets(
+    'iPad에서 아래로 당겨도 빨간 헤더와 둥근 시트, 미니게임 위치가 유지된다',
+    (tester) async {
+      tester.view.padding = const FakeViewPadding(top: 24);
+      addTearDown(tester.view.resetPadding);
+      await _pumpHome(tester, [
+        for (var i = 1; i <= 12; i++)
+          _model(i, QuizGroup.guess, '퀴즈 제목 $i'),
+      ], size: const Size(744, 1133));
+      final title = find.text('QUIZ MONSTER');
+      final slogan = find.byType(QuizSlogan);
+      final menuOrigin = tester.getTopLeft(title);
+      final edge = find.byKey(const ValueKey('home-sheet-edge'));
+      final initial = tester.getTopLeft(edge);
+      final sloganOrigin = tester.getTopLeft(slogan);
+      final shortcuts = find.text('미니게임');
+      final shortcutsOrigin = tester.getTopLeft(shortcuts);
+      expect(menuOrigin.dy, greaterThanOrEqualTo(24));
+
+      final gesture = await tester.startGesture(
+        const Offset(360, 380),
+      );
+      await gesture.moveBy(const Offset(0, 40));
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, 160));
+      await tester.pump();
+      final pulled = tester.getTopLeft(edge);
+      expect(tester.getTopLeft(slogan), sloganOrigin);
+      expect(pulled, initial);
+      expect(tester.getTopLeft(shortcuts), shortcutsOrigin);
+      expect(tester.getTopLeft(title), menuOrigin);
+
+      final primary = ProviderScope.containerOf(
+        tester.element(title),
+        listen: false,
+      ).read(themeServiceProvider).color.primary;
+      final pixels = await _homePixels(tester);
+      // 왼쪽 여백 한 줄을 상태 표시줄부터 당겨진 시트 직전까지 검사한다.
+      final rgba = ((primary.toARGB32() << 8) | 0xff) & 0xffffffff;
+      final width = tester
+          .getSize(find.byType(CustomScrollView))
+          .width
+          .round();
+      for (var y = 0; y < pulled.dy.floor(); y++) {
+        expect(
+          pixels.getUint32((y * width + 4) * 4),
+          rgba,
+          reason: 'y=$y',
+        );
+      }
+      final edgeY = pulled.dy.ceil() + 2;
+      expect(pixels.getUint32((edgeY * width + 1) * 4), rgba);
+      expect(pixels.getUint32((edgeY * width + width - 2) * 4), rgba);
+      expect(
+        pixels.getUint32((edgeY * width + width ~/ 2) * 4),
+        0xffffffff,
+      );
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(edge), initial);
+      expect(tester.getTopLeft(title), menuOrigin);
+
+      // 목록 중간에서 시작한 드래그도 상단 경계를 넘지 않는다.
+      final scroll = await tester.startGesture(
+        const Offset(360, 550),
+      );
+      await scroll.moveBy(const Offset(0, -40));
+      await tester.pump();
+      await scroll.moveBy(const Offset(0, -200));
+      await tester.pump();
+      expect(tester.getTopLeft(edge).dy, lessThan(initial.dy));
+      await scroll.moveBy(const Offset(0, 440));
+      await tester.pump();
+      expect(tester.getTopLeft(edge), initial);
+      expect(tester.getTopLeft(shortcuts), shortcutsOrigin);
+      await scroll.up();
+      await tester.pumpAndSettle();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
   testWidgets('홈 두 줄 슬로건과 목록의 글자 크기를 유지하고 메뉴만 고정한다', (tester) async {
     await _pumpHome(tester, [
       for (var i = 1; i <= 12; i++)
@@ -132,6 +270,12 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text(slogan).hitTestable(), findsNothing);
+    expect(
+      tester
+          .getTopLeft(find.byKey(const ValueKey('home-sheet-edge')))
+          .dy,
+      48,
+    );
     expect(tester.getTopLeft(find.text('QUIZ MONSTER')), top);
     expect(find.byTooltip('찜한 퀴즈').hitTestable(), findsOneWidget);
     expect(find.byTooltip('환경설정').hitTestable(), findsOneWidget);
@@ -223,7 +367,7 @@ void main() {
     expect(requests, contains(_iconUrl));
     expectDefaultIcon(32);
     expect(tester.getSize(find.byType(QuizCard)).height, 96);
-    expect(find.text('미니게임'), findsNothing);
+    expect(find.text('미니게임'), findsOneWidget);
     expect(find.text('화면의 설명 3'), findsOneWidget);
     await tester.tap(find.byTooltip('카드형으로 보기'));
     await tester.pumpAndSettle();
@@ -297,7 +441,7 @@ void main() {
       tester.getTopLeft(find.byKey(const ValueKey(202))).dy,
     );
     await tester.drag(
-      find.byKey(const ValueKey(203)),
+      find.byType(CustomScrollView),
       const Offset(0, -420),
     );
     await tester.pumpAndSettle();

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/mini_game_shortcuts.dart';
 
@@ -68,10 +69,12 @@ void main() {
       await tester.tap(find.text(label));
     }
     expect(taps, [1, 2, 3, 4]);
+    await tester.tap(find.byType(SvgPicture).first);
+    expect(taps, [1, 2, 3, 4, 1]);
     await tester.drag(find.text('주사위'), const Offset(0, -65));
     await tester.pumpAndSettle();
     expect(home.offset, greaterThan(0));
-    expect(taps, hasLength(4));
+    expect(taps, hasLength(5));
   });
 
   testWidgets('5개는 쪽수와 버튼을 표시하고 마지막 쪽의 빈칸은 동작하지 않는다', (tester) async {
