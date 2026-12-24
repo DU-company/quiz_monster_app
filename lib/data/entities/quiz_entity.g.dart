@@ -9,6 +9,7 @@ part of 'quiz_entity.dart';
 QuizEntity _$QuizEntityFromJson(Map<String, dynamic> json) => QuizEntity(
       gameType: $enumDecodeNullable(_$QuizTypeEnumMap, json['game_type'],
           unknownValue: JsonKey.nullForUndefinedEnumValue),
+      iconPath: QuizEntity._readIconPath(json['icon_path']),
       quizGroup: $enumDecodeNullable(_$QuizGroupEnumMap, json['quiz_group'],
               unknownValue: QuizGroup.other) ??
           QuizGroup.other,
@@ -24,6 +25,7 @@ Map<String, dynamic> _$QuizEntityToJson(QuizEntity instance) =>
       'title': instance.title,
       'subTitle': instance.subTitle,
       'desc': instance.desc,
+      'icon_path': instance.iconPath,
       'game_type': _$QuizTypeEnumMap[instance.gameType],
       'quiz_group': _$QuizGroupEnumMap[instance.quizGroup]!,
     };

@@ -22,8 +22,13 @@ class QuizRepository {
     try {
       final resp = await quizDataSource.fetchQuiz();
       final items = resp
-          .map(QuizModel.fromEntity)
-          .where((quiz) => quiz.type != null)
+          .where((entity) => entity.gameType != null)
+          .map(
+            (entity) => QuizModel.fromEntity(
+              entity,
+              iconUrl: quizDataSource.iconUrl(entity.iconPath),
+            ),
+          )
           .toList();
       return PaginationSuccess(items: items);
     } catch (e) {

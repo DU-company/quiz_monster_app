@@ -6,6 +6,7 @@ class QuizModel {
   final String title;
   final String desc;
   final String subTitle;
+  final String? iconUrl;
   final QuizType? type;
   final QuizGroup group;
 
@@ -13,15 +14,20 @@ class QuizModel {
     required this.id,
     required this.title,
     required this.subTitle,
+    this.iconUrl,
     required this.desc,
     required this.type,
     required this.group,
   });
 
-  factory QuizModel.fromEntity(QuizEntity entity) => QuizModel(
+  factory QuizModel.fromEntity(
+    QuizEntity entity, {
+    String? iconUrl,
+  }) => QuizModel(
     id: entity.id,
     title: entity.title,
     subTitle: entity.subTitle,
+    iconUrl: iconUrl,
     desc: entity.desc,
     type: entity.gameType,
     group: entity.quizGroup,

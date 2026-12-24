@@ -2,10 +2,14 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:quiz_monster/core/router/router_provider.dart';
+import 'package:quiz_monster/core/service/quiz_icon_cache.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/data/models/pagination_state.dart';
@@ -29,9 +33,24 @@ class _NoAd extends BannerAdViewModel {
   BannerAd? build() => null;
 }
 
-QuizModel _model(int id, QuizGroup group, String title) => QuizModel(
+const _iconUrl =
+    'https://example.org/storage/v1/object/public/quiz-icons/'
+    '00000000-0000-4000-8000-000000000001.svg';
+
+Finder get _cardIcon => find.descendant(
+  of: find.byType(QuizCard),
+  matching: find.byType(SvgPicture),
+);
+
+QuizModel _model(
+  int id,
+  QuizGroup group,
+  String title, {
+  String? iconUrl,
+}) => QuizModel(
   id: id,
   title: title,
+  iconUrl: iconUrl,
   subTitle: '화면의 설명 $id',
   desc: '',
   type: QuizType.question,
@@ -42,6 +61,7 @@ Future<GoRouter> _pumpHome(
   WidgetTester tester,
   List<QuizModel> items, {
   double scale = 1,
+  http.Client? iconClient,
 }) async {
   tester.view.physicalSize = const Size(320, 640);
   tester.view.devicePixelRatio = 1;
@@ -53,11 +73,16 @@ Future<GoRouter> _pumpHome(
   final messenger = tester.binding.defaultBinaryMessenger;
   messenger.setMockMethodCallHandler(toast, (_) async => true);
   addTearDown(() => messenger.setMockMethodCallHandler(toast, null));
+  if (iconClient != null) addTearDown(iconClient.close);
 
   final container = ProviderContainer(
     overrides: [
       quizViewModelProvider.overrideWith(() => _Catalog(items)),
       bannerAdViewModelProvider.overrideWith(_NoAd.new),
+      if (iconClient != null)
+        quizIconCacheProvider.overrideWithValue(
+          QuizIconCache(client: iconClient),
+        ),
     ],
   );
   final router = container.read(goRouterProvider);
@@ -147,12 +172,66 @@ void main() {
     }
   });
 
-  testWidgets('카드형과 목록형이 찜을 공유하고 마지막 해제 후 홈에 복귀한다', (tester) async {
-    await _pumpHome(tester, [_model(3, QuizGroup.guess, '인물 맞추기')]);
+  testWidgets('홈에서 받은 주제 아이콘을 찜에서 다시 요청하지 않는다', (tester) async {
+    final requests = <String>[];
+    await _pumpHome(
+      tester,
+      [_model(300, QuizGroup.guess, '새 퀴즈', iconUrl: _iconUrl)],
+      iconClient: MockClient((request) async {
+        requests.add(request.url.toString());
+        return http.Response(
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
+          '<circle cx="12" cy="12" r="8"/></svg>',
+          200,
+          headers: {'content-type': 'image/svg+xml'},
+        );
+      }),
+    );
+    void expectRemoteIcon() {
+      expect(requests, [_iconUrl]);
+      expect(
+        tester.widget<SvgPicture>(_cardIcon).bytesLoader,
+        isNot(isA<SvgAssetLoader>()),
+      );
+    }
+
+    expectRemoteIcon();
+    await tester.tap(find.byTooltip('찜하기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('찜한 퀴즈'));
+    await tester.pumpAndSettle();
+    expect(find.text('내가 찜한 퀴즈 1개'), findsOneWidget);
+    expectRemoteIcon();
+  });
+
+  testWidgets('아이콘이 404여도 목록·카드·찜에서 기본 그림과 찜·시작 동작을 유지한다', (
+    tester,
+  ) async {
+    final requests = <String>[];
+    await _pumpHome(
+      tester,
+      [_model(3, QuizGroup.guess, '인물 맞추기', iconUrl: _iconUrl)],
+      iconClient: MockClient((request) async {
+        requests.add(request.url.toString());
+        return http.Response('Not found', 404);
+      }),
+    );
+    void expectDefaultIcon(double size) {
+      expect(
+        tester.widget<SvgPicture>(_cardIcon).bytesLoader,
+        const SvgAssetLoader('assets/icons/quiz-default.svg'),
+      );
+      expect(tester.getSize(_cardIcon), Size.square(size));
+    }
+
+    expect(requests, contains(_iconUrl));
+    expectDefaultIcon(32);
+    expect(tester.getSize(find.byType(QuizCard)).height, 96);
     expect(find.text('미니게임'), findsNothing);
     expect(find.text('화면의 설명 3'), findsOneWidget);
     await tester.tap(find.byTooltip('카드형으로 보기'));
     await tester.pumpAndSettle();
+    expectDefaultIcon(36);
     expect(
       tester.widget<QuizCard>(find.byType(QuizCard)).grid,
       isTrue,
@@ -175,9 +254,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('내가 찜한 퀴즈 1개'), findsOneWidget);
     expect(find.text('맞추기'), findsOneWidget);
+    expectDefaultIcon(32);
     await tester.tap(find.text('인물 맞추기'));
     await tester.pumpAndSettle();
     expect(find.byType(StartQuizDialog), findsOneWidget);
+    expect(
+      tester
+          .widget<StartQuizDialog>(find.byType(StartQuizDialog))
+          .model
+          .iconUrl,
+      _iconUrl,
+    );
     await tester.tap(find.text('닫기'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('찜 해제'));

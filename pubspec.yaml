@@ -34,6 +34,7 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
 
   # API
+  http: ^1.6.0
   supabase_flutter: ^2.8.3
   json_annotation: ^4.9.0
 
@@ -46,6 +47,7 @@ dependencies:
   cached_network_image: ^3.4.1
   fluttertoast: ^8.2.11
   flutter_svg: ^2.2.3
+  vector_graphics_compiler: ^1.1.19
 
   # UX
   audioplayers: ^5.2.1

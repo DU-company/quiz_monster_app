@@ -13,6 +13,12 @@ class QuizEntity {
   final String subTitle;
   final String desc;
 
+  @JsonKey(name: 'icon_path', fromJson: _readIconPath)
+  final String? iconPath;
+
+  static String? _readIconPath(Object? value) =>
+      value is String ? value : null;
+
   @JsonKey(
     name: 'game_type',
     unknownEnumValue: JsonKey.nullForUndefinedEnumValue,
@@ -27,6 +33,7 @@ class QuizEntity {
 
   const QuizEntity({
     this.gameType,
+    this.iconPath,
     required this.quizGroup,
     required this.id,
     required this.title,

@@ -15,6 +15,17 @@ class QuizDataSource {
 
   QuizDataSource(this.supabase);
 
+  // 관리자에서 발급한 버킷 루트의 UUID v4 파일명만 허용한다.
+  static final _iconFile = RegExp(
+    r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-'
+    r'[89ab][0-9a-f]{3}-[0-9a-f]{12}\.svg$',
+  );
+
+  String? iconUrl(String? path) {
+    if (path == null || !_iconFile.hasMatch(path)) return null;
+    return supabase.storage.from('quiz-icons').getPublicUrl(path);
+  }
+
   Future<List<QuizEntity>> fetchQuiz() async {
     final resp = await supabase
         .from('quiz')
