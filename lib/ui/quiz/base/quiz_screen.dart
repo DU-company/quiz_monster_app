@@ -14,6 +14,7 @@ import 'package:quiz_monster/ui/ad/banner_ad_view_model.dart';
 import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
 import 'package:quiz_monster/ui/common/layout/default_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
+import 'package:quiz_monster/ui/mini_game/draw/draw_screen.dart';
 import 'package:quiz_monster/ui/mini_game/throw/throw_screen.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_view_model.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/mini_game_shortcuts.dart';
@@ -74,6 +75,16 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
           label: '윷 던지기',
           asset: 'assets/icons/mini/yut.svg',
           onTap: () => context.pushNamed(YutScreen.routeName),
+        ),
+        MiniGameShortcut(
+          label: '돌림판',
+          asset: 'assets/icons/mini/wheel.svg',
+          onTap: () => context.pushNamed(WheelScreen.routeName),
+        ),
+        MiniGameShortcut(
+          label: '추첨볼',
+          asset: 'assets/icons/mini/balls.svg',
+          onTap: () => context.pushNamed(BallDrawScreen.routeName),
         ),
       ];
 

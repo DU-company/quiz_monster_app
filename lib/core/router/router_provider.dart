@@ -8,6 +8,7 @@ import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/data/models/quiz_model.dart';
 import 'package:quiz_monster/ui/common/layout/default_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/error_message_widget.dart';
+import 'package:quiz_monster/ui/mini_game/draw/draw_screen.dart';
 import 'package:quiz_monster/ui/mini_game/throw/throw_screen.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
 import 'package:quiz_monster/ui/quiz_settings/player/set_player_screen.dart';
@@ -48,6 +49,24 @@ final goRouterProvider = Provider((ref) {
         name: YutScreen.routeName,
         pageBuilder: (context, state) =>
             buildSlidePage(context, state, child: const YutScreen()),
+      ),
+      GoRoute(
+        path: '/mini-game/wheel',
+        name: WheelScreen.routeName,
+        pageBuilder: (context, state) => buildSlidePage(
+          context,
+          state,
+          child: const WheelScreen(),
+        ),
+      ),
+      GoRoute(
+        path: '/mini-game/balls',
+        name: BallDrawScreen.routeName,
+        pageBuilder: (context, state) => buildSlidePage(
+          context,
+          state,
+          child: const BallDrawScreen(),
+        ),
       ),
       GoRoute(
         path: '/wishlist',

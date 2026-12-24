@@ -107,7 +107,7 @@ flutter:
     - assets/icons/level/
     - assets/dice_throw.mp3
     - assets/yut_throw.mp3
-    - assets/wheel_spin.mp3
+    - assets/wheel_tick.wav
     - assets/ball_draw.mp3
     - assets/beep.mp3
     - assets/three_counts.mp3

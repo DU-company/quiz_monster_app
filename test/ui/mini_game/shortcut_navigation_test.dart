@@ -10,6 +10,10 @@ import 'package:quiz_monster/data/models/pagination_state.dart';
 import 'package:quiz_monster/ui/ad/ad_count_provider.dart';
 import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
 import 'package:quiz_monster/ui/ad/monetization_settings_provider.dart';
+import 'package:quiz_monster/ui/mini_game/draw/draw_screen.dart';
+import 'package:quiz_monster/ui/mini_game/draw/draw_sound.dart';
+import 'package:quiz_monster/ui/mini_game/draw/view_model/draw_state.dart';
+import 'package:quiz_monster/ui/mini_game/draw/view_model/draw_view_model.dart';
 import 'package:quiz_monster/ui/mini_game/throw/throw_screen.dart';
 import 'package:quiz_monster/ui/mini_game/throw/throw_sound.dart';
 import 'package:quiz_monster/ui/mini_game/throw/view_model/throw_state.dart';
@@ -58,7 +62,7 @@ void main() {
     ('실패', PaginationError(message: '목록 오류')),
     ('성공', PaginationSuccess(items: [quiz(1)])),
   ]) {
-    testWidgets('목록 $label 중에도 두 게임을 바로 실행하고 퀴즈·광고 시작 없이 복귀한다', (
+    testWidgets('목록 $label 중에도 네 게임을 바로 실행하고 퀴즈·광고 시작 없이 복귀한다', (
       tester,
     ) async {
       tester.view.devicePixelRatio = 1;
@@ -69,6 +73,9 @@ void main() {
       final ad = _StartAd();
       final container = ProviderContainer(
         overrides: [
+          drawSoundProvider.overrideWith(
+            (ref, game) => (play: (_) {}, stop: () {}),
+          ),
           throwSoundProvider.overrideWith(
             (ref, game) => (play: (_) {}, stop: () {}),
           ),
@@ -95,23 +102,66 @@ void main() {
         ),
       );
       await _transition(tester);
-      expect(find.text('돌림판'), findsNothing);
-      expect(find.text('추첨볼'), findsNothing);
+      final names = ['주사위', '윷 던지기', '돌림판', '추첨볼'];
+      final x = names
+          .map((name) => tester.getCenter(find.text(name)).dx)
+          .toList();
+      expect(x, orderedEquals([...x]..sort()));
       expect(find.byTooltip('다음 미니게임'), findsNothing);
       for (final (name, screen, action, game) in [
         ('주사위', DiceScreen, '굴리기', ThrowGame.dice),
         ('윷 던지기', YutScreen, '던지기', ThrowGame.yut),
+        ('돌림판', WheelScreen, '돌림판 돌리기', DrawGame.wheel),
+        ('추첨볼', BallDrawScreen, '공 뽑기', DrawGame.balls),
       ]) {
         await tester.tap(find.text(name));
         await _transition(tester);
         expect(find.byType(screen), findsOneWidget);
+        if (game is DrawGame) {
+          await tester.tap(
+            find.text(game == DrawGame.wheel ? '항목 입력' : '이름 입력'),
+          );
+          await _transition(tester);
+          for (final value in ['가', '나']) {
+            await tester.enterText(find.byType(TextField), value);
+            await tester.testTextInput.receiveAction(
+              TextInputAction.done,
+            );
+            await tester.pump();
+          }
+          await tester.tap(find.text('완료'));
+          await _transition(tester);
+        }
         await tester.tap(find.text(action));
         await tester.pump();
-        final model = throwViewModelProvider(game);
-        expect(container.read(model).phase, ThrowPhase.rolling);
-        if (game == ThrowGame.dice) {
+        if (game is ThrowGame) {
+          expect(
+            container.read(throwViewModelProvider(game)).phase,
+            ThrowPhase.rolling,
+          );
+        } else {
+          expect(
+            container
+                .read(drawViewModelProvider(game as DrawGame))
+                .phase,
+            DrawPhase.running,
+          );
+        }
+        if (game == ThrowGame.dice || game == DrawGame.wheel) {
           await tester.pumpAndSettle();
-          expect(container.read(model).phase, ThrowPhase.settled);
+          if (game is ThrowGame) {
+            expect(
+              container.read(throwViewModelProvider(game)).phase,
+              ThrowPhase.settled,
+            );
+          } else {
+            expect(
+              container
+                  .read(drawViewModelProvider(game as DrawGame))
+                  .phase,
+              DrawPhase.settled,
+            );
+          }
           await tester.tap(find.byTooltip('뒤로 가기'));
         } else {
           await tester.pump(const Duration(milliseconds: 100));
@@ -122,7 +172,12 @@ void main() {
           find.byType(screen, skipOffstage: false),
           findsNothing,
         );
-        expect(container.exists(model), isFalse, reason: name);
+        final exists = game is ThrowGame
+            ? container.exists(throwViewModelProvider(game))
+            : container.exists(
+                drawViewModelProvider(game as DrawGame),
+              );
+        expect(exists, isFalse, reason: name);
         expect(find.byType(QuizScreen), findsOneWidget);
         expect(find.text(name).hitTestable(), findsOneWidget);
         expect(container.read(quizViewModelProvider), same(catalog));
@@ -132,6 +187,25 @@ void main() {
         expect(ad.starts, 0);
         expect(container.read(adCountProvider), 0);
       }
+
+      // 다른 게임을 거친 뒤 홈에서 다시 열어도 같은 앱의 확정 항목만 이어진다.
+      for (final (name, game) in [
+        ('돌림판', DrawGame.wheel),
+        ('추첨볼', DrawGame.balls),
+      ]) {
+        await tester.tap(find.text(name));
+        await _transition(tester);
+        final restored = container.read(drawViewModelProvider(game));
+        expect(restored.entries, ['가', '나']);
+        expect(restored.phase, DrawPhase.ready);
+        expect(restored.winnerId, isNull);
+        expect(restored.history, isEmpty);
+        await tester.tap(find.byTooltip('뒤로 가기'));
+        await _transition(tester);
+      }
+      expect(stats.ids, isEmpty);
+      expect(ad.starts, 0);
+      expect(container.read(adCountProvider), 0);
     });
   }
 }
