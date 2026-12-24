@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/data/models/quiz_model.dart';
 import 'package:quiz_monster/ui/common/layout/default_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/error_message_widget.dart';
@@ -25,8 +26,15 @@ final goRouterProvider = Provider((ref) {
       GoRoute(
         path: '/quiz',
         name: QuizScreen.routeName,
-        pageBuilder: (context, state) =>
-            buildSlidePage(context, state, child: QuizScreen()),
+        pageBuilder: (context, state) => buildSlidePage(
+          context,
+          state,
+          child: QuizScreen(
+            candidate: state.extra is QuizModel
+                ? state.extra as QuizModel
+                : null,
+          ),
+        ),
       ),
       GoRoute(
         path: '/wishlist',
@@ -123,7 +131,9 @@ final goRouterProvider = Provider((ref) {
         name: QuizDetailScreen.routeName,
         pageBuilder: (context, state) {
           final qid = int.tryParse(state.pathParameters['qid'] ?? '');
-          if (qid == null || qid <= 0) {
+          if (qid == null ||
+              qid <= 0 ||
+              !ref.read(quizRoundProvider.notifier).canPlay(qid)) {
             return buildSlidePage(
               context,
               state,
@@ -146,8 +156,14 @@ final goRouterProvider = Provider((ref) {
       GoRoute(
         path: '/result',
         name: ResultScreen.routeName,
-        pageBuilder: (context, state) =>
-            buildSlidePage(context, state, child: ResultScreen()),
+        pageBuilder: (context, state) => buildSlidePage(
+          context,
+          state,
+          child: ResultScreen(
+            key: ValueKey(state.extra),
+            roundId: state.extra is int ? state.extra as int : null,
+          ),
+        ),
       ),
     ],
   );

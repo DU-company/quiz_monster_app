@@ -2,63 +2,92 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
-import 'package:quiz_monster/core/theme/theme_provider.dart';
-import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
-import 'package:quiz_monster/ui/common/widgets/dialog/base_confirm_dialog.dart';
-import 'package:quiz_monster/ui/common/layout/default_layout.dart';
+import 'package:quiz_monster/core/provider/monetization_recorder_provider.dart';
+import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/core/theme/responsive/layout.dart';
+import 'package:quiz_monster/core/theme/theme_provider.dart';
+import 'package:quiz_monster/data/entities/quiz_entity.dart';
+import 'package:quiz_monster/ui/ad/adaptive_banner.dart';
+import 'package:quiz_monster/ui/common/layout/default_layout.dart';
+import 'package:quiz_monster/ui/common/widgets/dialog/base_confirm_dialog.dart';
+import 'package:quiz_monster/ui/common/widgets/error_message_widget.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
-import 'package:quiz_monster/ui/quiz/pass/view_model/pass_view_model.dart';
+import 'package:quiz_monster/ui/quiz/result/result_actions.dart';
 
-class ResultScreen extends ConsumerWidget {
+class ResultScreen extends ConsumerStatefulWidget {
   static String routeName = 'result';
-  const ResultScreen({super.key});
+  const ResultScreen({super.key, this.roundId});
+  final int? roundId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(passViewModelProvider);
+  ConsumerState<ResultScreen> createState() => _ResultScreenState();
+}
+
+class _ResultScreenState extends ConsumerState<ResultScreen> {
+  // 재시작 광고 중 화면이 다시 그려져도 직전 결과를 유지한다.
+  late final QuizResult? _snapshot = ref
+      .read(quizRoundProvider.notifier)
+      .resultFor(widget.roundId);
+
+  @override
+  Widget build(BuildContext context) {
+    final result = _snapshot;
 
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && (ModalRoute.of(context)?.isCurrent ?? false)) {
-          showHomeDialog(context, ref);
+          _showHomeDialog();
         }
       },
       child: DefaultLayout(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                physics: BouncingScrollPhysics(),
+        child:
+            result == null || result.round.type == QuizType.reaction
+            ? ErrorMessageWidget(
+                message: '퀴즈 결과를 확인할 수 없습니다.\n목록에서 다시 선택해 주세요.',
+                label: '홈으로',
+                onTap: () => context.goNamed(QuizScreen.routeName),
+              )
+            : AnchoredBannerLayout(
+                placement: AdPlacement.resultBanner,
+                roundId: result.round.id,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _Top(
-                      correctCount: state.correctWords.length,
-                      itemCount: state.itemCount,
+                    Expanded(
+                      child: Center(
+                        child: SingleChildScrollView(
+                          child: result.round.type == QuizType.pass
+                              ? Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    _Top(
+                                      correctCount:
+                                          result.correctWords.length,
+                                      itemCount: result.count,
+                                    ),
+                                    const Divider(),
+                                    _Body(
+                                      passedWords: result.passedWords,
+                                      correctWords:
+                                          result.correctWords,
+                                    ),
+                                  ],
+                                )
+                              : _Summary(result),
+                        ),
+                      ),
                     ),
-                    Divider(),
-                    _Body(
-                      passedWords: state.passedWords,
-                      correctWords: state.correctWords,
-                    ),
+                    ResultActions(roundId: result.round.id),
                   ],
                 ),
               ),
-            ),
-            PrimaryButton(
-              label: 'Home',
-              onPressed: () => onPressed(context, ref),
-            ),
-          ],
-        ),
       ),
     );
   }
 
-  void showHomeDialog(BuildContext context, WidgetRef ref) {
+  void _showHomeDialog() {
     showDialog(
       context: context,
       builder: (dialogContext) => BaseConfirmDialog(
@@ -67,17 +96,51 @@ class ResultScreen extends ConsumerWidget {
         confirmLabel: '홈으로',
         cancelLabel: '취소',
         onTapConfirm: () {
+          if (ModalRoute.isCurrentOf(dialogContext) != true) return;
           Navigator.of(dialogContext).pop();
-          onPressed(context, ref);
+          leaveResult(context, ref);
         },
       ),
     );
   }
+}
 
-  void onPressed(BuildContext context, WidgetRef ref) {
-    context.goNamed(QuizScreen.routeName);
-    ref.read(passViewModelProvider.notifier).reset();
-    // 세팅 초기화?
+class _Summary extends ConsumerWidget {
+  const _Summary(this.result);
+  final QuizResult result;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = ref.watch(themeServiceProvider);
+    final liars = result.liarIndices.toList()..sort();
+    final summary = liars.isEmpty
+        ? '${result.count}문제를 풀었어요'
+        : '라이어는 ${liars.map((i) => "${i + 1}번").join(", ")}';
+    return Column(
+      children: [
+        SvgPicture.asset('assets/img/wow.svg', height: 72),
+        const SizedBox(height: 24),
+        Text(
+          result.title,
+          textAlign: TextAlign.center,
+          style: theme.typo.subtitle1,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          summary,
+          textAlign: TextAlign.center,
+          style: theme.typo.headline3,
+        ),
+        if (result.word != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            '제시어  ${result.word}',
+            textAlign: TextAlign.center,
+            style: theme.typo.subtitle1,
+          ),
+        ],
+      ],
+    );
   }
 }
 
@@ -85,11 +148,7 @@ class _Top extends ConsumerWidget {
   final int correctCount;
   final int itemCount;
 
-  const _Top({
-    super.key,
-    required this.correctCount,
-    required this.itemCount,
-  });
+  const _Top({required this.correctCount, required this.itemCount});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -115,7 +174,7 @@ class _Top extends ConsumerWidget {
 
         const SizedBox(height: 16),
         Text(
-          'YOUR SCORE IS...',
+          '맞힌 문제',
           textAlign: TextAlign.center,
           style: ts.copyWith(fontWeight: FontWeight.w300),
         ),
@@ -134,7 +193,6 @@ class _Body extends StatelessWidget {
   final List<String> passedWords;
   final List<String> correctWords;
   const _Body({
-    super.key,
     required this.passedWords,
     required this.correctWords,
   });
@@ -143,9 +201,9 @@ class _Body extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        _WordBox(words: passedWords, label: 'PASS'),
+        _WordBox(words: passedWords, label: '패스'),
         Divider(),
-        _WordBox(words: correctWords, label: 'CORRECT'),
+        _WordBox(words: correctWords, label: '정답'),
       ],
     );
   }
@@ -154,11 +212,7 @@ class _Body extends StatelessWidget {
 class _WordBox extends ConsumerWidget {
   final String label;
   final List<String> words;
-  const _WordBox({
-    super.key,
-    required this.words,
-    required this.label,
-  });
+  const _WordBox({required this.words, required this.label});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

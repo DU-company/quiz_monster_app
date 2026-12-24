@@ -1,26 +1,34 @@
 import 'package:flutter/material.dart';
-import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:quiz_monster/ui/quiz_settings/time/set_time_view_model.dart';
-import 'package:quiz_monster/core/provider/quiz_start_statistics_provider.dart';
-import 'package:quiz_monster/ui/quiz/etc/liar/liar_view_model.dart';
+import 'package:quiz_monster/core/provider/monetization_recorder_provider.dart';
+import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/core/provider/selected_quiz_provider.dart';
+import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/core/utils/data_utils.dart';
-import 'package:quiz_monster/data/models/quiz_model.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
+import 'package:quiz_monster/data/models/quiz_model.dart';
+import 'package:quiz_monster/ui/ad/monetization_settings_provider.dart';
+import 'package:quiz_monster/ui/common/widgets/dialog/base_confirm_dialog.dart';
 import 'package:quiz_monster/ui/quiz/detail/widgets/quiz_detail_success_view.dart';
+import 'package:quiz_monster/ui/quiz/etc/liar/liar_view_model.dart';
 import 'package:quiz_monster/ui/quiz_settings/level/level_provider.dart';
-import 'package:quiz_monster/ui/quiz_settings/player/set_player_screen.dart';
 import 'package:quiz_monster/ui/quiz_settings/level/set_level_screen.dart';
 import 'package:quiz_monster/ui/quiz_settings/pass/set_pass_screen.dart';
+import 'package:quiz_monster/ui/quiz_settings/player/set_player_screen.dart';
+import 'package:quiz_monster/ui/quiz_settings/time/quiz_start_button.dart';
+import 'package:quiz_monster/ui/quiz_settings/time/set_time_view_model.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/time_count_screen.dart';
-import 'package:quiz_monster/ui/common/widgets/dialog/base_confirm_dialog.dart';
 
 class StartQuizDialog extends ConsumerStatefulWidget {
   final QuizModel model;
+  final GameEntry entry;
 
-  const StartQuizDialog({super.key, required this.model});
+  const StartQuizDialog({
+    super.key,
+    required this.model,
+    this.entry = GameEntry.home,
+  });
 
   @override
   ConsumerState<StartQuizDialog> createState() =>
@@ -33,11 +41,23 @@ class _StartQuizDialogState extends ConsumerState<StartQuizDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final notice =
+        model.type == QuizType.reaction &&
+        ref.watch(
+          monetizationEnabledProvider(
+            MonetizationFeature.interstitial,
+          ),
+        );
     return BaseConfirmDialog(
       title: model.title,
-      contentWidget: model.desc.trim().isEmpty
+      contentWidget: model.desc.trim().isEmpty && !notice
           ? null
-          : _QuizDescription(model.desc),
+          : _QuizDescription(
+              [
+                if (model.desc.trim().isNotEmpty) model.desc,
+                if (notice) startAdNotice,
+              ].join('\n'),
+            ),
       confirmLabel: '시작하기',
       onTapConfirm: () => onTapStart(context, ref),
       cancelLabel: '닫기',
@@ -46,27 +66,33 @@ class _StartQuizDialogState extends ConsumerState<StartQuizDialog> {
 
   void onTapStart(BuildContext context, WidgetRef ref) {
     if (_confirmed) return;
-    if (model.type == null) {
+    if (model.type == null || model.id <= 0) {
       DataUtils.showToast(msg: '앱 업데이트 후 이용할 수 있는 퀴즈입니다.');
       return;
     }
     _confirmed = true;
-    context.pop();
+    final rounds = ref.read(quizRoundProvider.notifier);
+    rounds.prepare(widget.entry);
     ref.read(selectedQuizProvider.notifier).state = model;
     ref.read(levelProvider.notifier).state = null;
     ref.read(currentIndexProvider.notifier).state = 0;
 
+    if (model.type == QuizType.reaction) {
+      rounds.start(
+        onContinue: () {
+          if (!mounted || ModalRoute.of(context)?.isCurrent != true) {
+            return;
+          }
+          context.pop();
+          context.pushNamed(TimeCountScreen.routeName);
+        },
+      );
+      return;
+    }
+    context.pop();
     if (model.type == QuizType.liar) {
       ref.read(liarCountProvider.notifier).prepareStart();
       context.pushNamed(PlayerScreen.routeName);
-      return;
-    }
-    if (model.type == QuizType.reaction) {
-      // 통계 API 전송
-      ref
-          .read(quizStartStatisticsProvider.notifier)
-          .recordSelectedQuiz();
-      context.pushNamed(TimeCountScreen.routeName);
       return;
     }
     ref.read(timeViewModelProvider.notifier).prepareStart();

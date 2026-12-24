@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:quiz_monster/core/router/router_provider.dart';
@@ -14,7 +13,7 @@ import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/data/models/pagination_state.dart';
 import 'package:quiz_monster/data/models/quiz_model.dart';
-import 'package:quiz_monster/ui/ad/banner_ad_view_model.dart';
+import 'package:quiz_monster/ui/ad/monetization_settings_provider.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_view_model.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/quiz_card.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/start_quiz_dialog.dart';
@@ -26,11 +25,6 @@ class _Catalog extends QuizViewModel {
   @override
   PaginationState build() =>
       PaginationSuccess<QuizModel>(items: items);
-}
-
-class _NoAd extends BannerAdViewModel {
-  @override
-  BannerAd? build() => null;
 }
 
 const _iconUrl =
@@ -78,7 +72,9 @@ Future<GoRouter> _pumpHome(
   final container = ProviderContainer(
     overrides: [
       quizViewModelProvider.overrideWith(() => _Catalog(items)),
-      bannerAdViewModelProvider.overrideWith(_NoAd.new),
+      monetizationSettingsProvider.overrideWithValue(
+        const AsyncData({}),
+      ),
       if (iconClient != null)
         quizIconCacheProvider.overrideWithValue(
           QuizIconCache(client: iconClient),
@@ -282,7 +278,9 @@ void main() {
     );
   });
 
-  testWidgets('상세 경로에서 홈을 다시 열 때 분류·보기·세로 위치를 복원한다', (tester) async {
+  testWidgets('시작 전 상세 주소를 거부하고 목록 복귀 시 분류·보기·세로 위치를 복원한다', (
+    tester,
+  ) async {
     final router = await _pumpHome(tester, [
       for (var i = 1; i <= 22; i++)
         _model(200 + i, QuizGroup.other, '기타 항목 $i'),
@@ -312,7 +310,8 @@ void main() {
     expect(find.byTooltip('환경설정').hitTestable(), findsOneWidget);
     router.go('/quiz-detail/201');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('홈으로'));
+    expect(find.textContaining('퀴즈 주소를 확인할 수 없습니다.'), findsOneWidget);
+    await tester.tap(find.text('목록으로'));
     await tester.pumpAndSettle();
     expect(offset(), closeTo(before, 1));
     expect(

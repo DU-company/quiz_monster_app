@@ -10,8 +10,12 @@ class PageControllerNotifier extends Notifier<PageController> {
   @override
   PageController build() {
     final currentIndex = ref.read(currentIndexProvider);
-    state = PageController(initialPage: currentIndex);
-    return state;
+    final controller = PageController(
+      initialPage: currentIndex,
+      keepPage: false,
+    );
+    ref.onDispose(controller.dispose);
+    return controller;
   }
 
   void nextPage() {

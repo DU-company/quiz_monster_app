@@ -1,104 +1,136 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:quiz_monster/core/provider/monetization_recorder_provider.dart';
+import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/core/provider/selected_quiz_provider.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
-import 'package:quiz_monster/ui/ad/banner_ad_view_model.dart';
-import 'package:quiz_monster/ui/quiz/etc/liar/liar_screen.dart';
+import 'package:quiz_monster/data/entities/quiz_entity.dart';
+import 'package:quiz_monster/ui/ad/adaptive_banner.dart';
 import 'package:quiz_monster/ui/common/layout/default_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/error_message_widget.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
-import 'package:quiz_monster/ui/quiz/etc/reaction/reaction_rate_screen.dart';
 import 'package:quiz_monster/ui/quiz/detail/quiz_detail_screen.dart';
+import 'package:quiz_monster/ui/quiz/detail/view_model/quiz_detail_state.dart';
 import 'package:quiz_monster/ui/quiz/detail/view_model/quiz_detail_view_model.dart';
+import 'package:quiz_monster/ui/quiz/timing/game_clock.dart';
+import 'package:quiz_monster/ui/quiz/timing/game_visibility.dart';
+import 'package:quiz_monster/ui/quiz/timing/quiz_sound.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/set_time_view_model.dart';
+import 'package:quiz_monster/ui/quiz_settings/time/widgets/countdown_guide.dart';
 
 class TimeCountScreen extends ConsumerStatefulWidget {
   static String routeName = 'time-count';
 
   const TimeCountScreen({super.key});
+
   @override
-  _TimeCountScreenState createState() => _TimeCountScreenState();
+  ConsumerState<TimeCountScreen> createState() =>
+      _TimeCountScreenState();
 }
 
 class _TimeCountScreenState extends ConsumerState<TimeCountScreen>
-    with SingleTickerProviderStateMixin {
-  int? _currentNumber;
-  int? _quizId;
-  double _opacity = 1.0;
-  final AudioPlayer _player = AudioPlayer();
-  final List<Timer> _timers = [];
+    with WidgetsBindingObserver, GameVisibility<TimeCountScreen> {
+  static const _ready = Duration(milliseconds: 1500);
+  static const _end = Duration(milliseconds: 5500);
+  final _clock = GameClock();
+  QuizSound? _playingBeep;
+  late final QuizRound? _round;
+  int? _step;
+  bool _leaving = false;
+
+  void _playBeep(Duration offset) {
+    if (_playingBeep != null) return;
+    final sound = ref.read(countdownBeepProvider);
+    _playingBeep = sound;
+    sound.play(offset);
+  }
+
+  void _stopBeep() {
+    _playingBeep?.stop();
+    _playingBeep = null;
+  }
 
   @override
   void initState() {
     super.initState();
-    _quizId = ref.read(selectedQuizProvider)?.id;
-    if (_quizId != null) _startCountdown();
+    final round = ref.read(quizRoundProvider);
+    _round =
+        round != null &&
+            ref.read(quizRoundProvider.notifier).canPlay(round.quizId)
+        ? round
+        : null;
+    if (_round == null) return;
+
+    _clock.start();
+    _clock.at(_ready, _advance);
+  }
+
+  void _advance() {
+    if (!mounted || _leaving || !gameActive) return;
+    final quiz = ref.read(selectedQuizProvider);
+    final round = _round;
+    if (round == null ||
+        quiz?.type != round.type ||
+        ref.read(quizRoundProvider)?.id != round.id ||
+        quiz?.id != round.quizId) {
+      return;
+    }
+    final elapsed = _clock.elapsed;
+    if (elapsed >= _end) {
+      _clock.stop();
+      _stopBeep();
+      setState(() => _leaving = true);
+      context.goNamed(
+        QuizDetailScreen.routeName,
+        pathParameters: {'qid': '${round.quizId}'},
+      );
+      return;
+    }
+    final offset = elapsed - _ready;
+    _playBeep(offset);
+    setState(() => _step = 3 - offset.inSeconds);
+    _clock.at(
+      _ready + Duration(seconds: offset.inSeconds + 1),
+      _advance,
+    );
+  }
+
+  @override
+  void onGameActivityChanged(bool active) {
+    if (_leaving || _round == null) return;
+    _clock.setActive(active);
+    if (!active) {
+      _stopBeep();
+      return;
+    }
+    final elapsed = _clock.elapsed;
+    if (_step != null &&
+        elapsed < _end &&
+        ref.read(quizRoundProvider)?.id == _round.id) {
+      _playBeep(elapsed - _ready);
+    }
+    // 전환 시점에 다른 경로가 덮였더라도 복귀 후 남은 단계를 이어간다.
+    _clock.at(elapsed < _ready ? _ready : elapsed, _advance);
   }
 
   @override
   void dispose() {
-    for (final timer in _timers) {
-      timer.cancel();
-    }
-    _player.dispose();
+    _clock.stop();
+    _stopBeep();
     super.dispose();
-  }
-
-  void _playBeepSound() async {
-    await _player.play(AssetSource('beep.mp3')); // 효과음 파일 추가 필요
-  }
-
-  void _startCountdown() {
-    _schedule(Duration(milliseconds: 1500), () {
-      _changeNumber(3);
-      _playBeepSound();
-      _schedule(Duration(seconds: 1), () => _changeNumber(2));
-      _schedule(Duration(seconds: 2), () => _changeNumber(1));
-      _schedule(Duration(seconds: 3), () => _changeNumber(0));
-      _schedule(Duration(seconds: 4), _goToQuizScreen);
-    });
-  }
-
-  void _schedule(Duration delay, VoidCallback callback) {
-    _timers.add(
-      Timer(delay, () {
-        if (mounted) callback();
-      }),
-    );
-  }
-
-  void _changeNumber(int num) {
-    setState(() {
-      _opacity = 0.0; // 먼저 페이드아웃
-    });
-    _schedule(Duration(milliseconds: 100), () {
-      setState(() {
-        _currentNumber = num == 0 ? -1 : num;
-        _opacity = 1.0; // 다시 페이드인
-      });
-      // if (num > 0)
-    });
-  }
-
-  void _goToQuizScreen() {
-    final selectedModel = ref.read(selectedQuizProvider);
-    if (selectedModel == null || selectedModel.id != _quizId) return;
-    context.goNamed(
-      QuizDetailScreen.routeName,
-      pathParameters: {'qid': '${selectedModel.id}'},
-    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = ref.read(themeServiceProvider);
-    final selectedQuiz = ref.watch(selectedQuizProvider);
-    if (selectedQuiz == null || selectedQuiz.id != _quizId) {
+    final theme = ref.watch(themeServiceProvider);
+    final selected = ref.watch(selectedQuizProvider);
+    final round = ref.watch(quizRoundProvider);
+    if (round == null ||
+        round.id != _round?.id ||
+        selected == null ||
+        selected.id != round.quizId ||
+        selected.type != round.type) {
       return DefaultLayout(
         child: ErrorMessageWidget(
           message: '퀴즈를 다시 선택해 주세요.',
@@ -107,43 +139,57 @@ class _TimeCountScreenState extends ConsumerState<TimeCountScreen>
         ),
       );
     }
+
+    ref.watch(countdownBeepProvider);
+    // 짧은 제한 시간에서도 첫 문제 전에 경고음을 준비한다.
+    if (round.duration != null) ref.watch(warningSoundProvider);
     ref.watch(timeViewModelProvider);
-    ref.watch(quizDetailViewModelProvider(selectedQuiz.id));
-    final bannerAd = ref.watch(bannerAdViewModelProvider);
+    final detail = ref.watch(
+      quizDetailViewModelProvider(round.quizId),
+    );
+    final local =
+        round.type == QuizType.fly || round.type == QuizType.reaction;
+    final count =
+        detail is QuizDetailSuccess &&
+            detail.quiz.id == round.quizId &&
+            detail.quiz.type == round.type
+        ? detail.items.length
+        : null;
+    final title = selected.title.trim();
+    final guide = guideFor(round, count);
+    final showBanner =
+        !_leaving &&
+        title.isNotEmpty &&
+        guide != null &&
+        (detail is QuizDetailLoading ||
+            (count != null && (local || count > 0)));
 
     return DefaultLayout(
       needWillPopScope: true,
+      needPadding: false,
       backgroundColor: theme.color.secondary,
-      bottomNavigationBar: bannerAd != null
-          ? SizedBox(height: 250, child: AdWidget(ad: bannerAd))
-          : null,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          if (_currentNumber == null)
-            Text(
-              '게임을 준비중입니다...',
-              textAlign: TextAlign.center,
-              style: theme.typo.headline6,
-            ),
-
-          if (_currentNumber != null)
-            Center(
-              child: AnimatedOpacity(
-                duration: Duration(milliseconds: 300),
-                opacity: _opacity,
-                child: Text(
-                  _currentNumber == -1
-                      ? "START!"
-                      : _currentNumber.toString(),
-                  style: theme.typo.headline1.copyWith(fontSize: 60),
-                ),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              CountdownContent(
+                title: title,
+                guide: guide,
+                step: _step,
               ),
-            ),
-          const SizedBox(height: 16),
-          if (_currentNumber != null && _currentNumber != -1)
-            Text('게임이 곧 시작됩니다...', style: theme.typo.subtitle1),
-        ],
+              if (showBanner)
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: AdaptiveBanner(
+                    placement: AdPlacement.countdownBanner,
+                    width: box.maxWidth.floor(),
+                    maxHeight: box.maxHeight * 0.18,
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }

@@ -51,7 +51,9 @@ class LiarBody extends ConsumerWidget {
               children: [
                 /// Label
                 Text(
-                  index == playerCount
+                  index == playerCount && isLastPage && showAnswer
+                      ? '라이어 공개'
+                      : index == playerCount
                       ? '자유롭게 토론을 진행하세요!'
                       : '혼자만 보세요!',
                   style: theme.typo.headline6,
@@ -60,10 +62,11 @@ class LiarBody extends ConsumerWidget {
 
                 /// Box
                 _AnswerBox(
-                  currentIndex: currentIndex,
+                  currentIndex: index,
                   isLiar: isLiar,
-                  isLastPage: isLastPage,
-                  showAnswer: showAnswer,
+                  isLastPage: index == playerCount,
+                  showAnswer: showAnswer && currentIndex == index,
+                  liarIndices: liarIndices,
                   answer: model.answer,
                   onTapButton: onTapButton,
                 ),
@@ -81,14 +84,15 @@ class _AnswerBox extends ConsumerWidget {
   final bool isLiar;
   final bool isLastPage;
   final bool showAnswer;
+  final Set<int> liarIndices;
   final String answer;
   final VoidCallback onTapButton;
   const _AnswerBox({
-    super.key,
     required this.currentIndex,
     required this.isLiar,
     required this.isLastPage,
     required this.showAnswer,
+    required this.liarIndices,
     required this.answer,
     required this.onTapButton,
   });
@@ -114,7 +118,20 @@ class _AnswerBox extends ConsumerWidget {
                 ),
               ),
             if (!isLastPage) const SizedBox(height: 16),
-            if (showAnswer)
+            if (showAnswer && isLastPage)
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(8),
+                  child: Text(
+                    '라이어  ${(liarIndices.toList()..sort()).map((i) => '${i + 1}번').join(', ')}\n제시어  $answer',
+                    textAlign: TextAlign.center,
+                    style: theme.typo.headline6.copyWith(
+                      color: theme.color.secondary,
+                    ),
+                  ),
+                ),
+              ),
+            if (showAnswer && !isLastPage)
               Text(
                 isLiar ? '당신은 라이어 입니다.\n있는 힘 껏 아는 척을 해 주세요.' : answer,
                 textAlign: TextAlign.center,
@@ -126,9 +143,7 @@ class _AnswerBox extends ConsumerWidget {
               Center(
                 child: PrimaryButton(
                   label: isLastPage ? '토론 끝내고 정답 보기' : '단어 보기',
-                  onPressed: (isLastPage && showAnswer)
-                      ? null
-                      : onTapButton,
+                  onPressed: onTapButton,
                 ),
               ),
           ],

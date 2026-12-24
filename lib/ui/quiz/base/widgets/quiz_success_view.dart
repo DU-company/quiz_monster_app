@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quiz_monster/core/const/data.dart';
+import 'package:quiz_monster/core/provider/monetization_recorder_provider.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/models/quiz_model.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/quiz_card.dart';
@@ -13,12 +14,12 @@ class QuizSuccessView extends ConsumerWidget {
     this.items, {
     super.key,
     this.grid = false,
-    this.showGroup = false,
+    this.entry = GameEntry.home,
   });
 
   final List<QuizModel> items;
   final bool grid;
-  final bool showGroup;
+  final GameEntry entry;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -32,13 +33,14 @@ class QuizSuccessView extends ConsumerWidget {
           behavior: HitTestBehavior.opaque,
           onTap: () => showDialog<void>(
             context: context,
-            builder: (_) => StartQuizDialog(model: model),
+            builder: (_) =>
+                StartQuizDialog(model: model, entry: entry),
           ),
           child: QuizCard.fromModel(
             key: ValueKey(model.id),
             model: model,
             grid: grid,
-            subtitle: showGroup
+            subtitle: entry == GameEntry.wishlist
                 ? CATEGORIES[model.group.index]
                 : null,
             isLiked: wishlist.contains(model.id),

@@ -50,4 +50,28 @@ void main() {
       isNotNull,
     );
   });
+
+  testWidgets('반응 대기와 초록색 이후 측정에서 일시정지 시간을 모두 제외한다', (tester) async {
+    final app = ProviderContainer();
+    addTearDown(app.dispose);
+    final provider = reactionViewModelProvider;
+    app.listen(provider, (previous, next) {
+      if (previous?.isGreen == false && next.isGreen) {
+        // 무작위 대기 길이와 관계없이 초록색으로 바뀐 바로 그 시점에 멈춘다.
+        app.read(provider.notifier).setActive(false);
+      }
+    });
+    final vm = app.read(provider.notifier);
+    vm.setActive(false);
+    await tester.pump(const Duration(seconds: 8));
+    expect(app.read(provider).isGreen, isFalse);
+    vm.setActive(true);
+    await tester.pump(const Duration(seconds: 4));
+    expect(app.read(provider).isGreen, isTrue);
+    await tester.pump(const Duration(seconds: 10));
+    vm.setActive(true);
+    await tester.pump(const Duration(milliseconds: 150));
+    vm.onTapCircle();
+    expect(app.read(provider).resultList.single, 100);
+  });
 }

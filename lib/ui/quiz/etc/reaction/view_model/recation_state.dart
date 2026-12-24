@@ -5,8 +5,10 @@ class ReactionState {
   final List<int> resultList;
   final bool isGreen;
 
+  bool get isComplete => currentStep == 5 && resultList.length == 5;
+
   ReactionState({
-    this.startTime = null,
+    this.startTime,
     this.currentStep = 1,
     this.result = '',
     this.resultList = const [],
