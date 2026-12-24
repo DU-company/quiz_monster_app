@@ -31,11 +31,7 @@ class QuizSuccessView extends ConsumerWidget {
         button: true,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () => showDialog<void>(
-            context: context,
-            builder: (_) =>
-                StartQuizDialog(model: model, entry: entry),
-          ),
+          onTap: () => StartQuizDialog.show(context, model, entry),
           child: QuizCard.fromModel(
             key: ValueKey(model.id),
             model: model,

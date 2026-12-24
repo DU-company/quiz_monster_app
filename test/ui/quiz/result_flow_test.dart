@@ -23,7 +23,6 @@ import 'package:quiz_monster/ui/quiz/detail/widgets/quiz_detail_success_view.dar
 import 'package:quiz_monster/ui/quiz/detail/widgets/timer_widget.dart';
 import 'package:quiz_monster/ui/quiz/timing/quiz_sound.dart';
 import 'package:quiz_monster/ui/quiz_settings/level/level_provider.dart';
-import 'package:quiz_monster/ui/quiz_settings/time/quiz_start_button.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/time_count_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -172,7 +171,7 @@ void main() {
     await tester.tap(find.text('마치기'));
     await tester.pumpAndSettle();
     expect(find.text('2문제를 풀었어요'), findsOneWidget);
-    expect(find.text(startAdNotice), findsOneWidget);
+    expect(find.textContaining('전면 광고'), findsNothing);
     expect(starts.ids, [1]);
     expect(ad.decisions, [1]);
   }

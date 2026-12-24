@@ -1,4 +1,3 @@
-import 'package:quiz_monster/ui/quiz/etc/liar/liar_count_screen.dart';
 import 'package:quiz_monster/ui/settings/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
@@ -135,20 +134,13 @@ final goRouterProvider = Provider((ref) {
         pageBuilder: (context, state) => buildSlidePage(
           context,
           state,
-          child: PlayerScreen(
-            onNext: () =>
-                context.pushNamed(LiarCountScreen.routeName),
-          ),
+          child: const PlayerScreen(),
         ),
       ),
       GoRoute(
         path: '/liar-count',
-        name: LiarCountScreen.routeName,
-        pageBuilder: (context, state) => buildSlidePage(
-          context,
-          state,
-          child: const LiarCountScreen(),
-        ),
+        redirect: (context, state) =>
+            context.namedLocation(PlayerScreen.routeName),
       ),
       GoRoute(
         path: '/time-count',

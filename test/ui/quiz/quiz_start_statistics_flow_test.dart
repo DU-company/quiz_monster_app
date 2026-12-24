@@ -11,16 +11,15 @@ import 'package:quiz_monster/core/provider/selected_quiz_provider.dart';
 import 'package:quiz_monster/data/data_sources/quiz_statistics_data_source.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/data/models/quiz_detail_model.dart';
+import 'package:quiz_monster/data/models/quiz_model.dart';
 import 'package:quiz_monster/ui/ad/ad_count_provider.dart';
 import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
-import 'package:quiz_monster/ui/common/widgets/dialog/base_confirm_dialog.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/quiz_success_view.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/start_quiz_dialog.dart';
 import 'package:quiz_monster/ui/quiz/detail/quiz_detail_screen.dart';
 import 'package:quiz_monster/ui/quiz/detail/view_model/quiz_detail_state.dart';
 import 'package:quiz_monster/ui/quiz/detail/view_model/quiz_detail_view_model.dart';
-import 'package:quiz_monster/ui/quiz/etc/liar/liar_count_screen.dart';
 import 'package:quiz_monster/ui/quiz/etc/liar/liar_view_model.dart';
 import 'package:quiz_monster/ui/quiz/etc/reaction/reaction_rate_screen.dart';
 import 'package:quiz_monster/ui/quiz/etc/reaction/view_model/reaction_view_model.dart';
@@ -260,10 +259,8 @@ void main() {
         41,
         QuizType.liar,
       );
-      container
-          .read(playerViewModelProvider.notifier)
-          .increasePlayer();
       final vm = container.read(liarCountProvider.notifier);
+      vm.setPlayers(4);
       vm.setCount(2);
       vm.onStart(proceed);
       vm.onStart(proceed);
@@ -305,15 +302,7 @@ void main() {
         GoRoute(
           path: '/players',
           name: PlayerScreen.routeName,
-          builder: (context, _) => PlayerScreen(
-            onNext: () =>
-                context.pushNamed(LiarCountScreen.routeName),
-          ),
-        ),
-        GoRoute(
-          path: '/liars',
-          name: LiarCountScreen.routeName,
-          builder: (_, _) => const LiarCountScreen(),
+          builder: (_, _) => const PlayerScreen(),
         ),
         GoRoute(
           path: '/time',
@@ -394,6 +383,240 @@ void main() {
     expect(ad.starts, [1]);
   });
 
+  testWidgets('지원하지 않는 퀴즈는 업데이트를 안내하고 시작하지 않는다', (tester) async {
+    await mount(
+      tester,
+      const StartQuizDialog(
+        model: QuizModel(
+          id: 33,
+          title: '새 유형',
+          subTitle: '',
+          desc: '',
+          type: null,
+          group: QuizGroup.other,
+        ),
+      ),
+    );
+    expect(find.textContaining('업데이트'), findsOneWidget);
+    expect(find.text('게임 설정하기'), findsNothing);
+    expect(find.text('시작하기'), findsNothing);
+    expect(source.ids, isEmpty);
+    expect(ad.starts, isEmpty);
+  });
+
+  testWidgets('잘못된 설정 경로에서는 시작하지 않고 복귀를 안내한다', (tester) async {
+    container.read(selectedQuizProvider.notifier).state = quiz(
+      100,
+      QuizType.reaction,
+    );
+    await mount(tester, const SetTimeScreen());
+    expect(find.text('퀴즈를 다시 선택해 주세요.'), findsOneWidget);
+    expect(find.text('시작하기'), findsNothing);
+    expect(ad.starts, isEmpty);
+    expect(source.ids, isEmpty);
+  });
+
+  testWidgets('좁은 화면과 큰 글자에서 난이도 랜덤을 다시 선택하고 3초부터 조절한다', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(
+      tester.platformDispatcher.clearTextScaleFactorTestValue,
+    );
+    addTearDown(tester.view.reset);
+    container.read(selectedQuizProvider.notifier).state = quiz(100);
+    await mount(tester, const SetLevelScreen());
+    Future<void> select(Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    for (final (label, level) in [
+      ('쉬움', 1),
+      ('보통', 2),
+      ('어려움', 3),
+      ('랜덤', null),
+    ]) {
+      await select(find.text(label));
+      expect(container.read(levelProvider), level);
+      expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
+    }
+    await tester.tap(find.text('다음'));
+    await tester.tap(find.text('다음'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('뒤로 가기'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SetLevelScreen), findsOneWidget);
+    expect(source.ids, isEmpty);
+    await select(find.text('다음'));
+    expect(find.text('00:05').hitTestable(), findsOneWidget);
+    expect(find.text('3초'), findsNothing);
+    for (final seconds in [10, 15, 5]) {
+      await select(find.text('$seconds초'));
+      expect(
+        container.read(timeViewModelProvider).inSeconds,
+        seconds,
+      );
+    }
+    await select(find.byTooltip('제한 시간 줄이기'));
+    await select(find.byTooltip('제한 시간 줄이기'));
+    await select(find.byTooltip('제한 시간 줄이기'));
+    expect(container.read(timeViewModelProvider).inSeconds, 3);
+    await select(find.byTooltip('제한 시간 늘리기'));
+    expect(container.read(timeViewModelProvider).inSeconds, 4);
+    await select(find.text('시작하기'));
+    final round = container.read(quizRoundProvider)!;
+    expect(round.level, isNull);
+    expect(round.duration, const Duration(seconds: 4));
+    expect(source.ids, [100]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('단계 탭·스와이프·시스템 뒤로가기에서 경로와 설정을 유지한다', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    container.read(selectedQuizProvider.notifier).state = quiz(100);
+    await mount(tester, const SetLevelScreen());
+    final route = ModalRoute.of(tester.element(find.text('난이도 선택')));
+    await tester.tap(find.text('어려움'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('설정 2단계 중 2단계, 한 문제당 시간'));
+    await tester.pumpAndSettle();
+    expect(
+      ModalRoute.of(tester.element(find.text('한 문제당 시간'))),
+      same(route),
+    );
+    await tester.tap(find.text('15초'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('난이도 선택'), findsOneWidget);
+    expect(container.read(levelProvider), 3);
+    await tester.drag(find.byType(PageView), const Offset(-320, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('00:15'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('설정 2단계 중 1단계, 난이도 선택'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('다음'));
+    await tester.pumpAndSettle();
+    expect(find.text('00:15'), findsOneWidget);
+    expect(source.ids, isEmpty);
+    expect(ad.starts, isEmpty);
+    await tester.tap(find.text('시작하기'));
+    await tester.pumpAndSettle();
+    expect(source.ids, [100]);
+    expect(container.read(quizRoundProvider)?.level, 3);
+    expect(
+      container.read(quizRoundProvider)?.duration,
+      const Duration(seconds: 15),
+    );
+  });
+
+  testWidgets('태블릿 시간 조절 버튼이 숫자 양옆에 있고 패스와 시간을 유지한다', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(744, 1133);
+    addTearDown(tester.view.reset);
+    container.read(selectedQuizProvider.notifier).state = quiz(
+      100,
+      QuizType.pass,
+    );
+    await mount(tester, const SetPassScreen());
+    await tester.tap(find.text('5회'));
+    await tester.pump();
+    await tester.tap(find.text('다음'));
+    await tester.pumpAndSettle();
+    final time = tester.getRect(find.text('03:00'));
+    final minus = tester.getRect(find.byTooltip('게임 시간 줄이기'));
+    final plus = tester.getRect(find.byTooltip('게임 시간 늘리기'));
+    expect(time.left - minus.right, inInclusiveRange(8, 24));
+    expect(plus.left - time.right, inInclusiveRange(8, 24));
+    await tester.tap(find.text('2분'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('뒤로 가기'));
+    await tester.pumpAndSettle();
+    expect(container.read(passViewModelProvider).passCount, 5);
+    await tester.tap(find.text('다음'));
+    await tester.pumpAndSettle();
+    expect(find.text('02:00'), findsOneWidget);
+    expect(source.ids, isEmpty);
+    expect(ad.starts, isEmpty);
+  });
+
+  testWidgets('패스 0회로 총 시간을 분 단위로 선택하고 10초씩 조절한다', (tester) async {
+    container.read(selectedQuizProvider.notifier).state = quiz(
+      100,
+      QuizType.pass,
+    );
+    await mount(tester, const SetPassScreen());
+    expect(find.text('1회'), findsNothing);
+    for (final passes in [5, 3, 0]) {
+      await tester.tap(find.text('$passes회'));
+      await tester.pump();
+      expect(container.read(passViewModelProvider).passCount, passes);
+    }
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('다음'));
+    await tester.pumpAndSettle();
+    expect(find.text('전체 시간'), findsOneWidget);
+    expect(find.text('1분'), findsNothing);
+    for (final minutes in [2, 3, 5]) {
+      await tester.tap(find.text('$minutes분'));
+      await tester.pump();
+      expect(
+        container.read(timeViewModelProvider),
+        Duration(minutes: minutes),
+      );
+    }
+    await tester.tap(find.byTooltip('게임 시간 줄이기'));
+    await tester.pump();
+    expect(find.text('04:50'), findsOneWidget);
+    await tester.tap(find.text('시작하기'));
+    await tester.pumpAndSettle();
+    final round = container.read(quizRoundProvider)!;
+    expect(round.passes, 0);
+    expect(round.duration, const Duration(minutes: 4, seconds: 50));
+    expect(source.ids, [100]);
+  });
+
+  testWidgets('라이어 인원을 같은 화면에서 조절하고 참여자 감소 시 상한과 시작값을 갱신한다', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(744, 1133);
+    addTearDown(tester.view.reset);
+    container.read(selectedQuizProvider.notifier).state = quiz(
+      100,
+      QuizType.liar,
+    );
+    await mount(tester, const PlayerScreen());
+    final model = container.read(liarCountProvider.notifier);
+    model.setPlayers(2);
+    model.setCount(0);
+    expect(container.read(playerViewModelProvider), 3);
+    expect(container.read(liarCountProvider), 1);
+    model.setPlayers(31);
+    model.setCount(30);
+    await tester.pump();
+    expect(find.text('30'), findsOneWidget);
+    expect(find.text('29'), findsOneWidget);
+    await tester.tap(find.byTooltip('참여 인원 줄이기'));
+    await tester.pump();
+    expect(container.read(liarCountProvider), 28);
+    await tester.tap(find.byTooltip('라이어 줄이기'));
+    await tester.pump();
+    await tester.tap(find.text('역할 나누기'));
+    await tester.pumpAndSettle();
+    final round = container.read(quizRoundProvider)!;
+    expect(round.players, 29);
+    expect(round.liars, 27);
+    expect(source.ids, [100]);
+  });
+
   for (final wishlist in [false, true]) {
     for (final type in QuizType.values) {
       testWidgets('홈·찜 실제 카드에서 시작을 한 번만 확정한다 (찜 $wishlist, $type)', (
@@ -419,22 +642,44 @@ void main() {
         }
 
         await tap('test');
+        expect(find.byType(StartQuizDialog), findsOneWidget);
+        await tester.tap(find.byTooltip('닫기'));
+        await tester.pumpAndSettle();
+        expect(source.ids, isEmpty);
+        expect(ad.starts, isEmpty);
+        await tap('test');
         if (type != QuizType.reaction) {
-          await tap('시작하기');
-          await tap(switch (type) {
-            QuizType.liar => '다음',
-            QuizType.pass => 'NEXT',
-            _ => '난이도 상관없이 플레이',
-          });
+          await tap('게임 설정하기');
+          if (type == QuizType.liar) {
+            expect(find.text('참여 인원'), findsOneWidget);
+            expect(find.text('라이어'), findsOneWidget);
+          } else {
+            if (type == QuizType.pass) {
+              expect(
+                container.read(passViewModelProvider).passCount,
+                3,
+              );
+            } else {
+              expect(find.text('랜덤'), findsOneWidget);
+              expect(container.read(levelProvider), isNull);
+            }
+            await tap('다음');
+            expect(
+              find.text(type == QuizType.pass ? '03:00' : '00:05'),
+              findsOneWidget,
+            );
+          }
         }
         expect(source.ids, isEmpty);
-        expect(find.textContaining('전면 광고'), findsOneWidget);
+        expect(find.textContaining('전면 광고'), findsNothing);
         ad.deferCompletion = true;
-        await tap(switch (type) {
-          QuizType.liar => '게임 시작',
-          QuizType.reaction => '시작하기',
-          _ => 'START',
-        });
+        final confirm = find.text(
+          type == QuizType.liar ? '역할 나누기' : '시작하기',
+        );
+        await tester.tap(confirm);
+        await tester.tap(confirm);
+        await tester.pumpAndSettle();
+        expect(ad.starts, [1]);
         expect(find.text('countdown'), findsNothing);
         ad.continuations.single();
         ad.continuations.single();
@@ -465,10 +710,10 @@ void main() {
       if (!liar) container.read(levelProvider.notifier).state = 2;
       await mount(
         tester,
-        liar ? const LiarCountScreen() : const SetTimeScreen(),
+        liar ? const PlayerScreen() : const SetTimeScreen(),
       );
-      expect(find.textContaining('전면 광고'), findsOneWidget);
-      final button = find.text(liar ? '게임 시작' : 'START');
+      expect(find.textContaining('전면 광고'), findsNothing);
+      final button = find.text(liar ? '역할 나누기' : '시작하기');
       await tester.tap(button);
       await tester.tap(button);
       await tester.pump();
@@ -501,16 +746,16 @@ void main() {
       );
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('닫기'));
+      await tester.tap(find.byTooltip('닫기'));
       await tester.pumpAndSettle();
       expect(source.ids, isEmpty);
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      final confirm = tester
-          .widget<BaseConfirmDialog>(find.byType(BaseConfirmDialog))
-          .onTapConfirm;
-      confirm();
-      confirm();
+      ad.deferCompletion = true;
+      await tester.tap(find.text('시작하기'));
+      await tester.tap(find.text('시작하기'));
+      ad.continuations.single();
+      ad.continuations.single();
       await tester.pumpAndSettle();
       expect(source.ids, [100]);
       expect(find.text('countdown'), findsOneWidget);

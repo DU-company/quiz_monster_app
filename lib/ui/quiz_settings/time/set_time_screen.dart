@@ -8,9 +8,12 @@ import 'package:quiz_monster/ui/quiz_settings/time/set_time_view_model.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/widgets/time_picker.dart';
 
 class SetTimeScreen extends ConsumerWidget {
-  static String routeName = 'time';
+  static const routeName = 'time';
 
-  const SetTimeScreen({super.key});
+  const SetTimeScreen({super.key, this.firstPage});
+
+  // 기존 /time 진입은 시간 설정만 표시한다.
+  final SettingPage? firstPage;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -19,13 +22,18 @@ class SetTimeScreen extends ConsumerWidget {
     final timeState = ref.watch(timeViewModelProvider);
     final viewModel = ref.read(timeViewModelProvider.notifier);
     return SettingLayout(
-      label: isPassQuiz ? '총 게임 시간을\n설정해 주세요' : '1인 제한 시간을\n설정해 주세요',
-      body: TimePicker(
-        newDuration: timeState,
-        onTimerDurationChanged: viewModel.onTimeChanged,
+      firstPage: firstPage,
+      finalPage: SettingPage(
+        step: SettingStep.time,
+        label: isPassQuiz ? '전체 시간' : '한 문제당 시간',
+        body: TimePicker(
+          total: isPassQuiz,
+          duration: timeState,
+          onChanged: viewModel.onTimeChanged,
+        ),
       ),
       footer: QuizStartButton(
-        label: 'START',
+        label: '시작하기',
         onStart: viewModel.onTapStart,
       ),
     );

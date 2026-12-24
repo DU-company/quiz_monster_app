@@ -13,16 +13,7 @@ class PlayerViewModel extends Notifier<int> {
     return minimumPlayers;
   }
 
-  void increasePlayer() {
-    if (state < maximumPlayers) state++;
-  }
-
-  void restoreCount(int players) {
+  void setCount(int players) {
     state = players.clamp(minimumPlayers, maximumPlayers);
-  }
-
-  void decreasePlayer() {
-    if (state <= minimumPlayers) return;
-    state--;
   }
 }

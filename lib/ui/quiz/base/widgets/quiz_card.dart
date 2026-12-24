@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/models/quiz_model.dart';
 import 'package:quiz_monster/ui/common/widgets/quiz_topic_icon.dart';
+import 'package:quiz_monster/ui/quiz/base/widgets/quiz_text.dart';
 
 class QuizCard extends ConsumerWidget {
   const QuizCard.fromModel({
@@ -21,15 +22,6 @@ class QuizCard extends ConsumerWidget {
   final bool grid;
   final String? subtitle;
 
-  // 좁은 카드에서 '[인물]' 같은 단어가 두 줄로 갈라지지 않게 한다.
-  // 화면 읽기에는 구분 문자가 없는 원문을 제공한다.
-  String _wrapWords(String value) => grid
-      ? value.replaceAllMapped(
-          RegExp(r'\S+'),
-          (word) => word[0]!.characters.join('\u2060'),
-        )
-      : value;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ref.watch(themeServiceProvider);
@@ -46,7 +38,7 @@ class QuizCard extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          _wrapWords(model.title),
+          grid ? keepQuizWordsTogether(model.title) : model.title,
           semanticsLabel: model.title,
           style: grid
               ? theme.typo.quizTitle.copyWith(
@@ -58,7 +50,7 @@ class QuizCard extends ConsumerWidget {
         if (description.isNotEmpty) ...[
           SizedBox(height: grid ? 3 : 6),
           Text(
-            _wrapWords(description),
+            grid ? keepQuizWordsTogether(description) : description,
             semanticsLabel: description,
             style: grid
                 ? theme.typo.quizSubtitle.copyWith(

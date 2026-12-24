@@ -9,8 +9,11 @@ void main() {
       const ProviderScope(
         child: MaterialApp(
           home: SettingLayout(
-            label: '설정',
-            body: Text('설정 본문'),
+            finalPage: SettingPage(
+              step: SettingStep.level,
+              label: '설정',
+              body: Text('설정 본문'),
+            ),
             footer: Text('설정 버튼'),
           ),
         ),

@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/ui/quiz/pass/pass_quiz_screen.dart';
+import 'package:quiz_monster/ui/quiz_settings/level/level_provider.dart';
 
 typedef CountdownGuide = ({String settings, String tip});
 
 CountdownGuide? guideFor(QuizRound round, int? itemCount) {
-  final level = round.level;
-  final difficulty = level == null ? '난이도 무관' : '난이도 $level단계';
+  final difficulty = '난이도 ${levelLabel(round.level)}';
   final duration = round.duration;
   final minutes = duration?.inMinutes ?? 0;
   final seconds = (duration?.inSeconds ?? 0) % 60;
@@ -31,31 +32,31 @@ CountdownGuide? guideFor(QuizRound round, int? itemCount) {
     case QuizType.question:
       if (time.isEmpty) return null;
       return (
-        settings: '$difficulty   ·   1인 $time$count',
+        settings: '$difficulty   ·   문제당 $time$count',
         tip: round.type == QuizType.image
-            ? '사진을 보고 정답을 맞혀 보세요'
-            : '질문을 읽고 정답을 말해 보세요',
+            ? '사진 보고 정답 맞히기'
+            : '질문을 읽고 정답 말하기',
       );
     case QuizType.pass:
       if (time.isEmpty || passes == null) return null;
       final pass = passes == 0 ? '패스 없음' : '패스 $passes회';
       return (
         settings: '총 $time   ·   $pass$count',
-        tip: '제한 시간 안에 최대한 많이 맞혀 보세요',
+        tip: '시간 안에 최대한 많이 맞히기',
       );
     case QuizType.liar:
       if (players == null || liars == null) return null;
       return (
         settings: '참가자 $players명   ·   라이어 $liars명',
-        tip: '자기 차례에만 화면을 확인하세요',
+        tip: '자기 차례에만 화면 확인',
       );
     case QuizType.reaction:
-      return (settings: '유효 측정 5회', tip: '초록색으로 바뀌면 누르세요');
+      return (settings: '유효 측정 5회', tip: '초록색으로 바뀌는 순간 누르기');
     case QuizType.fly:
       if (time.isEmpty) return null;
       return (
         settings: '$difficulty   ·   제한 시간 $time',
-        tip: '화면에 나타난 파리 수를 세어 보세요',
+        tip: '화면 속 파리 수 세기',
       );
   }
 }
@@ -75,103 +76,60 @@ class CountdownContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ref.watch(themeServiceProvider);
+    final white = theme.color.onPrimary;
     final label = switch (step) {
-      null => '준비',
+      null => '준비됐나요?',
       0 => 'START!',
       _ => '$step',
     };
-    final accent = theme.color.tertiary;
+    final style = switch (step) {
+      null => theme.typo.headline1.copyWith(
+        fontSize: context.layout(56.0, mobile: 38.0),
+      ),
+      0 => theme.typo.number.copyWith(
+        fontSize: context.layout(122.0, mobile: 84.0),
+      ),
+      _ => theme.typo.number.copyWith(
+        fontSize: context.layout(320.0, mobile: 232.0),
+      ),
+    };
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.symmetric(
+        horizontal: theme.layout.pagePadding,
+      ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            flex: 32,
+            flex: 28,
             child: LayoutBuilder(
-              builder: (context, box) {
-                return FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: SizedBox(
-                    width: box.maxWidth,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: theme.typo.headline1.copyWith(
-                            fontSize: context.layout(
-                              36.0,
-                              mobile: 26.0,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            guide?.settings ?? '게임이 곧 시작됩니다',
-                            style: theme.typo.subtitle1.copyWith(
-                              color: accent,
-                              fontWeight: theme.typo.semiBold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          Expanded(
-            flex: 36,
-            child: Center(
-              child: FittedBox(
+              builder: (context, box) => FittedBox(
                 fit: BoxFit.scaleDown,
-                child: SizedBox.square(
-                  dimension: context.layout(320.0, mobile: 228.0),
-                  child: Stack(
-                    fit: StackFit.expand,
+                child: SizedBox(
+                  width: box.maxWidth,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      CircularProgressIndicator(
-                        value: (step ?? 0) / 3,
-                        strokeCap: StrokeCap.round,
-                        strokeWidth: 5,
-                        backgroundColor: theme.color.text.withValues(
-                          alpha: 0.16,
-                        ),
-                        color: accent,
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(26),
-                        child: Center(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: TweenAnimationBuilder<double>(
-                              key: ValueKey(label),
-                              tween: Tween(begin: 0.0, end: 1.0),
-                              duration: const Duration(
-                                milliseconds: 180,
-                              ),
-                              builder: (_, value, child) => Opacity(
-                                opacity: value,
-                                child: child,
-                              ),
-                              child: Text(
-                                label,
-                                style: theme.typo.headline1.copyWith(
-                                  height: 1.1,
-                                  fontSize: step == null ? 44 : 108,
-                                  color: step == 0
-                                      ? accent
-                                      : theme.color.text,
-                                ),
-                              ),
-                            ),
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: theme.typo.headline1.copyWith(
+                          fontSize: context.layout(
+                            36.0,
+                            mobile: 26.0,
                           ),
+                          color: white,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        guide?.settings ?? '게임이 곧 시작됩니다',
+                        textAlign: TextAlign.center,
+                        style: theme.typo.subtitle1.copyWith(
+                          color: white,
+                          fontWeight: theme.typo.semiBold,
                         ),
                       ),
                     ],
@@ -181,15 +139,37 @@ class CountdownContent extends ConsumerWidget {
             ),
           ),
           Expanded(
-            flex: 32,
-            child: Align(
-              alignment: const Alignment(0, -0.6),
+            flex: 18,
+            child: Center(
+              child: SvgPicture.asset(
+                'assets/img/eyes2.svg',
+                width: context.layout(132.0, mobile: 98.0),
+                excludeFromSemantics: true,
+              ),
+            ),
+          ),
+          Expanded(
+            flex: 36,
+            child: Semantics(
+              liveRegion: true,
+              label: step == 0 ? '시작' : label,
+              excludeSemantics: true,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  guide?.tip ?? '',
-                  style: theme.typo.subtitle1,
+                  label,
+                  style: style.copyWith(height: 1.05, color: white),
                 ),
+              ),
+            ),
+          ),
+          Expanded(
+            flex: 18,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                guide?.tip ?? '',
+                style: theme.typo.subtitle1.copyWith(color: white),
               ),
             ),
           ),

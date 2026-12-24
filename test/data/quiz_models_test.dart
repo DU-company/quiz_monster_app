@@ -67,6 +67,112 @@ QuizDetailEntity entity({
 });
 
 void main() {
+  group('퀴즈 안내', () {
+    const category = {
+      'id': 503,
+      'game_type': 'question',
+      'quiz_group': 'other',
+      'title': '새 게임',
+      'subTitle': '부제',
+      'desc': '기존 안내',
+    };
+
+    test('한 번의 목록 조회로 소개, 예시, 연결된 가이드를 가져온다', () async {
+      final requests = <Uri>[];
+      final client = SupabaseClient(
+        'https://quiz.example',
+        'test',
+        httpClient: MockClient((request) async {
+          requests.add(request.url);
+          return http.Response(
+            jsonEncode([
+              {
+                ...category,
+                'description': '새 소개',
+                'example_question': 'ㄱㄴ',
+                'example_answer': '강남',
+                'quiz_guide': {
+                  'play_mode': 'team',
+                  'min_players': 4,
+                  'instructions': ['먼저', ' ', '다음'],
+                },
+              },
+              {...category, 'id': 504, 'quiz_guide': null},
+            ]),
+            200,
+            headers: {
+              'content-type': 'application/json; charset=utf-8',
+            },
+            request: request,
+          );
+        }),
+      );
+      addTearDown(client.dispose);
+      final quizzes = (await QuizRepository(
+        QuizDataSource(client),
+      ).getQuiz()).items;
+      expect(
+        requests.single.queryParameters['select'],
+        '*,quiz_guide(play_mode,min_players,instructions)',
+      );
+      expect(quizzes.first.desc, '새 소개');
+      expect(quizzes.first.playMode, QuizPlayMode.team);
+      expect(quizzes.first.minPlayers, 4);
+      expect(quizzes.first.example, (question: 'ㄱㄴ', answer: '강남'));
+      expect(quizzes.first.instructions, ['먼저', '다음']);
+      expect(quizzes.last.desc, '기존 안내');
+      expect(quizzes.last.instructions, isEmpty);
+    });
+
+    test('불완전한 예시와 알 수 없는 모드는 숨기고 기존 설명을 유지한다', () {
+      final quiz = QuizModel.fromEntity(
+        QuizEntity.fromJson({
+          ...category,
+          'description': '  ',
+          'example_question': 'ㄱㄴ',
+          'example_answer': ' ',
+          'quiz_guide': {'play_mode': 'future'},
+        }),
+      );
+      expect(quiz.desc, '기존 안내');
+      expect(quiz.example, isNull);
+      expect(quiz.playMode, isNull);
+      expect(quiz.minPlayers, isNull);
+      expect(quiz.instructions, isEmpty);
+    });
+
+    test('안내 관계가 없는 이전 서버에서는 기존 목록을 한 번만 다시 요청한다', () async {
+      final requests = <Uri>[];
+      final client = SupabaseClient(
+        'https://quiz.example',
+        'test',
+        httpClient: MockClient((request) async {
+          requests.add(request.url);
+          final legacy = request.url.queryParameters['select'] == '*';
+          return http.Response(
+            jsonEncode(
+              legacy
+                  ? [category]
+                  : {
+                      'code': 'PGRST200',
+                      'message': 'missing relation',
+                    },
+            ),
+            legacy ? 200 : 400,
+            headers: {
+              'content-type': 'application/json; charset=utf-8',
+            },
+            request: request,
+          );
+        }),
+      );
+      addTearDown(client.dispose);
+      final quizzes = await QuizDataSource(client).fetchQuiz();
+      expect(requests, hasLength(2));
+      expect(quizzes.single.desc, '기존 안내');
+    });
+  });
+
   group('카테고리 아이콘', () {
     const path = 'a78bbf6d-f052-4fbe-8882-2fd0ff452776.svg';
     const fields = {

@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:quiz_monster/core/provider/monetization_recorder_provider.dart';
@@ -164,32 +167,42 @@ class _TimeCountScreenState extends ConsumerState<TimeCountScreen>
         (detail is QuizDetailLoading ||
             (count != null && (local || count > 0)));
 
-    return DefaultLayout(
-      needWillPopScope: true,
-      needPadding: false,
-      backgroundColor: theme.color.secondary,
-      child: LayoutBuilder(
-        builder: (context, box) {
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              CountdownContent(
-                title: title,
-                guide: guide,
-                step: _step,
-              ),
-              if (showBanner)
-                Align(
-                  alignment: Alignment.bottomCenter,
-                  child: AdaptiveBanner(
-                    placement: AdPlacement.countdownBanner,
-                    width: box.maxWidth.floor(),
-                    maxHeight: box.maxHeight * 0.18,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: DefaultLayout(
+        needWillPopScope: true,
+        needPadding: false,
+        backgroundColor: theme.color.primary,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            // 광고 도착이나 문항 로딩 상태에 따라 숫자와 안내가 이동하지 않게 한다.
+            final bannerHeight = math.min(90.0, box.maxHeight * .18);
+            return Column(
+              children: [
+                Expanded(
+                  child: CountdownContent(
+                    title: title,
+                    guide: guide,
+                    step: _step,
                   ),
                 ),
-            ],
-          );
-        },
+                SizedBox(
+                  height: bannerHeight,
+                  child: showBanner
+                      ? Align(
+                          alignment: Alignment.bottomCenter,
+                          child: AdaptiveBanner(
+                            placement: AdPlacement.countdownBanner,
+                            width: box.maxWidth.floor(),
+                            maxHeight: bannerHeight,
+                          ),
+                        )
+                      : null,
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

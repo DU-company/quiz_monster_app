@@ -178,9 +178,9 @@ void main() {
       await checkBanner(MonetizationFeature.homeBanner);
       for (final target in [
         find.text('test'),
-        find.text('시작하기'),
-        find.byIcon(Icons.star_border).at(1),
-        find.text('NEXT'),
+        find.text('게임 설정하기'),
+        find.text('보통'),
+        find.text('다음'),
       ]) {
         await tester.tap(target);
         await tester.pumpAndSettle();
@@ -188,7 +188,7 @@ void main() {
       app
           .read(timeViewModelProvider.notifier)
           .onTimeChanged(const Duration(seconds: 12));
-      await tester.tap(find.text('START'));
+      await tester.tap(find.text('시작하기'));
       await play(1);
       await tester.tap(find.text('정답'));
       await tester.pump();

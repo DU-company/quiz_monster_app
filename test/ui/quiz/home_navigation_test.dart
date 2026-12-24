@@ -405,7 +405,7 @@ void main() {
           .iconUrl,
       _iconUrl,
     );
-    await tester.tap(find.text('닫기'));
+    await tester.tap(find.byTooltip('닫기'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('찜 해제'));
     await tester.pumpAndSettle();

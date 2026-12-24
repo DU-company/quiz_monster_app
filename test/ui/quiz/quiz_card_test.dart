@@ -16,7 +16,7 @@ void main() {
       'assets/icons/quiz-default.svg',
       for (final key in ['dice', 'yut', 'wheel', 'balls'])
         'assets/icons/mini/$key.svg',
-      for (final key in ['all', 'easy', 'normal', 'hard'])
+      for (final key in ['random', 'easy', 'normal', 'hard'])
         'assets/icons/level/$key.svg',
     };
     final manifest = await AssetManifest.loadFromAssetBundle(

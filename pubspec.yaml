@@ -103,6 +103,7 @@ flutter:
   assets:
     - assets/img/
     - assets/icons/quiz-default.svg
+    - assets/icons/example-arrow.svg
     - assets/icons/mini/
     - assets/icons/level/
     - assets/dice_throw.mp3

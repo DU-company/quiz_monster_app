@@ -96,13 +96,7 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
     // 후보 선택은 기존 시작 안내까지만 연다. 취소하면 목록에 머문다.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
-      showDialog(
-        context: context,
-        builder: (_) => StartQuizDialog(
-          model: quiz,
-          entry: GameEntry.recommendation,
-        ),
-      );
+      StartQuizDialog.show(context, quiz, GameEntry.recommendation);
     });
   }
 

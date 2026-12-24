@@ -15,7 +15,6 @@ import 'package:quiz_monster/ui/quiz/detail/widgets/quiz_detail_success_view.dar
 import 'package:quiz_monster/ui/quiz/etc/liar/liar_view_model.dart';
 import 'package:quiz_monster/ui/quiz/pass/view_model/pass_view_model.dart';
 import 'package:quiz_monster/ui/quiz_settings/level/level_provider.dart';
-import 'package:quiz_monster/ui/quiz_settings/time/quiz_start_button.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/set_time_view_model.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/time_count_screen.dart';
 
@@ -165,7 +164,6 @@ class _ResultActionsState extends ConsumerState<ResultActions> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const StartAdNotice(),
         PrimaryButton(
           label: '한 판 더',
           onPressed: _pending ? null : _replay,

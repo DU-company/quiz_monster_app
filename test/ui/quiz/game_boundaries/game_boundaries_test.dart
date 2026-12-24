@@ -12,7 +12,6 @@ import 'package:quiz_monster/ui/quiz/no_pass/no_pass_quiz_screen.dart';
 import 'package:quiz_monster/ui/quiz/pass/pass_quiz_screen.dart';
 import 'package:quiz_monster/ui/quiz/pass/view_model/pass_view_model.dart';
 import 'package:quiz_monster/ui/quiz_settings/pass/set_pass_screen.dart';
-import 'package:quiz_monster/ui/quiz_settings/time/set_time_screen.dart';
 
 const _passQuiz = QuizModel(
   id: 21,
@@ -68,11 +67,6 @@ void main() {
             path: '/',
             builder: (_, _) => const SetPassScreen(),
           ),
-          GoRoute(
-            path: '/time',
-            name: SetTimeScreen.routeName,
-            builder: (_, _) => const Scaffold(body: Text('시간 설정')),
-          ),
         ],
       );
       addTearDown(router.dispose);
@@ -84,16 +78,24 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.textContaining('광고'), findsNothing);
-      if (count == 0) {
-        await tester.tap(find.text('패스 없이 게임하기'));
-      } else {
-        await tester.tap(find.text('$count'));
+      expect(container.read(passViewModelProvider).passCount, 3);
+      await tester.tap(find.text(count == 9 ? '5회' : '0회'));
+      await tester.pump();
+      if (count == 1) {
+        await tester.tap(find.byTooltip('패스 횟수 늘리기'));
         await tester.pump();
-        expect(find.text('PASS : $count 회'), findsOneWidget);
-        await tester.tap(find.text('NEXT'));
       }
+      if (count == 9) {
+        for (var i = 0; i < 5; i++) {
+          await tester.tap(find.byTooltip('패스 횟수 늘리기'));
+          await tester.pump();
+        }
+      }
+      expect(container.read(passViewModelProvider).passCount, count);
+      await tester.tap(find.text('다음'));
       await tester.pumpAndSettle();
-      expect(find.text('시간 설정'), findsOneWidget);
+      expect(find.text('전체 시간'), findsOneWidget);
+      expect(router.canPop(), isFalse);
       expect(container.read(passViewModelProvider).passCount, count);
 
       final controller = PageController();
