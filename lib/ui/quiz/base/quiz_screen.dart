@@ -58,6 +58,7 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
         bannerAdViewModelProvider((
           placement: AdPlacement.countdownBanner,
           width: width.floor(),
+          roundId: null,
         )).notifier,
       );
     }

@@ -16,7 +16,7 @@ import 'package:quiz_monster/data/models/pagination_params.dart';
 import 'package:quiz_monster/data/models/pagination_state.dart';
 import 'package:quiz_monster/data/models/quiz_model.dart';
 import 'package:quiz_monster/ui/ad/banner_ad_view_model.dart';
-import 'package:quiz_monster/ui/ad/countdown_banner.dart';
+import 'package:quiz_monster/ui/ad/adaptive_banner.dart';
 import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
 import 'package:quiz_monster/ui/ad/monetization_settings_provider.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';

@@ -5,58 +5,31 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:quiz_monster/core/provider/monetization_recorder_provider.dart';
+import 'package:quiz_monster/ui/ad/ad_count_provider.dart';
 import 'package:quiz_monster/ui/ad/banner_ad_view_model.dart';
 import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
 import 'package:quiz_monster/ui/ad/monetization_settings_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fake_banner.dart';
 
 class _Response extends ResponseInfo {
   _Response(String id)
     : super(responseId: id, responseExtras: const {});
 }
 
-class _Error extends LoadAdError {
-  _Error() : super(3, 'test', 'private', null);
-}
-
-class _Banner extends BannerAd {
-  _Banner(AdSize size, BannerAdListener listener)
-    : super(
-        size: size,
-        listener: listener,
-        adUnitId: 'test',
-        request: const AdRequest(),
-      );
-
-  int loads = 0;
-  int disposals = 0;
-  @override
-  Future<void> load() async {
-    loads++;
-  }
-
-  @override
-  Future<void> dispose() async {
-    disposals++;
-  }
-
-  void loaded() => listener.onAdLoaded!(this);
-  void fail() => listener.onAdFailedToLoad!(this, _Error());
-  void impression() => listener.onAdImpression!(this);
-  void paid() => listener.onPaidEvent!(
-    this,
-    42.5,
-    PrecisionType.estimated,
-    'USD',
-  );
-}
-
 void main() {
-  const slot = (placement: AdPlacement.countdownBanner, width: 356);
+  const slot = (
+    placement: AdPlacement.countdownBanner,
+    width: 356,
+    roundId: null,
+  );
   final provider = bannerAdViewModelProvider(slot);
   late ProviderContainer app;
+  late DateTime now;
   late ProviderSubscription<BannerAd?> subscription;
   late AsyncValue<Set<MonetizationFeature>> settings;
-  late List<_Banner> ads;
+  late List<FakeBanner> ads;
   late List<Map<String, Object>> events;
 
   Future<void> launch(
@@ -66,6 +39,7 @@ void main() {
     bool adFree = false,
     bool throws = false,
   }) async {
+    now = DateTime.utc(2026, 12, 24);
     ads = [];
     events = [];
     settings = AsyncData(
@@ -73,6 +47,7 @@ void main() {
     );
     app = ProviderContainer(
       overrides: [
+        monetizationClockProvider.overrideWithValue(() => now),
         interstitialAdFreeProvider.overrideWithValue(adFree),
         bannerAdSdkProvider.overrideWithValue((
           sizeFor:
@@ -80,7 +55,7 @@ void main() {
               (width) async => AdSize(width: width, height: 59),
           create: (size, listener) {
             if (throws) throw StateError('private');
-            final ad = _Banner(size, listener);
+            final ad = FakeBanner(size, listener);
             ads.add(ad);
             return ad;
           },
@@ -146,7 +121,11 @@ void main() {
       AdPlacement.resultBanner,
     ]) {
       app.listen(
-        bannerAdViewModelProvider((placement: placement, width: 356)),
+        bannerAdViewModelProvider((
+          placement: placement,
+          width: 356,
+          roundId: placement == AdPlacement.resultBanner ? 9 : null,
+        )),
         (_, _) {},
       );
     }
@@ -162,6 +141,7 @@ void main() {
       final slotProvider = bannerAdViewModelProvider((
         placement: placement,
         width: 356,
+        roundId: placement == AdPlacement.resultBanner ? 9 : null,
       ));
       app.read(slotProvider.notifier).claim(ad, Object());
       ad.paid();
@@ -179,6 +159,12 @@ void main() {
       'resultBanner',
     ]);
     expect(loads.map((e) => e['attempt_id']).toSet(), hasLength(3));
+    for (final event in events) {
+      expect(
+        event['round_id'],
+        event['placement'] == 'resultBanner' ? 9 : null,
+      );
+    }
     final impressions = matching(AdEvent.impression);
     final payments = matching(AdEvent.paid);
     expect(impressions, hasLength(6));
@@ -197,6 +183,84 @@ void main() {
         expect(paid[field], impressions[i][field]);
       }
     }
+  });
+
+  testWidgets('홈·결과 배너 갱신은 시작 횟수와 전면 광고 노출 시각을 변경하지 않는다', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await launch(tester);
+    final counter = app.read(adCountProvider.notifier);
+    await tester.pump();
+    for (var id = 1; id <= 3; id++) {
+      counter.recordStart(id);
+    }
+    counter.recordImpression(3);
+    expect(app.read(adCountProvider), 0);
+    counter.recordStart(4);
+    now = now.add(const Duration(minutes: 4, seconds: 59));
+    for (final placement in [
+      AdPlacement.homeBanner,
+      AdPlacement.resultBanner,
+    ]) {
+      final banner = bannerAdViewModelProvider((
+        placement: placement,
+        width: 356,
+        roundId: placement == AdPlacement.homeBanner ? null : 4,
+      ));
+      app.listen(banner, (_, _) {});
+      await tester.pump();
+      final ad = ads.last..loaded();
+      expect(app.read(banner.notifier).claim(ad, Object()), isTrue);
+      ad
+        ..impression()
+        ..paid()
+        ..loaded()
+        ..impression()
+        ..paid();
+    }
+    expect(matching(AdEvent.impression), hasLength(4));
+    expect(app.read(adCountProvider), 1);
+    expect(counter.recordStart(5), AdSkipReason.count);
+    expect(counter.recordStart(6), AdSkipReason.interval);
+    now = now.add(const Duration(seconds: 1));
+    expect(counter.recordStart(7), isNull);
+  });
+
+  testWidgets('같은 너비로 결과가 빠르게 바뀌면 이전 판의 늦은 콜백을 무시한다', (tester) async {
+    await launch(tester);
+    final previous = bannerAdViewModelProvider((
+      placement: AdPlacement.resultBanner,
+      width: 356,
+      roundId: 1,
+    ));
+    final current = bannerAdViewModelProvider((
+      placement: AdPlacement.resultBanner,
+      width: 356,
+      roundId: 2,
+    ));
+    final watcher = app.listen(previous, (_, _) {});
+    await tester.pump();
+    final stale = ads.last;
+    watcher.close();
+    app.listen(current, (_, _) {});
+    await tester.pump(Duration.zero);
+    final next = ads.last;
+    expect(next, isNot(same(stale)));
+    expect(stale.disposals, 1);
+    stale
+      ..loaded()
+      ..impression()
+      ..paid()
+      ..fail();
+    next.loaded();
+    expect(app.read(current.notifier).claim(next, Object()), isTrue);
+    next.impression();
+    await tester.pump(const Duration(seconds: 10));
+    expect(ads, hasLength(3));
+    expect(matching(AdEvent.loaded).single['round_id'], 2);
+    expect(matching(AdEvent.impression).single['round_id'], 2);
+    expect(matching(AdEvent.paid), isEmpty);
   });
 
   testWidgets('같은 응답을 다시 전달해도 실제 노출과 수익을 중복 기록하지 않는다', (

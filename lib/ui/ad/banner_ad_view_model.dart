@@ -27,7 +27,30 @@ final bannerAdSdkProvider = Provider<BannerAdSdk?>((ref) {
   );
 });
 
-typedef BannerSlot = ({AdPlacement placement, int width});
+// 배치 허용 여부를 화면의 공간 확보와 실제 요청에 동일하게 적용한다.
+final enabledBannerSdkProvider = Provider.autoDispose
+    .family<BannerAdSdk?, AdPlacement>((ref, placement) {
+      final feature = switch (placement) {
+        AdPlacement.countdownBanner =>
+          MonetizationFeature.countdownBanner,
+        AdPlacement.homeBanner => MonetizationFeature.homeBanner,
+        AdPlacement.resultBanner => MonetizationFeature.resultBanner,
+        AdPlacement.startInterstitial => null,
+      };
+      if (feature == null ||
+          ref.watch(interstitialAdFreeProvider) ||
+          !ref.watch(monetizationEnabledProvider(feature))) {
+        return null;
+      }
+      return ref.watch(bannerAdSdkProvider);
+    });
+
+// 결과 배너는 판마다 구분하고 카운트다운은 홈 사전 로드와 공유한다.
+typedef BannerSlot = ({
+  AdPlacement placement,
+  int width,
+  int? roundId,
+});
 
 final bannerAdViewModelProvider = NotifierProvider.autoDispose.family(
   BannerAdViewModel.new,
@@ -48,20 +71,12 @@ class BannerAdViewModel extends Notifier<BannerAd?> {
 
   @override
   BannerAd? build() {
-    final feature = switch (slot.placement) {
-      AdPlacement.countdownBanner =>
-        MonetizationFeature.countdownBanner,
-      AdPlacement.homeBanner => MonetizationFeature.homeBanner,
-      AdPlacement.resultBanner => MonetizationFeature.resultBanner,
-      AdPlacement.startInterstitial => null,
-    };
-    if (feature == null ||
-        slot.width <= 0 ||
-        ref.watch(interstitialAdFreeProvider) ||
-        !ref.watch(monetizationEnabledProvider(feature))) {
+    if (slot.width <= 0 ||
+        (slot.placement == AdPlacement.resultBanner &&
+            slot.roundId == null)) {
       return null;
     }
-    final sdk = ref.watch(bannerAdSdkProvider);
+    final sdk = ref.watch(enabledBannerSdkProvider(slot.placement));
     if (sdk == null) return null;
 
     _paused = false;
@@ -86,7 +101,8 @@ class BannerAdViewModel extends Notifier<BannerAd?> {
   // 홈 사전 로드와 별개로 실제 표시 위젯 하나만 객체를 소유한다.
   bool claim(BannerAd ad, Object owner) {
     if (!identical(ad, state)) return false;
-    if (_owner == null && slot.placement != AdPlacement.homeBanner) {
+    if (_owner == null &&
+        slot.placement == AdPlacement.countdownBanner) {
       _roundId = ref.read(quizRoundProvider)?.id;
     }
     _owner ??= owner;
@@ -161,7 +177,7 @@ class BannerAdViewModel extends Notifier<BannerAd?> {
             placement: slot.placement,
             attemptId: attemptId,
             impressionId: impressionId,
-            roundId: _roundId,
+            roundId: slot.roundId ?? _roundId,
             errorCode: errorCode,
             revenue: revenue,
           );

@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
-import 'package:quiz_monster/core/theme/theme_provider.dart';
+import 'package:quiz_monster/core/provider/monetization_recorder_provider.dart';
 import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
-import 'package:quiz_monster/data/entities/quiz_entity.dart';
-import 'package:quiz_monster/ui/common/widgets/error_message_widget.dart';
-import 'package:quiz_monster/ui/common/widgets/dialog/base_confirm_dialog.dart';
-import 'package:quiz_monster/ui/common/layout/default_layout.dart';
 import 'package:quiz_monster/core/theme/responsive/layout.dart';
+import 'package:quiz_monster/core/theme/theme_provider.dart';
+import 'package:quiz_monster/data/entities/quiz_entity.dart';
+import 'package:quiz_monster/ui/ad/adaptive_banner.dart';
+import 'package:quiz_monster/ui/common/layout/default_layout.dart';
+import 'package:quiz_monster/ui/common/widgets/dialog/base_confirm_dialog.dart';
+import 'package:quiz_monster/ui/common/widgets/error_message_widget.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
 import 'package:quiz_monster/ui/quiz/result/result_actions.dart';
 
@@ -46,35 +48,40 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                 label: '홈으로',
                 onTap: () => context.goNamed(QuizScreen.routeName),
               )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: Center(
-                      child: SingleChildScrollView(
-                        child: result.round.type == QuizType.pass
-                            ? Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.stretch,
-                                children: [
-                                  _Top(
-                                    correctCount:
-                                        result.correctWords.length,
-                                    itemCount: result.count,
-                                  ),
-                                  const Divider(),
-                                  _Body(
-                                    passedWords: result.passedWords,
-                                    correctWords: result.correctWords,
-                                  ),
-                                ],
-                              )
-                            : _Summary(result),
+            : AnchoredBannerLayout(
+                placement: AdPlacement.resultBanner,
+                roundId: result.round.id,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: Center(
+                        child: SingleChildScrollView(
+                          child: result.round.type == QuizType.pass
+                              ? Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    _Top(
+                                      correctCount:
+                                          result.correctWords.length,
+                                      itemCount: result.count,
+                                    ),
+                                    const Divider(),
+                                    _Body(
+                                      passedWords: result.passedWords,
+                                      correctWords:
+                                          result.correctWords,
+                                    ),
+                                  ],
+                                )
+                              : _Summary(result),
+                        ),
                       ),
                     ),
-                  ),
-                  ResultActions(roundId: result.round.id),
-                ],
+                    ResultActions(roundId: result.round.id),
+                  ],
+                ),
               ),
       ),
     );

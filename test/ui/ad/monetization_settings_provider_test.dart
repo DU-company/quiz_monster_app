@@ -13,11 +13,12 @@ Set<MonetizationFeature> enabledFeatures(
 }
 
 void main() {
-  test('기본 설정은 카운트다운 배너와 시작 전 전면 광고만 허용한다', () {
+  test('기본 설정은 시작 전 전면 광고와 카운트다운·결과 배너를 허용하고 홈 배너만 끈다', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     expect(enabledFeatures(container), {
       MonetizationFeature.countdownBanner,
+      MonetizationFeature.resultBanner,
       MonetizationFeature.interstitial,
     });
   });

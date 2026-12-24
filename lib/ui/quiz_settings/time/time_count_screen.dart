@@ -4,11 +4,12 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:quiz_monster/core/provider/monetization_recorder_provider.dart';
 import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/core/provider/selected_quiz_provider.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
-import 'package:quiz_monster/ui/ad/countdown_banner.dart';
+import 'package:quiz_monster/ui/ad/adaptive_banner.dart';
 import 'package:quiz_monster/ui/common/layout/default_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/error_message_widget.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
@@ -147,7 +148,8 @@ class _TimeCountScreenState extends ConsumerState<TimeCountScreen> {
               if (showBanner)
                 Align(
                   alignment: Alignment.bottomCenter,
-                  child: CountdownBanner(
+                  child: AdaptiveBanner(
+                    placement: AdPlacement.countdownBanner,
                     width: box.maxWidth.floor(),
                     maxHeight: box.maxHeight * 0.18,
                   ),

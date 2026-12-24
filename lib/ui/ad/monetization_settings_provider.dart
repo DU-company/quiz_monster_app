@@ -7,11 +7,12 @@ enum MonetizationFeature {
   interstitial,
 }
 
-// 기존 두 배치만 허용하고 홈·결과 배너는 별도로 관리한다.
+// 홈 배너만 기본적으로 끄고 배치별로 독립 제어한다.
 final monetizationSettingsProvider =
     Provider<AsyncValue<Set<MonetizationFeature>>>(
       (ref) => const AsyncData({
         MonetizationFeature.countdownBanner,
+        MonetizationFeature.resultBanner,
         MonetizationFeature.interstitial,
       }),
     );

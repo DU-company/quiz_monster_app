@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:quiz_monster/core/provider/monetization_recorder_provider.dart';
 import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
+import 'package:quiz_monster/ui/ad/adaptive_banner.dart';
 import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
 import 'package:quiz_monster/ui/common/layout/quiz_detail_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
@@ -66,49 +68,54 @@ class _ReactionRateScreenState
           onTapBack(context);
         }
       },
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          /// AppBar
-          ReactionAppBar(
-            onTapBack: () => onTapBack(context),
-            step: reactionState.currentStep,
-          ),
-          // UI 멈춤 방지
-          if (!isGameOver)
-            const CircularProgressIndicator(
-              color: Colors.transparent,
+      child: AnchoredBannerLayout(
+        placement: AdPlacement.resultBanner,
+        roundId: _roundId,
+        enabled: isGameOver,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            /// AppBar
+            ReactionAppBar(
+              onTapBack: () => onTapBack(context),
+              step: reactionState.currentStep,
             ),
-          QuizDetailLayout(
-            body: Center(
-              child: SingleChildScrollView(
-                child: isGameOver
-                    ? ReactionAverageBox(
-                        testResults: reactionState.resultList,
-                      )
-                    : ReactionCircle(
-                        onTapCircle: viewModel.onTapCircle,
-                        isGreen: reactionState.isGreen,
-                        label: reactionState.result,
-                      ),
+            // UI 멈춤 방지
+            if (!isGameOver)
+              const CircularProgressIndicator(
+                color: Colors.transparent,
               ),
+            QuizDetailLayout(
+              body: Center(
+                child: SingleChildScrollView(
+                  child: isGameOver
+                      ? ReactionAverageBox(
+                          testResults: reactionState.resultList,
+                        )
+                      : ReactionCircle(
+                          onTapCircle: viewModel.onTapCircle,
+                          isGreen: reactionState.isGreen,
+                          label: reactionState.result,
+                        ),
+                ),
+              ),
+              footer: isGameOver
+                  ? ResultActions(
+                      roundId: _roundId,
+                      onReactionReplay: () {
+                        _roundId = ref.read(quizRoundProvider)?.id;
+                        viewModel.resetScreen();
+                      },
+                    )
+                  : PrimaryButton(
+                      label: '다음',
+                      onPressed: isStepOver
+                          ? viewModel.onTapNext
+                          : null,
+                    ),
             ),
-            footer: isGameOver
-                ? ResultActions(
-                    roundId: _roundId,
-                    onReactionReplay: () {
-                      _roundId = ref.read(quizRoundProvider)?.id;
-                      viewModel.resetScreen();
-                    },
-                  )
-                : PrimaryButton(
-                    label: '다음',
-                    onPressed: isStepOver
-                        ? viewModel.onTapNext
-                        : null,
-                  ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
