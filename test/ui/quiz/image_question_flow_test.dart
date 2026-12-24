@@ -306,6 +306,37 @@ void main() {
     expect(events.where((e) => e == 'game_playable'), hasLength(1));
   });
 
+  testWidgets('첫 이미지가 캐시에 있어도 문항 표시 전에는 시작하지 않고 한 번만 시간을 준다', (
+    tester,
+  ) async {
+    await mount(tester, defer: true);
+    final image = images.first;
+    final cached = precacheImage(
+      image,
+      tester.element(find.byType(QuizDetailScreen)),
+    );
+    image.frames.emit(frame);
+    await cached;
+    await tester.pump(second);
+    expect(imageCache.statusForKey(image).keepAlive, isTrue);
+    expect(events, ['game_start_confirmed']);
+    expect(warnings, 0);
+    data.respond(images.length);
+    await tester.pump(Duration.zero);
+    await tester.pump(Duration.zero);
+    expect(find.text(loading), findsNothing);
+    expect(shown(), 1);
+    expect(clock(tester).remainingSeconds, 5);
+    await tester.pump(second);
+    tester.view.physicalSize = const Size(400, 800);
+    await tester.pump();
+    expect(clock(tester).remainingSeconds, 4);
+    await tester.pump(second);
+    expect(clock(tester).remainingSeconds, 3);
+    expect(warnings, 1);
+    expect(events, ['game_start_confirmed', 'game_playable']);
+  });
+
   testWidgets('4.999초에 표시하면 타임아웃을 취소하고 3초 제한의 경고가 즉시 한 번 울린다', (
     tester,
   ) async {
@@ -450,6 +481,11 @@ void main() {
       await tester.pump(second);
       expect(find.text(lastFailed), findsOneWidget);
       expect(find.text('목록으로'), findsOneWidget);
+      await tester.tap(find.text('목록으로'));
+      await tester.pumpAndSettle();
+      expect(find.text('테스트 목록'), findsOneWidget);
+      expect(shown(), 0);
+      expect(events, ['game_start_confirmed', 'game_exit']);
       expect(tester.takeException(), isNull);
     });
   }
@@ -522,6 +558,25 @@ void main() {
     await display(tester, 0);
     await tester.pump(second);
     expect(clock(tester).remainingSeconds, 7);
+  });
+
+  testWidgets('파리 정답 공개 후 새로 고침은 타이머만 다시 시작하고 새 판이나 완료로 세지 않는다', (
+    tester,
+  ) async {
+    await mount(tester, type: QuizType.fly, count: 0);
+    await tester.pump(second);
+    expect(clock(tester).remainingSeconds, 4);
+    await tester.tap(find.text('정답'));
+    await tester.pump();
+    expect(find.textContaining(' 마리'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.pump();
+    expect(find.textContaining(' 마리'), findsNothing);
+    expect(clock(tester).remainingSeconds, 5);
+    await tester.pump(const Duration(seconds: 5));
+    expect(clock(tester).remainingSeconds, 0);
+    expect(starts.ids, [1]);
+    expect(events, ['game_start_confirmed', 'game_playable']);
   });
 
   testWidgets('질문형은 이미지 대기 없이 즉시 흘러가며 다음 문제에서 재시작한다', (tester) async {
