@@ -24,6 +24,12 @@ class LiarCountViewModel extends Notifier<int> {
 
   void prepareStart() => _startConfirmed = false;
 
+  void restoreForReplay({required int players, required int liars}) {
+    _startConfirmed = true;
+    ref.read(playerViewModelProvider.notifier).restoreCount(players);
+    state = liars.clamp(1, ref.read(playerViewModelProvider) - 1);
+  }
+
   void onStart(void Function() onContinue) {
     if (_startConfirmed) return;
     final quiz = ref.read(selectedQuizProvider);
@@ -48,6 +54,8 @@ class LiarCountViewModel extends Notifier<int> {
 }
 
 final liarViewModelProvider = Provider.autoDispose<Set<int>>((ref) {
+  // 설정이 같아도 새 판에서는 역할을 다시 추첨한다.
+  ref.watch(quizRoundProvider.select((round) => round?.id));
   final players = ref.watch(playerViewModelProvider);
   final count = ref.watch(liarCountProvider);
   final indices = List.generate(players, (index) => index)..shuffle();

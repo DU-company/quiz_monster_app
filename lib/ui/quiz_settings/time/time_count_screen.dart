@@ -45,7 +45,12 @@ class _TimeCountScreenState extends ConsumerState<TimeCountScreen> {
   @override
   void initState() {
     super.initState();
-    _round = ref.read(quizRoundProvider);
+    final round = ref.read(quizRoundProvider);
+    _round =
+        round != null &&
+            ref.read(quizRoundProvider.notifier).canPlay(round.quizId)
+        ? round
+        : null;
     if (_round == null) return;
 
     // 진입 시점에 모두 예약해 광고·문항 응답과 애니메이션이 전환을 늦추지 않게 한다.

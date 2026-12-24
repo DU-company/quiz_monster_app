@@ -5,6 +5,12 @@ class PassState {
   final bool didDrink;
   final int itemCount;
   final bool advancing;
+  final bool timedOut;
+
+  bool get exhausted =>
+      itemCount > 0 &&
+      correctWords.length + passedWords.length >= itemCount;
+  bool get finished => timedOut || exhausted;
 
   PassState({
     this.passCount = 3,
@@ -13,15 +19,17 @@ class PassState {
     this.didDrink = false,
     this.itemCount = 30,
     this.advancing = false,
+    this.timedOut = false,
   });
 
-  copyWith({
+  PassState copyWith({
     int? passCount,
     List<String>? passedWords,
     List<String>? correctWords,
     bool? didDrink,
     int? itemCount,
     bool? advancing,
+    bool? timedOut,
   }) {
     return PassState(
       passCount: passCount ?? this.passCount,
@@ -30,6 +38,7 @@ class PassState {
       didDrink: didDrink ?? this.didDrink,
       itemCount: itemCount ?? this.itemCount,
       advancing: advancing ?? this.advancing,
+      timedOut: timedOut ?? this.timedOut,
     );
   }
 }

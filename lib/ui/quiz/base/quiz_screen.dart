@@ -13,13 +13,38 @@ import 'package:quiz_monster/ui/common/widgets/error_message_widget.dart';
 import 'package:quiz_monster/ui/common/widgets/loading_widget.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_view_model.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/quiz_success_view.dart';
+import 'package:quiz_monster/ui/quiz/base/widgets/start_quiz_dialog.dart';
 
-class QuizScreen extends ConsumerWidget {
+class QuizScreen extends ConsumerStatefulWidget {
   static String get routeName => 'quiz';
-  const QuizScreen({super.key});
+  const QuizScreen({super.key, this.candidate});
+  final QuizModel? candidate;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<QuizScreen> createState() => _QuizScreenState();
+}
+
+class _QuizScreenState extends ConsumerState<QuizScreen> {
+  @override
+  void initState() {
+    super.initState();
+    final quiz = widget.candidate;
+    if (quiz == null || quiz.type == null || quiz.id <= 0) return;
+    // 후보 선택은 기존 시작 안내까지만 연다. 취소하면 목록에 머문다.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
+      showDialog(
+        context: context,
+        builder: (_) => StartQuizDialog(
+          model: quiz,
+          entry: GameEntry.recommendation,
+        ),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final quizState = ref.watch(quizViewModelProvider);
     final theme = ref.read(themeServiceProvider);
     if (quizState is PaginationSuccess &&

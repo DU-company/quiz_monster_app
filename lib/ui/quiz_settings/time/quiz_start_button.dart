@@ -22,26 +22,11 @@ class QuizStartButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(interstitialAdViewModelProvider);
-    final enabled = ref.watch(
-      monetizationEnabledProvider(MonetizationFeature.interstitial),
-    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (enabled)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              startAdNotice,
-              textAlign: TextAlign.center,
-              style: ref
-                  .watch(themeServiceProvider)
-                  .typo
-                  .body2
-                  .copyWith(fontSize: 13),
-            ),
-          ),
+        const StartAdNotice(),
         PrimaryButton(
           label: label,
           onPressed: () => onStart(() {
@@ -53,6 +38,30 @@ class QuizStartButton extends ConsumerWidget {
           }),
         ),
       ],
+    );
+  }
+}
+
+class StartAdNotice extends ConsumerWidget {
+  const StartAdNotice({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final enabled = ref.watch(
+      monetizationEnabledProvider(MonetizationFeature.interstitial),
+    );
+    if (!enabled) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(
+        startAdNotice,
+        textAlign: TextAlign.center,
+        style: ref
+            .watch(themeServiceProvider)
+            .typo
+            .body2
+            .copyWith(fontSize: 13),
+      ),
     );
   }
 }

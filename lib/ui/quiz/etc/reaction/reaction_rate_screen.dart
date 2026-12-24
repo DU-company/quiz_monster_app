@@ -13,7 +13,7 @@ import 'package:quiz_monster/ui/quiz/etc/reaction/view_model/reaction_view_model
 import 'package:quiz_monster/ui/quiz/etc/reaction/widgets/reaction_app_bar.dart';
 import 'package:quiz_monster/ui/quiz/etc/reaction/widgets/reaction_average_box.dart';
 import 'package:quiz_monster/ui/quiz/etc/reaction/widgets/reaction_circle.dart';
-import 'package:quiz_monster/ui/quiz/etc/reaction/widgets/replay_dialog.dart';
+import 'package:quiz_monster/ui/quiz/result/result_actions.dart';
 
 class ReactionRateScreen extends ConsumerStatefulWidget {
   const ReactionRateScreen({super.key});
@@ -25,7 +25,14 @@ class ReactionRateScreen extends ConsumerStatefulWidget {
 
 class _ReactionRateScreenState
     extends ConsumerState<ReactionRateScreen> {
-  bool _replayPending = false;
+  // 재시작 광고가 닫히기 전까지 평균 기록은 이전 판에 속한다.
+  int? _roundId;
+
+  @override
+  void initState() {
+    super.initState();
+    _roundId = ref.read(quizRoundProvider)?.id;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,15 +40,22 @@ class _ReactionRateScreenState
     final reactionState = ref.watch(reactionViewModelProvider);
     ref.watch(interstitialAdViewModelProvider.notifier);
 
-    // 단계 끝
     final isStepOver =
         reactionState.isGreen && reactionState.result.isNotEmpty;
-    // 게임 끝
-    final isGameOver =
-        reactionState.currentStep == 5 &&
-        reactionState.result.isNotEmpty;
+    final isGameOver = reactionState.isComplete;
 
-    if (!isGameOver && reactionState.currentStep == 1) {
+    if (isGameOver) {
+      final roundId = _roundId;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted ||
+            ModalRoute.isCurrentOf(context) != true ||
+            !ref.read(reactionViewModelProvider).isComplete) {
+          return;
+        }
+        // 평균을 그린 프레임에서 결과 표시 통계보다 먼저 완료를 확정한다.
+        ref.read(quizRoundProvider.notifier).complete(roundId);
+      });
+    } else if (reactionState.currentStep == 1) {
       // 평균 결과와 측정 사이의 전환은 새 판으로 기록하지 않는다.
       recordPlayableFrame(context, ref, QuizType.reaction);
     }
@@ -61,28 +75,38 @@ class _ReactionRateScreenState
             step: reactionState.currentStep,
           ),
           // UI 멈춤 방지
-          CircularProgressIndicator(color: Colors.transparent),
-          QuizDetailLayout(
-            /// Body
-            body: isGameOver
-                ? ReactionAverageBox(
-                    testResults: reactionState.resultList,
-                  )
-                : ReactionCircle(
-                    onTapCircle: viewModel.onTapCircle,
-                    isGreen: reactionState.isGreen,
-                    label: reactionState.result,
-                  ),
-
-            /// Footer
-            footer: PrimaryButton(
-              label: isGameOver ? '다시 시작' : '다음',
-              onPressed: isStepOver
-                  ? isGameOver
-                        ? () => shoReplayDialog(context, ref)
-                        : viewModel.onTapNext
-                  : null,
+          if (!isGameOver)
+            const CircularProgressIndicator(
+              color: Colors.transparent,
             ),
+          QuizDetailLayout(
+            body: Center(
+              child: SingleChildScrollView(
+                child: isGameOver
+                    ? ReactionAverageBox(
+                        testResults: reactionState.resultList,
+                      )
+                    : ReactionCircle(
+                        onTapCircle: viewModel.onTapCircle,
+                        isGreen: reactionState.isGreen,
+                        label: reactionState.result,
+                      ),
+              ),
+            ),
+            footer: isGameOver
+                ? ResultActions(
+                    roundId: _roundId,
+                    onReactionReplay: () {
+                      _roundId = ref.read(quizRoundProvider)?.id;
+                      viewModel.resetScreen();
+                    },
+                  )
+                : PrimaryButton(
+                    label: '다음',
+                    onPressed: isStepOver
+                        ? viewModel.onTapNext
+                        : null,
+                  ),
           ),
         ],
       ),
@@ -90,60 +114,24 @@ class _ReactionRateScreenState
   }
 
   void onTapBack(BuildContext context) {
-    final roundId = ref.read(quizRoundProvider)?.id;
-    final game = ref.read(reactionViewModelProvider);
-    final finished = game.resultList.length == 5;
+    if (ModalRoute.isCurrentOf(context) != true) return;
+    final roundId = _roundId;
+    final finished = ref.read(reactionViewModelProvider).isComplete;
     showDialog(
       context: context,
       builder: (context) => ExitDialog(
         onTapConfirm: () {
+          if (ModalRoute.isCurrentOf(context) != true) return;
           context.pop();
-          // 평균 결과에서 나가면 중도 종료로 집계하지 않는다.
-          if (!finished) {
-            ref.read(quizRoundProvider.notifier).exit(roundId);
+          if (finished) {
+            leaveResult(this.context, ref);
+            return;
           }
-          context.goNamed(QuizScreen.routeName);
+          // 평균 결과 이전에 종료한 판만 중도 종료로 기록한다.
+          ref.read(quizRoundProvider.notifier).exit(roundId);
+          this.context.goNamed(QuizScreen.routeName);
         },
       ),
     );
-  }
-
-  void shoReplayDialog(BuildContext context, WidgetRef ref) {
-    if (_replayPending ||
-        !(ModalRoute.of(context)?.isCurrent ?? false)) {
-      return;
-    }
-    _replayPending = true;
-    var confirmed = false;
-    showDialog(
-      context: context,
-      builder: (context) {
-        return RecationReplayDialog(
-          onTapReplay: () {
-            if (confirmed) return;
-            confirmed = true;
-            context.pop();
-            ref
-                .read(quizRoundProvider.notifier)
-                .start(
-                  replay: true,
-                  onContinue: () {
-                    if (!mounted ||
-                        ModalRoute.of(this.context)?.isCurrent !=
-                            true) {
-                      return;
-                    }
-                    _replayPending = false;
-                    ref
-                        .read(reactionViewModelProvider.notifier)
-                        .resetScreen();
-                  },
-                );
-          },
-        );
-      },
-    ).whenComplete(() {
-      if (!confirmed) _replayPending = false;
-    });
   }
 }

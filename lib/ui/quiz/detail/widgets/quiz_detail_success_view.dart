@@ -18,6 +18,8 @@ import 'package:quiz_monster/ui/quiz/detail/widgets/exit_dialog.dart';
 import 'package:quiz_monster/ui/quiz/etc/fly/fly_screen.dart';
 import 'package:quiz_monster/ui/quiz/no_pass/no_pass_quiz_screen.dart';
 import 'package:quiz_monster/ui/quiz/pass/pass_quiz_screen.dart';
+import 'package:quiz_monster/ui/quiz/pass/pass_result_screen.dart';
+import 'package:quiz_monster/ui/quiz/pass/view_model/pass_view_model.dart';
 import 'package:quiz_monster/ui/quiz_settings/level/level_provider.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/set_time_view_model.dart';
 
@@ -104,7 +106,46 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
     ref.watch(warningSoundProvider);
     ref.listen(_timerProvider, (_, seconds) {
       if (seconds == 3) _warnIfNeeded();
+      if (seconds == 0 &&
+          widget.quiz.type == QuizType.pass &&
+          !_leaving) {
+        ref.read(passViewModelProvider.notifier).finish();
+      }
     });
+
+    if (widget.quiz.type == QuizType.pass) {
+      ref.listen(passViewModelProvider, (_, pass) {
+        if (!pass.finished || _leaving) return;
+        // 마지막 답과 시간 만료 중 먼저 확정된 결과만 보존한다.
+        if (ref
+            .read(quizRoundProvider.notifier)
+            .complete(_roundId, pass: pass)) {
+          _stop();
+        }
+      });
+    }
+    final lastNumber = switch (widget.quiz.type) {
+      QuizType.question => widget.items.length,
+      QuizType.pass => PassQuizScreen.playableCount(
+        widget.items.length,
+      ),
+      _ => null,
+    };
+    if (!_leaving && !_moving && currentIndex + 1 == lastNumber) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted ||
+            _leaving ||
+            _moving ||
+            ModalRoute.isCurrentOf(context) != true ||
+            ref.read(currentIndexProvider) != currentIndex) {
+          return;
+        }
+        // 텍스트는 마지막 페이지가 표시된 뒤 한 번만 집계한다.
+        ref
+            .read(quizRoundProvider.notifier)
+            .lastQuestion(_roundId, currentIndex + 1);
+      });
+    }
 
     final attempt = (
       roundId: _roundId,
@@ -158,6 +199,14 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
                   !_moving &&
                   (!_isImage || imageState == ImageLoadState.visible),
               onReturnToList: _leave,
+              onFinish:
+                  _isImage &&
+                      ref
+                              .read(quizRoundProvider.notifier)
+                              .displayedImageCount ==
+                          0
+                  ? null
+                  : _finish,
             ),
           if (widget.quiz.type == QuizType.fly)
             FlyScreen(
@@ -192,6 +241,12 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
       ref
           .read(quizRoundProvider.notifier)
           .imageDisplayed(id, attempt.index);
+      if (attempt.index + 1 == widget.items.length) {
+        // 마지막 이미지도 실제 표시한 경우에만 도달로 인정한다.
+        ref
+            .read(quizRoundProvider.notifier)
+            .lastQuestion(id, widget.items.length);
+      }
     }
     if (_review) return;
     _timer.startTimer();
@@ -281,6 +336,24 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
     ref.read(showAnswerProvider.notifier).state = true;
   }
 
+  void _finish() {
+    if (_leaving ||
+        _moving ||
+        ModalRoute.isCurrentOf(context) != true ||
+        ref.read(currentIndexProvider) + 1 != widget.items.length) {
+      return;
+    }
+    // 마지막 도달과 별개로 사용자가 마치기를 선택하면 완료한다.
+    if (!ref
+        .read(quizRoundProvider.notifier)
+        .complete(_roundId, count: widget.items.length)) {
+      return;
+    }
+    _leaving = true;
+    _stop();
+    context.goNamed(ResultScreen.routeName, extra: _roundId);
+  }
+
   void onBackPressed() {
     if (_leaving || ModalRoute.isCurrentOf(context) != true) return;
     showDialog(
@@ -297,13 +370,10 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
   void _leave() {
     if (_leaving || !mounted) return;
     setState(() => _leaving = true);
-    final passEnded =
-        widget.quiz.type == QuizType.pass &&
-        (ref.read(_timerProvider) <= 0 ||
-            ref.read(currentIndexProvider) >= widget.items.length);
-    if (!passEnded) {
-      // 종료 확인과 마지막 이미지 실패 후 목록 복귀는 완료로 기록하지 않는다.
-      ref.read(quizRoundProvider.notifier).exit(_roundId);
+    // 확정된 결과를 닫는 경우에는 판 관리자가 중도 종료를 무시한다.
+    ref.read(quizRoundProvider.notifier).exit(_roundId);
+    if (widget.quiz.type == QuizType.pass) {
+      ref.read(passViewModelProvider.notifier).reset();
     }
     _stop();
     ref.read(showAnswerProvider.notifier).state = false;

@@ -9,6 +9,8 @@ final passViewModelProvider = NotifierProvider(() => PassViewModel());
 
 class PassViewModel extends Notifier<PassState> {
   final _resolvedIndices = <int>{};
+  int _generation = 0;
+
   @override
   PassState build() {
     state = PassState();
@@ -20,6 +22,7 @@ class PassViewModel extends Notifier<PassState> {
   }
 
   void setItemCount(int itemCount) {
+    if (state.finished || state.itemCount == itemCount) return;
     state = state.copyWith(itemCount: itemCount);
   }
 
@@ -31,15 +34,8 @@ class PassViewModel extends Notifier<PassState> {
 
   /// Setting 화면에서 다음 버튼을 눌렀을 때
   void onTapNext(BuildContext context) {
+    resetForRound(state.passCount);
     context.pushNamed(SetTimeScreen.routeName);
-
-    /// 결과 화면을 위한 pass/correct 상태값 초기화
-    _resolvedIndices.clear();
-    state = state.copyWith(
-      correctWords: [],
-      passedWords: [],
-      advancing: false,
-    );
   }
 
   Future<void> onTapPass(
@@ -58,7 +54,8 @@ class PassViewModel extends Notifier<PassState> {
     required bool passed,
   }) async {
     final index = ref.read(currentIndexProvider);
-    if (state.advancing ||
+    if (state.finished ||
+        state.advancing ||
         index < 0 ||
         index >= state.itemCount ||
         _resolvedIndices.contains(index) ||
@@ -71,36 +68,64 @@ class PassViewModel extends Notifier<PassState> {
     if (page == null || (page - index).abs() > 0.001) return;
 
     // 문항 번호로 한 번만 집계하며 NEXT/PASS가 같은 문항을 중복 처리하지 못하게 한다.
+    final generation = _generation;
     _resolvedIndices.add(index);
+    final last = _resolvedIndices.length == state.itemCount;
     state = state.copyWith(
-      advancing: true,
+      advancing: !last,
       passCount: passed ? state.passCount - 1 : state.passCount,
-      passedWords: passed ? [...state.passedWords, word] : null,
-      correctWords: passed ? null : [...state.correctWords, word],
+      passedWords: passed
+          ? List.unmodifiable([...state.passedWords, word])
+          : null,
+      correctWords: passed
+          ? null
+          : List.unmodifiable([...state.correctWords, word]),
     );
+    if (last) {
+      // 마지막 입력에서 즉시 확정하고 빈 종료 페이지로 이동한다.
+      ref.read(currentIndexProvider.notifier).state = index + 1;
+      controller.jumpToPage(index + 1);
+      return;
+    }
     try {
       await controller.animateToPage(
         index + 1,
         duration: const Duration(milliseconds: 300),
         curve: Curves.linear,
       );
+      if (ref.mounted &&
+          generation == _generation &&
+          controller.hasClients) {
+        ref.read(currentIndexProvider.notifier).state = index + 1;
+      }
     } finally {
-      if (ref.mounted) state = state.copyWith(advancing: false);
+      if (ref.mounted && generation == _generation) {
+        state = state.copyWith(advancing: false);
+      }
     }
   }
 
   /// 한 잔 마시고 패스 추가
   void addPassByDrinking() {
-    if (state.didDrink) return;
+    if (state.finished || state.didDrink) return;
     state = state.copyWith(
       passCount: state.passCount + 1,
       didDrink: true,
     );
   }
 
-  void reset() {
+  void finish() {
+    if (state.finished) return;
+    _generation++;
+    state = state.copyWith(timedOut: true, advancing: false);
+  }
+
+  void resetForRound(int passes) {
+    _generation++;
     _resolvedIndices.clear();
-    state = PassState();
+    state = PassState(passCount: passes);
     ref.read(currentIndexProvider.notifier).state = 0;
   }
+
+  void reset() => resetForRound(PassState().passCount);
 }

@@ -21,6 +21,7 @@ import 'package:quiz_monster/ui/quiz/detail/view_model/image_load_view_model.dar
 import 'package:quiz_monster/ui/quiz/detail/widgets/quiz_detail_card.dart';
 import 'package:quiz_monster/ui/quiz/detail/widgets/quiz_detail_success_view.dart';
 import 'package:quiz_monster/ui/quiz/detail/widgets/timer_widget.dart';
+import 'package:quiz_monster/ui/quiz/pass/pass_result_screen.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/set_time_view_model.dart';
 
 import '../../data/quiz_statistics_test.dart'
@@ -108,6 +109,12 @@ void main() {
               const NoTransitionPage(child: QuizDetailScreen(1)),
         ),
         GoRoute(
+          path: '/result',
+          name: ResultScreen.routeName,
+          builder: (_, state) =>
+              ResultScreen(roundId: state.extra as int?),
+        ),
+        GoRoute(
           path: '/home',
           name: QuizScreen.routeName,
           builder: (_, _) => const Scaffold(body: Text('테스트 목록')),
@@ -180,6 +187,77 @@ void main() {
     await tester.pump(Duration.zero);
     await tester.pump(Duration.zero);
   }
+
+  for (final type in [QuizType.question, QuizType.image]) {
+    for (final count in [0, 1, 29, 30]) {
+      testWidgets('$type $count문제에서 마지막 도달과 완료를 구분한다', (
+        tester,
+      ) async {
+        await mount(tester, type: type, count: count);
+        if (count == 0) {
+          expect(find.textContaining('문항이 없습니다'), findsOneWidget);
+          expect(find.text('마치기'), findsNothing);
+          expect(events, ['game_start_confirmed']);
+          return;
+        }
+        for (var i = 0; i < count; i++) {
+          if (type == QuizType.image) await display(tester, i);
+          if (i < count - 1) await move(tester, '다음 ▶️');
+        }
+        expect(events, [
+          'game_start_confirmed',
+          'game_playable',
+          'last_question_viewed',
+        ]);
+        await tester.tap(find.text('정답'));
+        await tester.pump();
+        expect(find.text('A) 정답 ${count - 1}'), findsOneWidget);
+        if (count > 1) {
+          await move(tester, '◀️ 이전');
+          await move(tester, '다음 ▶️');
+          if (type == QuizType.image) {
+            await display(tester, count - 1);
+          }
+        }
+        await tester.pump(const Duration(seconds: 6));
+        expect(events, isNot(contains('game_completed')));
+        await tester.tap(find.text('마치기'));
+        await tester.tap(find.text('마치기'));
+        await tester.pumpAndSettle();
+        expect(find.text('$count문제를 풀었어요'), findsOneWidget);
+        expect(find.text('test'), findsOneWidget);
+        expect(find.text('한 판 더'), findsOneWidget);
+        expect(events, [
+          'game_start_confirmed',
+          'game_playable',
+          'last_question_viewed',
+          'game_completed',
+          'result_viewed',
+        ]);
+        await tester.tap(find.text('홈으로'));
+        await tester.pumpAndSettle();
+        expect(find.text('테스트 목록'), findsOneWidget);
+        expect(events, isNot(contains('game_exit')));
+        expect(starts.ids, [1]);
+      });
+    }
+  }
+
+  testWidgets('중간에 실패한 이미지는 정상 완료 시에도 표시 개수에서 제외한다', (tester) async {
+    await mount(tester, limit: second);
+    await display(tester, 0);
+    await move(tester, '다음 ▶️');
+    await tester.pump(second);
+    await move(tester, '다음 문제');
+    await display(tester, 2);
+    await tester.tap(find.text('마치기'));
+    await tester.pumpAndSettle();
+    expect(find.text('2문제를 풀었어요'), findsOneWidget);
+    expect(
+      events.where((e) => e == 'last_question_viewed'),
+      hasLength(1),
+    );
+  });
 
   testWidgets('3초간 대기한 뒤 표시된 첫 프레임부터 5초를 제공하고 3초 경고는 한 번만 울린다', (
     tester,
@@ -327,7 +405,7 @@ void main() {
   });
 
   for (final count in [1, 2]) {
-    testWidgets('마지막 이미지 실패($count문제) 시 인덱스를 넘기지 않고 목록으로 돌아간다', (
+    testWidgets('마지막 이미지 실패($count문제) 시 앞에서 표시한 이미지가 있으면 완료할 수 있다', (
       tester,
     ) async {
       await mount(tester, count: count, limit: second);
@@ -340,10 +418,21 @@ void main() {
       expect(find.text('다음 문제'), findsNothing);
       expect(shown(), count - 1);
       expect(app.read(currentIndexProvider), count - 1);
-      await tester.tap(find.text('목록으로'));
+      await tester.tap(find.text(count == 1 ? '목록으로' : '마치기'));
       await tester.pumpAndSettle();
-      expect(find.text('테스트 목록'), findsOneWidget);
-      expect(events, isNot(contains('game_completed')));
+      expect(events, isNot(contains('last_question_viewed')));
+      if (count == 1) {
+        expect(find.text('테스트 목록'), findsOneWidget);
+        expect(events, isNot(contains('game_completed')));
+      } else {
+        expect(find.text('1문제를 풀었어요'), findsOneWidget);
+        expect(events, [
+          'game_start_confirmed',
+          'game_playable',
+          'game_completed',
+          'result_viewed',
+        ]);
+      }
       expect(starts.ids, [1]);
     });
   }

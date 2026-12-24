@@ -24,7 +24,6 @@ import 'package:quiz_monster/ui/quiz/etc/liar/liar_count_screen.dart';
 import 'package:quiz_monster/ui/quiz/etc/liar/liar_view_model.dart';
 import 'package:quiz_monster/ui/quiz/etc/reaction/reaction_rate_screen.dart';
 import 'package:quiz_monster/ui/quiz/etc/reaction/view_model/reaction_view_model.dart';
-import 'package:quiz_monster/ui/quiz/etc/reaction/widgets/replay_dialog.dart';
 import 'package:quiz_monster/ui/quiz/pass/view_model/pass_view_model.dart';
 import 'package:quiz_monster/ui/quiz_settings/level/level_provider.dart';
 import 'package:quiz_monster/ui/quiz_settings/level/set_level_screen.dart';
@@ -517,77 +516,63 @@ void main() {
     },
   );
 
-  testWidgets(
-    'reaction replay cancellation, duplicate confirmation and measurement steps',
-    (tester) async {
-      ad.deferCompletion = true;
-      container.read(selectedQuizProvider.notifier).state = quiz(
-        100,
-        QuizType.reaction,
-      );
-      await tester.binding.setSurfaceSize(const Size(400, 1000));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      await mount(tester, const ReactionRateScreen());
-      final vm = container.read(reactionViewModelProvider.notifier);
-      Future<void> finishGame() async {
-        for (var i = 0; i < 5; i++) {
-          await tester.pump(const Duration(seconds: 5));
-          vm.onTapCircle();
-          if (i < 4) vm.onTapNext();
-        }
-        await tester.pump();
+  testWidgets('반응속도는 한 판 더 연타와 지연된 광고 콜백에도 측정을 한 번 초기화한다', (
+    tester,
+  ) async {
+    container.read(selectedQuizProvider.notifier).state = quiz(
+      100,
+      QuizType.reaction,
+    );
+    await tester.binding.setSurfaceSize(const Size(400, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    container
+        .read(quizRoundProvider.notifier)
+        .start(onContinue: proceed);
+    ad.deferCompletion = true;
+    await mount(tester, const ReactionRateScreen());
+    final vm = container.read(reactionViewModelProvider.notifier);
+    Future<void> finishGame() async {
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(seconds: 5));
+        vm.onTapCircle();
+        if (i < 4) vm.onTapNext();
       }
-
-      await finishGame();
-      await tester.tap(find.text('다시 시작'));
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.text('뒤로가기'));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(source.ids, isEmpty);
-      await tester.tap(find.text('다시 시작'));
-      await tester.pump(const Duration(milliseconds: 400));
-      final confirm = tester
-          .widget<RecationReplayDialog>(
-            find.byType(RecationReplayDialog),
-          )
-          .onTapReplay;
-      confirm();
-      confirm();
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(source.ids, [100]);
-      expect(ad.starts, [1]);
-      await tester.tap(find.text('다시 시작'));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byType(RecationReplayDialog), findsNothing);
-      expect(source.ids, [100]);
-      ad.continuations.single();
-      ad.continuations.single();
       await tester.pump();
-      expect(
-        container.read(reactionViewModelProvider).currentStep,
-        1,
-      );
-      expect(events.map((e) => e['event']), [
-        'game_start_confirmed',
-        'game_playable',
-      ]);
-      expect(events.first['entry'], 'replay');
-      vm.onTapCircle();
-      vm.onTapNext();
-      expect(source.ids, [100]);
-      vm.resetScreen();
-      await finishGame();
-      await tester.tap(find.text('다시 시작'));
-      await tester.pump(const Duration(milliseconds: 400));
-      tester
-          .widget<RecationReplayDialog>(
-            find.byType(RecationReplayDialog),
-          )
-          .onTapReplay();
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(source.ids, [100, 100]);
-      await tester.pumpWidget(const SizedBox());
-      container.dispose();
-    },
-  );
+    }
+
+    await finishGame();
+    expect(source.ids, [100]);
+    await tester.tap(find.text('한 판 더'));
+    await tester.tap(find.text('한 판 더'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(source.ids, [100, 100]);
+    expect(ad.starts, [1, 2]);
+    expect(
+      container.read(reactionViewModelProvider).isComplete,
+      isTrue,
+    );
+    ad.continuations.last();
+    ad.continuations.last();
+    await tester.pump();
+    final reset = container.read(reactionViewModelProvider);
+    expect(reset.currentStep, 1);
+    expect(reset.resultList, isEmpty);
+    expect(events.map((e) => e['event']), [
+      'game_start_confirmed',
+      'game_playable',
+      'game_completed',
+      'result_viewed',
+      'game_start_confirmed',
+      'game_playable',
+      'replay_started',
+    ]);
+    expect(events[4]['entry'], 'replay');
+    expect(events.last['source_round_id'], 1);
+    await finishGame();
+    await tester.tap(find.text('한 판 더'));
+    await tester.pump();
+    expect(source.ids, [100, 100, 100]);
+    await tester.pumpWidget(const SizedBox());
+    container.dispose();
+  });
 }

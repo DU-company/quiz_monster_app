@@ -16,6 +16,11 @@ class TimeViewModel extends Notifier<Duration> {
 
   @override
   Duration build() {
+    final round = ref.read(quizRoundProvider);
+    if (round?.quizId == ref.read(selectedQuizProvider)?.id &&
+        round?.duration != null) {
+      return round!.duration!;
+    }
     return init();
   }
 

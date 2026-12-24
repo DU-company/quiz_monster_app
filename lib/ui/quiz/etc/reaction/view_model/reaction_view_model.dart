@@ -39,7 +39,6 @@ class ReactionViewModel extends Notifier<ReactionState> {
 
   void onTapCircle() {
     if (state.isGreen && state.result.isNotEmpty) return;
-    // if (isGreen && label.isNotEmpty) return;
     if (state.startTime != null) {
       int reactionTime =
           DateTime.now().millisecondsSinceEpoch - state.startTime!;
@@ -66,6 +65,9 @@ class ReactionViewModel extends Notifier<ReactionState> {
   }
 
   void onTapNext() {
+    if (!state.isGreen || state.result.isEmpty || state.isComplete) {
+      return;
+    }
     state = state.copyWith(
       startTime: null,
       isGreen: false,

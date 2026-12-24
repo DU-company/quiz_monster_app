@@ -21,6 +21,7 @@ class NoPassQuizScreen extends ConsumerWidget {
   final bool imageFailed;
   final bool canReveal;
   final VoidCallback? onReturnToList;
+  final VoidCallback? onFinish;
 
   const NoPassQuizScreen({
     super.key,
@@ -36,6 +37,7 @@ class NoPassQuizScreen extends ConsumerWidget {
     this.imageFailed = false,
     this.canReveal = true,
     this.onReturnToList,
+    this.onFinish,
   });
 
   @override
@@ -47,7 +49,8 @@ class NoPassQuizScreen extends ConsumerWidget {
     final last = currentIndex + 1 == items.length;
     final nextAction = switch ((hasCurrentItem, last, imageFailed)) {
       (true, false, _) => onNextPressed,
-      (true, true, true) => onReturnToList,
+      (true, true, true) => onFinish ?? onReturnToList,
+      (true, true, false) when canReveal => onFinish,
       _ => null,
     };
     final failure = last
@@ -95,9 +98,9 @@ class NoPassQuizScreen extends ConsumerWidget {
             showAnswerPressed: hasCurrentItem && canReveal
                 ? showAnswerPressed
                 : null,
-            nextLabel: imageFailed
-                ? (last ? '목록으로' : '다음 문제')
-                : '다음 ▶️',
+            nextLabel: last
+                ? (imageFailed && onFinish == null ? '목록으로' : '마치기')
+                : (imageFailed ? '다음 문제' : '다음 ▶️'),
             onNextPressed: nextAction,
           ),
         ],

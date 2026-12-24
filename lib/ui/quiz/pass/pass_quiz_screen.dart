@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/data/models/quiz_detail_model.dart';
 import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
@@ -30,14 +31,30 @@ class PassQuizScreen extends ConsumerStatefulWidget {
 }
 
 class _PassQuizScreenState extends ConsumerState<PassQuizScreen> {
+  late final int? _roundId;
+  bool _openingResult = false;
+
   int get itemCount =>
       PassQuizScreen.playableCount(widget.items.length);
 
   @override
   void initState() {
     super.initState();
+    _roundId = ref.read(quizRoundProvider)?.id;
+    _syncItemCount();
+  }
+
+  @override
+  void didUpdateWidget(covariant PassQuizScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.items.length != widget.items.length) {
+      _syncItemCount();
+    }
+  }
+
+  void _syncItemCount() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
+      if (mounted && ref.read(quizRoundProvider)?.id == _roundId) {
         ref
             .read(passViewModelProvider.notifier)
             .setItemCount(itemCount);
@@ -45,18 +62,14 @@ class _PassQuizScreenState extends ConsumerState<PassQuizScreen> {
     });
   }
 
-  @override
-  void didUpdateWidget(covariant PassQuizScreen oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.items.length != widget.items.length) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          ref
-              .read(passViewModelProvider.notifier)
-              .setItemCount(itemCount);
-        }
-      });
+  void _openResult() {
+    if (_openingResult ||
+        ModalRoute.isCurrentOf(context) != true ||
+        ref.read(quizRoundProvider)?.id != _roundId) {
+      return;
     }
+    _openingResult = true;
+    context.goNamed(ResultScreen.routeName, extra: _roundId);
   }
 
   @override
@@ -70,33 +83,35 @@ class _PassQuizScreenState extends ConsumerState<PassQuizScreen> {
 
     /// boolean
     final isGameOver =
+        state.finished ||
         widget.remainingSeconds <= 0 ||
         currentIndex < 0 ||
         currentIndex >= itemCount;
 
     return QuizDetailLayout(
-      body: PageView.builder(
-        controller: widget.pageController,
-        physics: NeverScrollableScrollPhysics(),
-        itemCount: itemCount + 1,
-        itemBuilder: (context, index) {
-          final lastItem = index == itemCount;
-          if (lastItem) {
-            return SizedBox();
-          }
-          final model = widget.items[index];
-          return Center(
-            child: Text(
-              '- ${model.answer} -',
-              textAlign: TextAlign.center,
-              style: theme.typo.headline6.copyWith(
-                fontSize: context.layout(48, mobile: 24),
-              ),
+      body: state.timedOut
+          ? const SizedBox.shrink()
+          : PageView.builder(
+              controller: widget.pageController,
+              physics: NeverScrollableScrollPhysics(),
+              itemCount: itemCount + 1,
+              itemBuilder: (context, index) {
+                final lastItem = index == itemCount;
+                if (lastItem) {
+                  return SizedBox();
+                }
+                final model = widget.items[index];
+                return Center(
+                  child: Text(
+                    '- ${model.answer} -',
+                    textAlign: TextAlign.center,
+                    style: theme.typo.headline6.copyWith(
+                      fontSize: context.layout(48, mobile: 24),
+                    ),
+                  ),
+                );
+              },
             ),
-          );
-        },
-        onPageChanged: (index) => onPageChanged(index, ref),
-      ),
       footer: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisAlignment: MainAxisAlignment.end,
@@ -108,7 +123,7 @@ class _PassQuizScreenState extends ConsumerState<PassQuizScreen> {
             ),
             const SizedBox(height: 8),
           ],
-          if (isGameOver) _GameOver(),
+          if (isGameOver) _GameOver(onViewResult: _openResult),
           if (!isGameOver)
             _PassFooter(
               passCount: state.passCount,
@@ -143,15 +158,12 @@ class _PassQuizScreenState extends ConsumerState<PassQuizScreen> {
       ),
     );
   }
-
-  void onPageChanged(int index, WidgetRef ref) {
-    ref.read(currentIndexProvider.notifier).state = index;
-  }
 }
 
 ///-----------------------------------------------------------------------------
 class _GameOver extends ConsumerWidget {
-  const _GameOver({super.key});
+  final VoidCallback onViewResult;
+  const _GameOver({required this.onViewResult});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -164,10 +176,7 @@ class _GameOver extends ConsumerWidget {
           textAlign: TextAlign.center,
           style: theme.typo.headline1.copyWith(fontFamily: 'Roboto'),
         ),
-        PrimaryButton(
-          label: '결과 보기',
-          onPressed: () => context.goNamed(ResultScreen.routeName),
-        ),
+        PrimaryButton(label: '결과 보기', onPressed: onViewResult),
       ],
     );
   }
@@ -181,7 +190,6 @@ class _PassFooter extends StatelessWidget {
   final VoidCallback onNextPage;
 
   const _PassFooter({
-    super.key,
     required this.passCount,
     required this.isGameOver,
     required this.advancing,

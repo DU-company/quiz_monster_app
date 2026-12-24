@@ -4,6 +4,7 @@ import 'package:quiz_monster/core/provider/quiz_start_statistics_provider.dart';
 import 'package:quiz_monster/core/provider/selected_quiz_provider.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
+import 'package:quiz_monster/ui/quiz/pass/view_model/pass_state.dart';
 import 'package:quiz_monster/ui/quiz_settings/level/level_provider.dart';
 
 typedef QuizRound = ({
@@ -18,6 +19,36 @@ typedef QuizRound = ({
   int? liars,
 });
 
+extension RoundSettings on QuizRound {
+  bool get hasSettings {
+    final timed = (duration?.inSeconds ?? 0) >= 3;
+    return switch (type) {
+      QuizType.image || QuizType.question || QuizType.fly =>
+        timed && (level == null || (level! >= 1 && level! <= 3)),
+      QuizType.pass =>
+        timed && passes != null && passes! >= 0 && passes! <= 9,
+      QuizType.liar =>
+        players != null &&
+            players! >= 3 &&
+            players! <= 30 &&
+            liars != null &&
+            liars! >= 1 &&
+            liars! < players!,
+      QuizType.reaction => true,
+    };
+  }
+}
+
+typedef QuizResult = ({
+  QuizRound round,
+  String title,
+  int count,
+  List<String> correctWords,
+  List<String> passedWords,
+  Set<int> liarIndices,
+  String? word,
+});
+
 final quizRoundProvider = NotifierProvider(QuizRoundController.new);
 
 class QuizRoundController extends Notifier<QuizRound?> {
@@ -26,15 +57,54 @@ class QuizRoundController extends Notifier<QuizRound?> {
   bool _continued = false;
   bool _playable = false;
   bool _exited = false;
+  QuizResult? _result;
+  int? _sourceId;
+  bool _viewed = false;
+  bool _lastQuestionViewed = false;
   final _displayedImages = <int>{};
 
   int get displayedImageCount => _displayedImages.length;
 
   @override
-  QuizRound? build() => null;
+  QuizRound? build() {
+    // 세션이 바뀌면 직전 결과와 다음 플레이를 연결하지 않는다.
+    ref.listen(
+      monetizationRecorderProvider,
+      (_, _) => _sourceId = null,
+    );
+    return null;
+  }
+
+  bool canPlay(int qid) {
+    final round = state;
+    final quiz = ref.read(selectedQuizProvider);
+    return round != null &&
+        round.hasSettings &&
+        round.quizId == qid &&
+        quiz?.id == qid &&
+        quiz?.type == round.type &&
+        _continued &&
+        !_exited &&
+        _result == null;
+  }
+
+  QuizResult? resultFor(int? id) {
+    final result = _result;
+    final quiz = ref.read(selectedQuizProvider);
+    if (result == null ||
+        result.round.id != id ||
+        state?.id != id ||
+        !result.round.hasSettings ||
+        quiz?.id != result.round.quizId ||
+        quiz?.type != result.round.type) {
+      return null;
+    }
+    return result;
+  }
 
   void prepare(GameEntry entry) {
     _entry = entry;
+    _result = null;
     _displayedImages.clear();
     state = null;
   }
@@ -53,7 +123,7 @@ class QuizRoundController extends Notifier<QuizRound?> {
     if (quiz == null || quiz.id <= 0 || type == null) return;
 
     final round = (
-      id: ++_lastId,
+      id: _lastId + 1,
       quizId: quiz.id,
       type: type,
       entry: replay ? GameEntry.replay : _entry,
@@ -63,7 +133,11 @@ class QuizRoundController extends Notifier<QuizRound?> {
       players: players,
       liars: liars,
     );
+    if (!round.hasSettings) return;
+    _lastId = round.id;
     _continued = _playable = _exited = false;
+    _result = null;
+    _lastQuestionViewed = _viewed = false;
     _displayedImages.clear();
     state = round;
 
@@ -103,6 +177,7 @@ class QuizRoundController extends Notifier<QuizRound?> {
         state?.type != QuizType.image ||
         !_continued ||
         _exited ||
+        _result != null ||
         index < 0) {
       return;
     }
@@ -122,20 +197,127 @@ class QuizRoundController extends Notifier<QuizRound?> {
       return;
     }
     _playable = true;
-    // 실제로 표시된 첫 단계만 기록한다.
+    final recorder = ref.read(monetizationRecorderProvider);
+    final source = _sourceId;
+    _sourceId = null;
+    // 직전 결과는 실제로 표시된 첫 새 판에서 한 번만 소비한다.
+    recorder.game(
+      GameEvent.playable,
+      roundId: round.id,
+      type: round.type,
+      sourceRoundId: source,
+    );
+    if (source != null && round.entry == GameEntry.replay) {
+      // 같은 설정으로 재시작한 경우에만 별도 기록한다.
+      recorder.game(
+        GameEvent.replayStarted,
+        roundId: round.id,
+        type: round.type,
+        sourceRoundId: source,
+      );
+    }
+  }
+
+  // 마지막 문항의 첫 표시와 사용자의 완료 선택을 분리한다.
+  void lastQuestion(int? id, int number) {
+    final round = state;
+    if (round == null ||
+        round.id != id ||
+        !_playable ||
+        _exited ||
+        _result != null ||
+        _lastQuestionViewed ||
+        number < 1) {
+      return;
+    }
+    _lastQuestionViewed = true;
+    // 이미지가 실패한 경우에는 이 이벤트를 보내지 않는다.
     ref
         .read(monetizationRecorderProvider)
         .game(
-          GameEvent.playable,
+          GameEvent.lastQuestionViewed,
           roundId: round.id,
           type: round.type,
+          questionNumber: number,
+        );
+  }
+
+  bool complete(
+    int? id, {
+    int? count,
+    PassState? pass,
+    Set<int>? liarIndices,
+    String? word,
+  }) {
+    final round = state;
+    if (round == null ||
+        round.id != id ||
+        !_playable ||
+        !canPlay(round.quizId)) {
+      return false;
+    }
+    final valid = switch (round.type) {
+      QuizType.image => displayedImageCount > 0,
+      QuizType.question => _lastQuestionViewed && (count ?? 0) > 0,
+      QuizType.pass =>
+        pass != null && pass.finished && pass.itemCount > 0,
+      QuizType.liar =>
+        liarIndices?.length == round.liars && word != null,
+      QuizType.reaction => true,
+      QuizType.fly => false,
+    };
+    if (!valid) return false;
+    _result = (
+      round: round,
+      title: ref.read(selectedQuizProvider)!.title,
+      count: round.type == QuizType.image
+          ? displayedImageCount
+          : pass?.itemCount ?? count ?? 0,
+      correctWords: List<String>.unmodifiable(
+        pass?.correctWords ?? const [],
+      ),
+      passedWords: List<String>.unmodifiable(
+        pass?.passedWords ?? const [],
+      ),
+      liarIndices: Set<int>.unmodifiable(liarIndices ?? const {}),
+      word: word,
+    );
+    // 결과가 고정된 판은 이후 종료나 중복 완료를 기록하지 않는다.
+    ref
+        .read(monetizationRecorderProvider)
+        .game(
+          GameEvent.completed,
+          roundId: round.id,
+          type: round.type,
+        );
+    return true;
+  }
+
+  // 결과를 실제 표시한 판만 다음 플레이의 출처가 된다.
+  void resultViewed(int? id) {
+    final result = resultFor(id);
+    if (result == null || _viewed) return;
+    _viewed = true;
+    _sourceId = result.round.id;
+    // 결과 진입 전 게임이 끝나는 패스도 표시 시점에만 기록한다.
+    ref
+        .read(monetizationRecorderProvider)
+        .game(
+          GameEvent.resultViewed,
+          roundId: result.round.id,
+          type: result.round.type,
         );
   }
 
   // 명시적 중도 종료만 집계한다.
   void exit(int? roundId) {
     final round = state;
-    if (round == null || round.id != roundId || _exited) return;
+    if (round == null ||
+        round.id != roundId ||
+        _exited ||
+        _result != null) {
+      return;
+    }
     _exited = true;
     // 결과 닫힘이나 화면 폐기는 호출 대상에서 제외한다.
     ref
