@@ -35,9 +35,13 @@ class QuizTopicIcon extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final url = iconUrl;
-    final loader = url == null || url.isEmpty
+    final request = url == null || url.isEmpty
         ? null
-        : ref.watch(_iconProvider(url)).value;
+        : ref.watch(_iconProvider(url));
+    if (request?.isLoading ?? false) {
+      return SizedBox.square(dimension: size);
+    }
+    final loader = request?.value;
     final fallback = SvgPicture.asset(
       'assets/icons/quiz-default.svg',
       width: size,
@@ -54,7 +58,6 @@ class QuizTopicIcon extends ConsumerWidget {
               width: size,
               height: size,
               excludeFromSemantics: true,
-              placeholderBuilder: (_) => fallback,
               errorBuilder: (_, _, _) => fallback,
             ),
     );

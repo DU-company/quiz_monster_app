@@ -55,6 +55,22 @@ BytesLoader _loader(WidgetTester tester) =>
     tester.widget<SvgPicture>(find.byType(SvgPicture)).bytesLoader;
 
 void main() {
+  testWidgets('응답 대기 중에는 아이콘 자리를 비워 두고 성공하면 원격 그림만 보여 준다', (
+    tester,
+  ) async {
+    final response = Completer<http.Response>();
+    final show = _show(tester, (_) => response.future);
+    await show(_old);
+    final slot = tester.getRect(find.byType(QuizTopicIcon));
+    expect(find.byType(SvgPicture), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.byType(SvgPicture), findsNothing);
+    response.complete(_ok());
+    await tester.pumpAndSettle();
+    expect(_loader(tester), isNot(isA<SvgAssetLoader>()));
+    expect(tester.getRect(find.byType(SvgPicture)), slot);
+  });
+
   testWidgets('이전 요청이 늦게 도착해도 교체한 그림을 유지하고 해제하면 기본 그림을 쓴다', (
     tester,
   ) async {
@@ -65,7 +81,7 @@ void main() {
           request.url.toString() == _old ? old.future : _ok(),
     );
     await show(_old);
-    expect(_loader(tester), _fallback);
+    expect(find.byType(SvgPicture), findsNothing);
     await show(_new);
     final current = _loader(tester);
     expect(current, isNot(isA<SvgAssetLoader>()));
@@ -100,6 +116,7 @@ void main() {
       (_) async => ++requests == 1 ? first.future : _ok(),
     );
     await show(_old);
+    expect(find.byType(SvgPicture), findsNothing);
     await tester.pump(const Duration(seconds: 9));
     await tester.pumpAndSettle();
     expect(_loader(tester), _fallback);
