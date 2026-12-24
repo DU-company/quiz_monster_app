@@ -85,21 +85,21 @@ void main() {
       (origin: 'r1', session: 's1', kind: 'replay'),
       (origin: 'r1', session: 's1', kind: 'replay'),
       (origin: 'r2', session: 's1', kind: 'other'),
-      (origin: 'r3', session: 's2', kind: 'bonus'),
       (origin: 'r3', session: 's3', kind: 'other'),
     ];
     final replayed = [
       for (final n in next)
-        if (results[n.origin] == n.session && n.kind != 'bonus')
-          n.origin,
+        if (results[n.origin] == n.session) n.origin,
     ];
     expect(_rate(results.keys, replayed), 2 / 3);
+    final sameQuiz = next.where(
+      (n) => n.kind == 'replay' && results[n.origin] == n.session,
+    );
+    expect(_rate(results.keys, sameQuiz.map((n) => n.origin)), 1 / 3);
   });
 
-  test('전면 노출·보상 선택·지급은 각각 기회·제안·획득 건을 기준으로 중복을 제거한다', () {
+  test('시작 전 전면 광고 노출률은 같은 기회의 중복 노출과 배너를 제외한다', () {
     expect(_rate(['o1', 'o2'], ['o1', 'o1', 'banner']), 1 / 2);
-    expect(_rate(['a', 'b', 'c'], ['b', 'c']), 2 / 3);
-    expect(_rate(['g1', 'g1', 'g2'], ['g1', 'g1']), 1 / 2);
   });
 
   test('D1·D7은 관찰을 마친 집단의 해당 날짜 재방문만 계산한다', () {

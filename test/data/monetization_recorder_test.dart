@@ -201,7 +201,7 @@ void main() {
 
   test('로드·기회·생략·실패는 노출과 구분하며 오류 원문을 받지 않는다', () {
     final log = recorder();
-    const placement = AdPlacement.resultInterstitial;
+    const placement = AdPlacement.startInterstitial;
     log.ad(AdEvent.loadStarted, attemptId: 1, placement: placement);
     log.ad(
       AdEvent.loadFailed,
@@ -233,6 +233,7 @@ void main() {
     ]);
     expect(events[1]['error_code'], 3);
     expect(events[3]['skip_reason'], 'notReady');
+    expect(events.last['placement'], 'startInterstitial');
     expect(events.last['format'], 'interstitial');
   });
 
@@ -264,29 +265,5 @@ void main() {
     expect(events.last['value_micros'], 124.5);
     expect(events.last['currency_code'], 'USD');
     expect(events.last['precision'], 'estimated');
-  });
-
-  test('광고 시도와 지급 건의 번호가 같아도 각 보상 단계는 지급 건별 한 번이다', () {
-    final log = recorder();
-    for (final event in RewardEvent.values) {
-      for (final attempt in [1, 2]) {
-        log.reward(
-          event,
-          roundId: 1,
-          attemptId: attempt,
-          rewardId: 1,
-        );
-      }
-    }
-    log.reward(RewardEvent.offered, roundId: 1, rewardId: 2);
-    expect(events.map((e) => e['event']), [
-      'reward_offered',
-      'reward_selected',
-      'reward_earned',
-      'reward_granted',
-      'bonus_started',
-      'reward_offered',
-    ]);
-    expect(events.last['reward_id'], 2);
   });
 }

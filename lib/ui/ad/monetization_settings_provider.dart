@@ -5,13 +5,15 @@ enum MonetizationFeature {
   homeBanner,
   resultBanner,
   interstitial,
-  bonusOffer,
 }
 
-// 기존 카운트다운 배너만 기본 허용한다. 지급된 보상의 복구는 이 설정과 독립적이다.
+// 기존 두 배치만 허용하고 홈·결과 배너는 별도로 관리한다.
 final monetizationSettingsProvider =
     Provider<AsyncValue<Set<MonetizationFeature>>>(
-      (ref) => const AsyncData({MonetizationFeature.countdownBanner}),
+      (ref) => const AsyncData({
+        MonetizationFeature.countdownBanner,
+        MonetizationFeature.interstitial,
+      }),
     );
 
 final monetizationEnabledProvider =

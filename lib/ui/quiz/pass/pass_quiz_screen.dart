@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:quiz_monster/data/models/quiz_detail_model.dart';
-import 'package:quiz_monster/ui/ad/rewarded_ad_provider.dart';
 import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/ui/common/layout/quiz_detail_layout.dart';
@@ -65,7 +64,6 @@ class _PassQuizScreenState extends ConsumerState<PassQuizScreen> {
 
     /// state
     final state = ref.watch(passViewModelProvider);
-    final ad = ref.watch(rewardedAdViewModelProvider);
     final currentIndex = ref.watch(currentIndexProvider);
 
     /// boolean
@@ -73,7 +71,6 @@ class _PassQuizScreenState extends ConsumerState<PassQuizScreen> {
         widget.remainingSeconds <= 0 ||
         currentIndex < 0 ||
         currentIndex >= itemCount;
-    final isAdLoaded = ad is AsyncData && ad.value != null;
 
     return QuizDetailLayout(
       body: PageView.builder(
@@ -102,19 +99,13 @@ class _PassQuizScreenState extends ConsumerState<PassQuizScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          if (isAdLoaded && !isGameOver)
-            PrimaryButton(
-              label: '광고 보고 패스 추가 [± 30초]',
-              onPressed: () => viewModel.showAd(),
-            ),
-          const SizedBox(height: 8),
-          if (!state.didDrink && !isGameOver)
+          if (!state.didDrink && !isGameOver) ...[
             PrimaryButton(
               label: '한 잔 마시고 패스 추가🍺',
               onPressed: () => viewModel.addPassByDrinking(),
             ),
-          const SizedBox(height: 8),
-
+            const SizedBox(height: 8),
+          ],
           if (isGameOver) _GameOver(),
           if (!isGameOver)
             _PassFooter(

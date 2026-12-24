@@ -1,23 +1,18 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:go_router/go_router.dart';
+import 'package:quiz_monster/core/provider/selected_quiz_provider.dart';
 import 'package:quiz_monster/data/models/quiz_detail_model.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/data/models/quiz_model.dart';
-import 'package:quiz_monster/ui/ad/rewarded_ad_provider.dart';
 import 'package:quiz_monster/ui/quiz/detail/widgets/quiz_detail_success_view.dart';
 import 'package:quiz_monster/ui/quiz/etc/liar/widgets/liar_body.dart';
 import 'package:quiz_monster/ui/quiz/no_pass/no_pass_quiz_screen.dart';
 import 'package:quiz_monster/ui/quiz/pass/pass_quiz_screen.dart';
 import 'package:quiz_monster/ui/quiz/pass/view_model/pass_view_model.dart';
-
-class _NoAdViewModel extends RewardedAdViewModel {
-  @override
-  FutureOr<RewardedAd?> build() => null;
-}
+import 'package:quiz_monster/ui/quiz_settings/pass/set_pass_screen.dart';
+import 'package:quiz_monster/ui/quiz_settings/time/set_time_screen.dart';
 
 const _passQuiz = QuizModel(
   id: 21,
@@ -47,14 +42,108 @@ Widget _screen(ProviderContainer container, Widget child) =>
     );
 
 void main() {
+  for (final count in [0, 1, 9]) {
+    testWidgets('패스 $count회 설정과 게임 진행 중 광고를 요청하지 않는다', (
+      tester,
+    ) async {
+      final messenger = tester.binding.defaultBinaryMessenger;
+      const channel = 'plugins.flutter.io/google_mobile_ads';
+      var adCalls = 0;
+      messenger.setMockMessageHandler(channel, (message) async {
+        adCalls++;
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMessageHandler(channel, null),
+      );
+
+      await tester.binding.setSurfaceSize(const Size(412, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      container.read(selectedQuizProvider.notifier).state = _passQuiz;
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const SetPassScreen(),
+          ),
+          GoRoute(
+            path: '/time',
+            name: SetTimeScreen.routeName,
+            builder: (_, _) => const Scaffold(body: Text('시간 설정')),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('광고'), findsNothing);
+      if (count == 0) {
+        await tester.tap(find.text('패스 없이 게임하기'));
+      } else {
+        await tester.tap(find.text('$count'));
+        await tester.pump();
+        expect(find.text('PASS : $count 회'), findsOneWidget);
+        await tester.tap(find.text('NEXT'));
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('시간 설정'), findsOneWidget);
+      expect(container.read(passViewModelProvider).passCount, count);
+
+      final controller = PageController();
+      addTearDown(controller.dispose);
+      Widget game(int seconds) => _screen(
+        container,
+        PassQuizScreen(
+          items: _passItems(3),
+          pageController: controller,
+          remainingSeconds: seconds,
+        ),
+      );
+      await tester.pumpWidget(game(60));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('광고'), findsNothing);
+      if (count == 0) {
+        await tester.tap(find.text('PASS : 0'));
+        await tester.pumpAndSettle();
+        expect(container.read(currentIndexProvider), 0);
+      }
+
+      final addPass = find.textContaining('한 잔 마시고');
+      await tester.tap(addPass);
+      await tester.tap(addPass);
+      await tester.pump();
+      expect(addPass, findsNothing);
+      expect(
+        container.read(passViewModelProvider).passCount,
+        count + 1,
+      );
+      await tester.tap(find.text('PASS : ${count + 1}'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('NEXT ▶'));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(game(0));
+      await tester.pumpAndSettle();
+      final state = container.read(passViewModelProvider);
+      expect(state.passCount, count);
+      expect(state.passedWords, ['단어 0']);
+      expect(state.correctWords, ['단어 1']);
+      expect(find.text('결과 보기'), findsOneWidget);
+      expect(find.text('NEXT ▶'), findsNothing);
+      expect(adCalls, 0);
+    });
+  }
+
   testWidgets('NEXT/PASS 연타와 이동 중 재입력에도 문항마다 한 번만 집계한다', (
     tester,
   ) async {
-    final container = ProviderContainer(
-      overrides: [
-        rewardedAdViewModelProvider.overrideWith(_NoAdViewModel.new),
-      ],
-    );
+    final container = ProviderContainer();
     final controller = PageController();
     addTearDown(container.dispose);
     addTearDown(controller.dispose);
@@ -114,11 +203,7 @@ void main() {
   });
 
   testWidgets('PASS 연타도 패스 한 번과 문항 한 개만 소비한다', (tester) async {
-    final container = ProviderContainer(
-      overrides: [
-        rewardedAdViewModelProvider.overrideWith(_NoAdViewModel.new),
-      ],
-    );
+    final container = ProviderContainer();
     final controller = PageController();
     addTearDown(container.dispose);
     addTearDown(controller.dispose);
@@ -147,11 +232,7 @@ void main() {
   });
 
   testWidgets('패스 화면은 받은 문항이 2개면 두 번째 뒤에서 종료한다', (tester) async {
-    final container = ProviderContainer(
-      overrides: [
-        rewardedAdViewModelProvider.overrideWith(_NoAdViewModel.new),
-      ],
-    );
+    final container = ProviderContainer();
     final controller = PageController();
     addTearDown(container.dispose);
     addTearDown(controller.dispose);
@@ -179,11 +260,7 @@ void main() {
   });
 
   testWidgets('패스 화면은 빈 문항과 범위 밖 인덱스를 안전하게 종료한다', (tester) async {
-    final container = ProviderContainer(
-      overrides: [
-        rewardedAdViewModelProvider.overrideWith(_NoAdViewModel.new),
-      ],
-    );
+    final container = ProviderContainer();
     final controller = PageController();
     addTearDown(container.dispose);
     addTearDown(controller.dispose);

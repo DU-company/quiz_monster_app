@@ -13,17 +13,18 @@ Set<MonetizationFeature> enabledFeatures(
 }
 
 void main() {
-  test('기본 설정은 카운트다운 배너만 허용한다', () {
+  test('기본 설정은 카운트다운 배너와 시작 전 전면 광고만 허용한다', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     expect(enabledFeatures(container), {
       MonetizationFeature.countdownBanner,
+      MonetizationFeature.interstitial,
     });
   });
 
-  test('다섯 기능은 모든 조합에서 독립적으로 전환된다', () {
+  test('네 배치는 16개 조합에서 독립적으로 전환된다', () {
     final features = MonetizationFeature.values;
-    expect(features, hasLength(5));
+    expect(features, hasLength(4));
     for (var mask = 0; mask < (1 << features.length); mask++) {
       final enabled = {
         for (final feature in features)
@@ -43,7 +44,7 @@ void main() {
 
   test('설정 갱신 중과 조회 실패에는 이전 허용값을 쓰지 않는다', () {
     AsyncValue<Set<MonetizationFeature>> settings = const AsyncData({
-      MonetizationFeature.bonusOffer,
+      MonetizationFeature.interstitial,
     });
     final container = ProviderContainer(
       overrides: [
@@ -52,7 +53,7 @@ void main() {
     );
     addTearDown(container.dispose);
     expect(enabledFeatures(container), {
-      MonetizationFeature.bonusOffer,
+      MonetizationFeature.interstitial,
     });
 
     settings = const AsyncLoading();

@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
-import 'package:quiz_monster/ui/quiz/etc/liar/liar_screen.dart';
-import 'package:quiz_monster/ui/quiz/detail/view_model/quiz_detail_state.dart';
-import 'package:quiz_monster/ui/quiz/detail/widgets/quiz_detail_success_view.dart';
+import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
+import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/ui/common/layout/default_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/error_message_widget.dart';
 import 'package:quiz_monster/ui/common/widgets/loading_widget.dart';
+import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
+import 'package:quiz_monster/ui/quiz/detail/view_model/quiz_detail_state.dart';
 import 'package:quiz_monster/ui/quiz/detail/view_model/quiz_detail_view_model.dart';
+import 'package:quiz_monster/ui/quiz/detail/widgets/playable_frame.dart';
+import 'package:quiz_monster/ui/quiz/detail/widgets/quiz_detail_success_view.dart';
+import 'package:quiz_monster/ui/quiz/etc/liar/liar_screen.dart';
 import 'package:quiz_monster/ui/quiz/etc/reaction/reaction_rate_screen.dart';
-import 'package:quiz_monster/data/entities/quiz_entity.dart';
 
 class QuizDetailScreen extends ConsumerWidget {
   static String get routeName => 'quiz-detail';
@@ -22,11 +24,15 @@ class QuizDetailScreen extends ConsumerWidget {
     final detailState = ref.watch(quizDetailViewModelProvider(qid));
     return DefaultLayout(
       needPadding: true,
-      child: _body(detailState, context),
+      child: _body(detailState, context, ref),
     );
   }
 
-  Widget _body(QuizDetailState state, BuildContext context) {
+  Widget _body(
+    QuizDetailState state,
+    BuildContext context,
+    WidgetRef ref,
+  ) {
     if (state is QuizDetailLoading) {
       return LoadingWidget();
     }
@@ -46,6 +52,15 @@ class QuizDetailScreen extends ConsumerWidget {
         onTap: () => context.goNamed(QuizScreen.routeName),
         label: '목록으로',
       );
+    }
+    final type = state.quiz.type;
+    if (type != null &&
+        (type == QuizType.liar ||
+            type == QuizType.pass ||
+            type == QuizType.question) &&
+        ref.read(quizRoundProvider)?.quizId == qid) {
+      // 서버형 문항은 빈 응답·오류를 제외하고 실제 화면 표시 후 기록한다.
+      recordPlayableFrame(context, ref, type);
     }
     // 라이어 게임은 별도의 앱바가 필요 & 다른 게임들과 화면 분리가 필요
     if (state.quiz.type == QuizType.liar) {

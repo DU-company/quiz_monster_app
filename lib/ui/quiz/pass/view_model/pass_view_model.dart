@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:quiz_monster/ui/ad/rewarded_ad_provider.dart';
 import 'package:quiz_monster/ui/quiz/detail/widgets/quiz_detail_success_view.dart';
 import 'package:quiz_monster/ui/quiz/pass/view_model/pass_state.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/set_time_screen.dart';
@@ -91,21 +90,12 @@ class PassViewModel extends Notifier<PassState> {
   }
 
   /// 한 잔 마시고 패스 추가
-  void addPassByDrinking() async {
+  void addPassByDrinking() {
+    if (state.didDrink) return;
     state = state.copyWith(
       passCount: state.passCount + 1,
       didDrink: true,
     );
-  }
-
-  /// 광고 보고 패스 추가되는 로직
-  void showAd() {
-    ref
-        .read(rewardedAdViewModelProvider.notifier)
-        .showAd(
-          onRewarded: () =>
-              state = state.copyWith(passCount: state.passCount + 1),
-        );
   }
 
   void reset() {

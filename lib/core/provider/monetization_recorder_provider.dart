@@ -33,17 +33,6 @@ enum AdEvent {
   const AdEvent(this.key);
 }
 
-enum RewardEvent {
-  offered('reward_offered'),
-  selected('reward_selected'),
-  earned('reward_earned'),
-  granted('reward_granted'),
-  bonusStarted('bonus_started');
-
-  final String key;
-  const RewardEvent(this.key);
-}
-
 enum GameEntry { home, wishlist, replay, recommendation }
 
 enum ExitReason { user, back }
@@ -52,8 +41,7 @@ enum AdPlacement {
   countdownBanner('banner'),
   homeBanner('banner'),
   resultBanner('banner'),
-  resultInterstitial('interstitial'),
-  bonusRewarded('rewarded');
+  startInterstitial('interstitial');
 
   final String format;
   const AdPlacement(this.format);
@@ -63,7 +51,6 @@ enum AdSkipReason {
   firstGame,
   interval,
   count,
-  rewarded,
   busy,
   inactive,
   adFree,
@@ -222,21 +209,6 @@ class MonetizationRecorder {
       },
       impressionId: needsImpression ? impressionId : null,
     );
-  }
-
-  void reward(
-    RewardEvent event, {
-    required int rewardId,
-    required int roundId,
-    int? attemptId,
-  }) {
-    if (roundId <= 0 || (attemptId != null && attemptId <= 0)) return;
-    // 통계 전송은 실제 지급이나 복구를 제어하지 않는다.
-    _record(event.key, rewardId, {
-      'reward_id': rewardId,
-      'round_id': roundId,
-      if (attemptId != null) 'attempt_id': attemptId,
-    });
   }
 
   // 통계 전송은 같은 세션의 동일 동작마다 한 번만 시도한다.

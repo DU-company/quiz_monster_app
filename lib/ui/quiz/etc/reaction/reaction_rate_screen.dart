@@ -1,15 +1,14 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:quiz_monster/core/provider/quiz_start_statistics_provider.dart';
-import 'package:quiz_monster/ui/ad/ad_finished_provider.dart';
+import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
+import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
 import 'package:quiz_monster/ui/common/layout/quiz_detail_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
-import 'package:quiz_monster/ui/common/layout/default_layout.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
 import 'package:quiz_monster/ui/quiz/detail/widgets/exit_dialog.dart';
+import 'package:quiz_monster/ui/quiz/detail/widgets/playable_frame.dart';
 import 'package:quiz_monster/ui/quiz/etc/reaction/view_model/reaction_view_model.dart';
 import 'package:quiz_monster/ui/quiz/etc/reaction/widgets/reaction_app_bar.dart';
 import 'package:quiz_monster/ui/quiz/etc/reaction/widgets/reaction_average_box.dart';
@@ -32,13 +31,7 @@ class _ReactionRateScreenState
   Widget build(BuildContext context) {
     final viewModel = ref.read(reactionViewModelProvider.notifier);
     final reactionState = ref.watch(reactionViewModelProvider);
-    ref.listen(adFinishedProvider, (p, n) async {
-      if (n == true && _replayPending) {
-        _replayPending = false;
-        viewModel.resetScreen();
-        ref.read(adFinishedProvider.notifier).onReset();
-      }
-    });
+    ref.watch(interstitialAdViewModelProvider.notifier);
 
     // 단계 끝
     final isStepOver =
@@ -48,6 +41,10 @@ class _ReactionRateScreenState
         reactionState.currentStep == 5 &&
         reactionState.result.isNotEmpty;
 
+    if (!isGameOver && reactionState.currentStep == 1) {
+      // 평균 결과와 측정 사이의 전환은 새 판으로 기록하지 않는다.
+      recordPlayableFrame(context, ref, QuizType.reaction);
+    }
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -93,11 +90,18 @@ class _ReactionRateScreenState
   }
 
   void onTapBack(BuildContext context) {
+    final roundId = ref.read(quizRoundProvider)?.id;
+    final game = ref.read(reactionViewModelProvider);
+    final finished = game.resultList.length == 5;
     showDialog(
       context: context,
       builder: (context) => ExitDialog(
         onTapConfirm: () {
           context.pop();
+          // 평균 결과에서 나가면 중도 종료로 집계하지 않는다.
+          if (!finished) {
+            ref.read(quizRoundProvider.notifier).exit(roundId);
+          }
           context.goNamed(QuizScreen.routeName);
         },
       ),
@@ -119,13 +123,22 @@ class _ReactionRateScreenState
             if (confirmed) return;
             confirmed = true;
             context.pop();
-            // 통계 API 전송
             ref
-                .read(quizStartStatisticsProvider.notifier)
-                .recordSelectedQuiz();
-            ref
-                .read(interstitialAdViewModelProvider.notifier)
-                .showAd();
+                .read(quizRoundProvider.notifier)
+                .start(
+                  replay: true,
+                  onContinue: () {
+                    if (!mounted ||
+                        ModalRoute.of(this.context)?.isCurrent !=
+                            true) {
+                      return;
+                    }
+                    _replayPending = false;
+                    ref
+                        .read(reactionViewModelProvider.notifier)
+                        .resetScreen();
+                  },
+                );
           },
         );
       },

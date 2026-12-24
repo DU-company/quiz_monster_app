@@ -94,7 +94,7 @@ class _Body extends StatelessWidget {
       onPageChanged: onPageChanged,
       children: List.generate(items.length, (index) {
         final model = items[index];
-        return QuizDetailCard(detail: model);
+        return QuizDetailCard(detail: model, index: index);
       }),
     );
   }

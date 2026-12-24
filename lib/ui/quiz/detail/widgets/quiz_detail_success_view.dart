@@ -3,17 +3,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:go_router/go_router.dart';
+import 'package:quiz_monster/core/provider/page_controller_provider.dart';
+import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
+import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/data/models/quiz_detail_model.dart';
 import 'package:quiz_monster/data/models/quiz_model.dart';
-import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
-import 'package:quiz_monster/core/provider/page_controller_provider.dart';
-import 'package:quiz_monster/ui/quiz/etc/fly/fly_screen.dart';
-import 'package:quiz_monster/ui/quiz/no_pass/no_pass_quiz_screen.dart';
-import 'package:quiz_monster/ui/quiz/pass/pass_quiz_screen.dart';
 import 'package:quiz_monster/ui/quiz/detail/view_model/detail_timer_view_model.dart';
 import 'package:quiz_monster/ui/quiz/detail/widgets/detail_app_bar.dart';
 import 'package:quiz_monster/ui/quiz/detail/widgets/exit_dialog.dart';
+import 'package:quiz_monster/ui/quiz/etc/fly/fly_screen.dart';
+import 'package:quiz_monster/ui/quiz/no_pass/no_pass_quiz_screen.dart';
+import 'package:quiz_monster/ui/quiz/pass/pass_quiz_screen.dart';
 import 'package:quiz_monster/ui/quiz_settings/level/level_provider.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/set_time_view_model.dart';
 
@@ -27,6 +28,7 @@ class QuizDetailSuccessView extends ConsumerStatefulWidget {
   final QuizModel quiz;
   final List<QuizDetailModel> items;
   const QuizDetailSuccessView({
+    super.key,
     required this.quiz,
     required this.items,
   });
@@ -165,14 +167,24 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
   }
 
   void onBackPressed() {
+    final roundId = ref.read(quizRoundProvider)?.id;
     showDialog(
       context: context,
-      builder: (_) => ExitDialog(onTapConfirm: onTapConfirm),
+      builder: (_) =>
+          ExitDialog(onTapConfirm: () => onTapConfirm(roundId)),
     );
   }
 
   // pop
-  void onTapConfirm() {
+  void onTapConfirm(int? roundId) {
+    final passEnded =
+        widget.quiz.type == QuizType.pass &&
+        (ref.read(detailTimerViewModelProvider) <= 0 ||
+            ref.read(currentIndexProvider) >= widget.items.length);
+    // 패스 게임이 끝난 뒤의 이동은 중도 종료로 기록하지 않는다.
+    if (!passEnded) {
+      ref.read(quizRoundProvider.notifier).exit(roundId);
+    }
     // pop dialog
     context.pop();
     ref.read(showAnswerProvider.notifier).state = false;
