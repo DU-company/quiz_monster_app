@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:quiz_monster/core/provider/quiz_start_statistics_provider.dart';
-import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
+import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
+import 'package:quiz_monster/core/provider/selected_quiz_provider.dart';
+import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/ui/quiz_settings/player/set_player_view_model.dart';
 
 final liarCountProvider = NotifierProvider(LiarCountViewModel.new);
@@ -17,23 +18,44 @@ class LiarCountViewModel extends Notifier<int> {
   }
 
   void setCount(int count) {
+    if (_startConfirmed) return;
     state = count.clamp(1, ref.read(playerViewModelProvider) - 1);
   }
 
   void prepareStart() => _startConfirmed = false;
 
-  void onStart() {
-    if (_startConfirmed) return;
+  void restoreForReplay({required int players, required int liars}) {
     _startConfirmed = true;
-    // 통계 API 전송
+    ref.read(playerViewModelProvider.notifier).restoreCount(players);
+    state = liars.clamp(1, ref.read(playerViewModelProvider) - 1);
+  }
+
+  void onStart(void Function() onContinue) {
+    if (_startConfirmed) return;
+    final quiz = ref.read(selectedQuizProvider);
+    final players = ref.read(playerViewModelProvider);
+    if (quiz == null ||
+        quiz.id <= 0 ||
+        quiz.type != QuizType.liar ||
+        players < PlayerViewModel.minimumPlayers ||
+        state < 1 ||
+        state >= players) {
+      return;
+    }
+    _startConfirmed = true;
     ref
-        .read(quizStartStatisticsProvider.notifier)
-        .recordSelectedQuiz();
-    ref.read(interstitialAdViewModelProvider.notifier).showAd();
+        .read(quizRoundProvider.notifier)
+        .start(
+          players: players,
+          liars: state,
+          onContinue: onContinue,
+        );
   }
 }
 
 final liarViewModelProvider = Provider.autoDispose<Set<int>>((ref) {
+  // 설정이 같아도 새 판에서는 역할을 다시 추첨한다.
+  ref.watch(quizRoundProvider.select((round) => round?.id));
   final players = ref.watch(playerViewModelProvider);
   final count = ref.watch(liarCountProvider);
   final indices = List.generate(players, (index) => index)..shuffle();

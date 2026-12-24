@@ -1,16 +1,14 @@
-import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_svg/svg.dart';
+import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
+import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/ui/common/widgets/loading_widget.dart';
 import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
-import 'package:quiz_monster/core/theme/responsive/layout.dart';
+import 'package:quiz_monster/ui/quiz/detail/widgets/playable_frame.dart';
 import 'package:quiz_monster/ui/quiz/detail/widgets/quiz_detail_success_view.dart';
-import 'package:quiz_monster/ui/common/layout/quiz_detail_layout.dart';
 import 'package:quiz_monster/ui/quiz/etc/fly/fly_view_model.dart';
-import 'package:quiz_monster/ui/quiz_settings/level/level_provider.dart';
 
 class FlyScreen extends ConsumerStatefulWidget {
   final VoidCallback showAnswerPressed;
@@ -31,7 +29,9 @@ class _FlyScreenState extends ConsumerState<FlyScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(flyViewModelProvider.notifier).initFlies(context);
+      if (mounted) {
+        ref.read(flyViewModelProvider.notifier).initFlies(context);
+      }
     });
   }
 
@@ -45,6 +45,8 @@ class _FlyScreenState extends ConsumerState<FlyScreen> {
       return LoadingWidget();
     }
 
+    // 초기 배치가 그려질 때만 첫 화면 통계를 기록한다.
+    recordPlayableFrame(context, ref, QuizType.fly);
     return Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

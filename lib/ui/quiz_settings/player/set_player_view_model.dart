@@ -6,6 +6,7 @@ final playerViewModelProvider = NotifierProvider(
 
 class PlayerViewModel extends Notifier<int> {
   static const minimumPlayers = 3;
+  static const maximumPlayers = 30;
 
   @override
   int build() {
@@ -13,7 +14,11 @@ class PlayerViewModel extends Notifier<int> {
   }
 
   void increasePlayer() {
-    if (state < 30) state++;
+    if (state < maximumPlayers) state++;
+  }
+
+  void restoreCount(int players) {
+    state = players.clamp(minimumPlayers, maximumPlayers);
   }
 
   void decreasePlayer() {

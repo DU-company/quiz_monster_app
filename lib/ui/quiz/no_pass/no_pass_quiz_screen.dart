@@ -15,6 +15,13 @@ class NoPassQuizScreen extends ConsumerWidget {
   final VoidCallback onPrevPressed;
   final VoidCallback showAnswerPressed;
   final List<QuizDetailModel> items;
+  final ValueChanged<int>? onPageChanged;
+  final int? imageAttempt;
+  final ValueChanged<bool>? onImageResult;
+  final bool imageFailed;
+  final bool canReveal;
+  final VoidCallback? onReturnToList;
+  final VoidCallback? onFinish;
 
   const NoPassQuizScreen({
     super.key,
@@ -24,6 +31,13 @@ class NoPassQuizScreen extends ConsumerWidget {
     required this.onPrevPressed,
     required this.showAnswerPressed,
     required this.items,
+    this.onPageChanged,
+    this.imageAttempt,
+    this.onImageResult,
+    this.imageFailed = false,
+    this.canReveal = true,
+    this.onReturnToList,
+    this.onFinish,
   });
 
   @override
@@ -32,13 +46,40 @@ class NoPassQuizScreen extends ConsumerWidget {
     final currentIndex = ref.watch(currentIndexProvider);
     final hasCurrentItem =
         currentIndex >= 0 && currentIndex < items.length;
+    final last = currentIndex + 1 == items.length;
+    final nextAction = switch ((hasCurrentItem, last, imageFailed)) {
+      (true, false, _) => onNextPressed,
+      (true, true, true) => onFinish ?? onReturnToList,
+      (true, true, false) when canReveal => onFinish,
+      _ => null,
+    };
+    final failure = last
+        ? '마지막 문제의 이미지를 불러오지 못했어요.'
+        : '이미지를 불러오지 못했어요. 다음 문제로 넘어가 주세요.';
     return QuizDetailLayout(
       body: hasCurrentItem
-          ? _Body(
-              items: items,
-              pageController: pageController,
-              showAnswer: showAnswer,
-              onPageChanged: (index) => onPageChanged(index, ref),
+          ? PageView.builder(
+              allowImplicitScrolling: true,
+              controller: pageController,
+              physics: const NeverScrollableScrollPhysics(),
+              onPageChanged:
+                  onPageChanged ??
+                  (index) =>
+                      ref.read(currentIndexProvider.notifier).state =
+                          index,
+              itemCount: items.length,
+              itemBuilder: (_, index) {
+                final active = index == currentIndex;
+                return QuizDetailCard(
+                  detail: items[index],
+                  index: index,
+                  imageAttempt: active ? imageAttempt : null,
+                  onImageResult: active ? onImageResult : null,
+                  imageFailureMessage: active && imageFailed
+                      ? failure
+                      : null,
+                );
+              },
             )
           : const Center(child: Text('표시할 문제가 없습니다.')),
       footer: Column(
@@ -46,7 +87,7 @@ class NoPassQuizScreen extends ConsumerWidget {
         children: [
           if (hasCurrentItem)
             _AnswerBox(
-              showAnswer: showAnswer,
+              showAnswer: showAnswer && canReveal,
               answer: items[currentIndex].answer,
             ),
           _TimeOver(remainingSeconds: remainingSeconds),
@@ -54,55 +95,23 @@ class NoPassQuizScreen extends ConsumerWidget {
             onPrevPressed: !hasCurrentItem || currentIndex == 0
                 ? null
                 : onPrevPressed,
-            showAnswerPressed: hasCurrentItem
+            showAnswerPressed: hasCurrentItem && canReveal
                 ? showAnswerPressed
                 : null,
-            onNextPressed:
-                !hasCurrentItem || currentIndex + 1 >= items.length
-                ? null
-                : onNextPressed,
+            nextLabel: last
+                ? (imageFailed && onFinish == null ? '목록으로' : '마치기')
+                : (imageFailed ? '다음 문제' : '다음 ▶️'),
+            onNextPressed: nextAction,
           ),
         ],
       ),
-    );
-  }
-
-  void onPageChanged(int index, WidgetRef ref) {
-    ref.read(currentIndexProvider.notifier).state = index;
-  }
-}
-
-class _Body extends StatelessWidget {
-  final List<QuizDetailModel> items;
-  final PageController pageController;
-  final bool showAnswer;
-  final void Function(int) onPageChanged;
-  const _Body({
-    super.key,
-    required this.items,
-    required this.pageController,
-    required this.showAnswer,
-    required this.onPageChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return PageView(
-      allowImplicitScrolling: true,
-      controller: pageController,
-      physics: NeverScrollableScrollPhysics(),
-      onPageChanged: onPageChanged,
-      children: List.generate(items.length, (index) {
-        final model = items[index];
-        return QuizDetailCard(detail: model);
-      }),
     );
   }
 }
 
 class _TimeOver extends ConsumerWidget {
   final int remainingSeconds;
-  const _TimeOver({super.key, required this.remainingSeconds});
+  const _TimeOver({required this.remainingSeconds});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -122,8 +131,9 @@ class _Footer extends StatelessWidget {
   final VoidCallback? onPrevPressed;
   final VoidCallback? showAnswerPressed;
   final VoidCallback? onNextPressed;
+  final String nextLabel;
   const _Footer({
-    super.key,
+    required this.nextLabel,
     required this.onPrevPressed,
     required this.showAnswerPressed,
     required this.onNextPressed,
@@ -144,7 +154,7 @@ class _Footer extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          PrimaryButton(label: '다음 ▶️', onPressed: onNextPressed),
+          PrimaryButton(label: nextLabel, onPressed: onNextPressed),
         ],
       ),
       desktop: Column(
@@ -161,7 +171,7 @@ class _Footer extends StatelessWidget {
               const SizedBox(width: 16),
               Expanded(
                 child: PrimaryButton(
-                  label: '다음 ▶️',
+                  label: nextLabel,
                   onPressed: onNextPressed,
                 ),
               ),
@@ -178,11 +188,7 @@ class _Footer extends StatelessWidget {
 class _AnswerBox extends ConsumerWidget {
   final bool showAnswer;
   final String answer;
-  const _AnswerBox({
-    super.key,
-    required this.showAnswer,
-    required this.answer,
-  });
+  const _AnswerBox({required this.showAnswer, required this.answer});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
