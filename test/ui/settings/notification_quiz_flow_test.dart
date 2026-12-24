@@ -18,7 +18,7 @@ import 'package:quiz_monster/ui/ad/adaptive_banner.dart';
 import 'package:quiz_monster/ui/ad/banner_ad_view_model.dart';
 import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_view_model.dart';
-import 'package:quiz_monster/ui/quiz_settings/time/time_count_screen.dart';
+import 'package:quiz_monster/ui/quiz/timing/quiz_sound.dart';
 import 'package:quiz_monster/ui/settings/notification_listener.dart'
     as app;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -77,7 +77,10 @@ void main() {
         interstitialAdLoaderProvider.overrideWithValue(null),
         bannerAdSdkProvider.overrideWithValue(banners.sdk),
         bannerWidgetBuilderProvider.overrideWithValue(banners.widget),
-        countdownBeepProvider.overrideWithValue(() {}),
+        countdownBeepProvider.overrideWithValue((
+          play: (_) {},
+          stop: () {},
+        )),
         measurementSessionProvider.overrideWithValue((
           sessionId: 1,
           platform: TargetPlatform.iOS,

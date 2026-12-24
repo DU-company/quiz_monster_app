@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quiz_monster/ui/quiz/detail/view_model/detail_timer_view_model.dart';
@@ -82,5 +83,26 @@ void main() {
     expect(timer.isRunning, isFalse);
     await tester.pump(const Duration(seconds: 2));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('타이머 호출이 밀리면 경과한 초를 따라잡고 다음 정각에 다시 갱신한다', (
+    tester,
+  ) async {
+    final base = clock;
+    var delay = Duration.zero;
+    await withClock(Clock(() => base.now().add(delay)), () async {
+      final app = createApp();
+      final sub = app.listen(immediate, (_, _) {});
+      final timer = app.read(immediate.notifier);
+      delay = const Duration(milliseconds: 2250);
+      await tester.pump(const Duration(seconds: 1));
+      expect(sub.read(), 2);
+      expect(timer.progress, closeTo(.65, .001));
+      await tester.pump(const Duration(milliseconds: 750));
+      expect(sub.read(), 1);
+      await tester.pump(const Duration(seconds: 1));
+      expect(sub.read(), 0);
+      expect(timer.isRunning, isFalse);
+    });
   });
 }

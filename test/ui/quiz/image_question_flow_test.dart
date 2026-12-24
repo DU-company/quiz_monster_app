@@ -22,6 +22,7 @@ import 'package:quiz_monster/ui/quiz/detail/widgets/quiz_detail_card.dart';
 import 'package:quiz_monster/ui/quiz/detail/widgets/quiz_detail_success_view.dart';
 import 'package:quiz_monster/ui/quiz/detail/widgets/timer_widget.dart';
 import 'package:quiz_monster/ui/quiz/pass/pass_result_screen.dart';
+import 'package:quiz_monster/ui/quiz/timing/quiz_sound.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/set_time_view_model.dart';
 
 import '../../data/quiz_statistics_test.dart'
@@ -73,6 +74,7 @@ void main() {
   late List<String> events;
   late FakeStatisticsSource starts;
   late ui.Image frame;
+  late List<Duration> offsets;
   late int warnings;
   late int stops;
   setUpAll(() async {
@@ -94,6 +96,7 @@ void main() {
     data = _Data();
     starts = FakeStatisticsSource();
     events = [];
+    offsets = [];
     warnings = stops = 0;
     images = List.generate(count, (_) => ControlledQuizImage());
     final router = GoRouter(
@@ -132,7 +135,10 @@ void main() {
             (url) => images[int.parse(url)],
           ),
           warningSoundProvider.overrideWithValue((
-            play: () => warnings++,
+            play: (offset) {
+              warnings++;
+              offsets.add(offset);
+            },
             stop: () => stops++,
           )),
           if (limit != null)
@@ -296,7 +302,7 @@ void main() {
     expect(find.text('A) 정답 0'), findsNothing);
     expect(clock(tester).remainingSeconds, 5);
     expect(clock(tester).animationController.value, 0);
-    expect(stops, greaterThanOrEqualTo(2));
+    expect(stops, 1);
     await tester.pump(second);
     expect(clock(tester).remainingSeconds, 5);
     await display(tester, 1);
@@ -498,6 +504,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await display(tester, 0);
+    await tester.pump(const Duration(seconds: 7));
     expect(shown(), 0);
     expect(warnings, 0);
     await tester.tap(find.text('게임 계속하기'));
@@ -600,5 +607,143 @@ void main() {
     await tester.pump(second);
     expect(clock(tester).remainingSeconds, 4);
     expect(shown(), 0);
+  });
+
+  testWidgets('종료창과 앱 비활성이 겹치면 남은 시간과 원형 표시가 멈추고 째깍 소리도 이어진다', (
+    tester,
+  ) async {
+    await mount(tester, type: QuizType.question);
+    await tester.pump(const Duration(milliseconds: 2250));
+    expect(offsets, [Duration.zero]);
+    await tester.tap(find.byIcon(Icons.arrow_back_ios));
+    await tester.pump();
+    final lifecycle = tester.binding.handleAppLifecycleStateChanged;
+    lifecycle(AppLifecycleState.paused);
+    await tester.pump(const Duration(seconds: 8));
+    lifecycle(AppLifecycleState.resumed);
+    await tester.pump(const Duration(seconds: 6));
+    expect(find.text('게임 계속하기'), findsOneWidget);
+    expect(clock(tester).remainingSeconds, 3);
+    expect(
+      clock(tester).animationController.value,
+      closeTo(.45, .001),
+    );
+    expect(warnings, 1);
+    expect(stops, 1);
+    await tester.tap(find.text('게임 계속하기'));
+    await tester.pump();
+    expect(offsets.last, const Duration(milliseconds: 250));
+    expect(warnings, 2);
+    await tester.pump(const Duration(milliseconds: 749));
+    expect(clock(tester).remainingSeconds, 3);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(clock(tester).remainingSeconds, 2);
+    await tester.pump(const Duration(seconds: 2));
+    expect(clock(tester).remainingSeconds, 0);
+    expect(clock(tester).animationController.value, 1);
+    expect(stops, 2);
+    expect(warnings, 2);
+  });
+
+  testWidgets('로딩 중 백그라운드 시간은 이미지 대기 한도에서 제외한다', (tester) async {
+    await mount(tester);
+    await tester.pump(const Duration(milliseconds: 1250));
+    final lifecycle = tester.binding.handleAppLifecycleStateChanged;
+    lifecycle(AppLifecycleState.paused);
+    await tester.pump(const Duration(seconds: 9));
+    lifecycle(AppLifecycleState.resumed);
+    await tester.pump(const Duration(milliseconds: 3749));
+    expect(find.text(loading), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(find.text(failed), findsOneWidget);
+    expect(clock(tester).remainingSeconds, 5);
+    expect(warnings, 0);
+  });
+
+  testWidgets('앱이 비활성일 때 도착한 이미지는 복귀한 첫 프레임부터 3초를 모두 제공한다', (
+    tester,
+  ) async {
+    await mount(tester, seconds: 3);
+    final lifecycle = tester.binding.handleAppLifecycleStateChanged;
+    lifecycle(AppLifecycleState.inactive);
+    await display(tester, 0);
+    await tester.pump(const Duration(seconds: 7));
+    expect(shown(), 0);
+    expect(warnings, 0);
+    lifecycle(AppLifecycleState.resumed);
+    await tester.pump();
+    await tester.pump();
+    expect(shown(), 1);
+    expect(offsets, [Duration.zero]);
+    expect(clock(tester).remainingSeconds, 3);
+    await tester.pump(const Duration(milliseconds: 2999));
+    expect(clock(tester).remainingSeconds, 1);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(clock(tester).remainingSeconds, 0);
+    expect(stops, 1);
+  });
+
+  testWidgets('표시한 이미지의 타이머는 복귀 후 이어지고 정답을 열어 멈춘 경우 재개하지 않는다', (
+    tester,
+  ) async {
+    await mount(tester);
+    await display(tester, 0);
+    final lifecycle = tester.binding.handleAppLifecycleStateChanged;
+    await tester.pump(second);
+    lifecycle(AppLifecycleState.paused);
+    await tester.pump(const Duration(seconds: 8));
+    expect(warnings, 0);
+    lifecycle(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(clock(tester).remainingSeconds, 4);
+    await tester.pump(second);
+    expect(warnings, 1);
+    await tester.tap(find.text('정답'));
+    await tester.pump();
+    lifecycle(AppLifecycleState.paused);
+    lifecycle(AppLifecycleState.resumed);
+    await tester.pump(const Duration(seconds: 5));
+    expect(clock(tester).remainingSeconds, 3);
+    expect(clock(tester).animationController.isAnimating, isFalse);
+    expect(warnings, 1);
+  });
+
+  testWidgets('동작 줄이기 설정에도 원형 표시는 실제 경과 시간을 따른다', (tester) async {
+    final platform = tester.binding.platformDispatcher;
+    platform.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(platform.clearAccessibilityFeaturesTestValue);
+    await mount(tester, type: QuizType.question);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(clock(tester).remainingSeconds, 5);
+    expect(
+      clock(tester).animationController.value,
+      closeTo(.06, .001),
+    );
+    await tester.pump(const Duration(milliseconds: 2200));
+    expect(clock(tester).remainingSeconds, 3);
+    expect(
+      clock(tester).animationController.value,
+      closeTo(.5, .001),
+    );
+  });
+
+  testWidgets('3초 질문형에서 다음 문제와 만료 시 소리를 중지하고 이전 문제에 시간 초과를 남기지 않는다', (
+    tester,
+  ) async {
+    await mount(tester, type: QuizType.question, seconds: 3);
+    expect(warnings, 1);
+    await move(tester, '다음 ▶️');
+    expect(warnings, 2);
+    expect(stops, 1);
+    await tester.pump(const Duration(seconds: 3));
+    expect(stops, 2);
+    expect(find.textContaining('TIME OVER'), findsOneWidget);
+    await move(tester, '◀️ 이전');
+    expect(find.textContaining('TIME OVER'), findsNothing);
+    expect(clock(tester).animationController.value, 0);
+    await tester.pump(const Duration(seconds: 4));
+    expect(clock(tester).remainingSeconds, 3);
+    expect(warnings, 2);
   });
 }

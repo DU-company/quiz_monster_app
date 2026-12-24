@@ -1,6 +1,3 @@
-import 'dart:async';
-
-import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,16 +13,11 @@ import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
 import 'package:quiz_monster/ui/quiz/detail/quiz_detail_screen.dart';
 import 'package:quiz_monster/ui/quiz/detail/view_model/quiz_detail_state.dart';
 import 'package:quiz_monster/ui/quiz/detail/view_model/quiz_detail_view_model.dart';
+import 'package:quiz_monster/ui/quiz/timing/game_clock.dart';
+import 'package:quiz_monster/ui/quiz/timing/game_visibility.dart';
+import 'package:quiz_monster/ui/quiz/timing/quiz_sound.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/set_time_view_model.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/widgets/countdown_guide.dart';
-
-final countdownBeepProvider = Provider.autoDispose<VoidCallback>((
-  ref,
-) {
-  final player = AudioPlayer();
-  ref.onDispose(player.dispose);
-  return () => unawaited(player.play(AssetSource('beep.mp3')));
-});
 
 class TimeCountScreen extends ConsumerStatefulWidget {
   static String routeName = 'time-count';
@@ -37,11 +29,27 @@ class TimeCountScreen extends ConsumerStatefulWidget {
       _TimeCountScreenState();
 }
 
-class _TimeCountScreenState extends ConsumerState<TimeCountScreen> {
+class _TimeCountScreenState extends ConsumerState<TimeCountScreen>
+    with WidgetsBindingObserver, GameVisibility<TimeCountScreen> {
+  static const _ready = Duration(milliseconds: 1500);
+  static const _end = Duration(milliseconds: 5500);
+  final _clock = GameClock();
+  QuizSound? _playingBeep;
   late final QuizRound? _round;
-  final _timers = <Timer>[];
   int? _step;
   bool _leaving = false;
+
+  void _playBeep(Duration offset) {
+    if (_playingBeep != null) return;
+    final sound = ref.read(countdownBeepProvider);
+    _playingBeep = sound;
+    sound.play(offset);
+  }
+
+  void _stopBeep() {
+    _playingBeep?.stop();
+    _playingBeep = null;
+  }
 
   @override
   void initState() {
@@ -54,39 +62,62 @@ class _TimeCountScreenState extends ConsumerState<TimeCountScreen> {
         : null;
     if (_round == null) return;
 
-    // 진입 시점에 모두 예약해 광고·문항 응답과 애니메이션이 전환을 늦추지 않게 한다.
-    for (var i = 0; i <= 4; i++) {
-      _timers.add(
-        Timer(Duration(milliseconds: 1500 + 1000 * i), () {
-          if (!mounted || ModalRoute.isCurrentOf(context) != true) {
-            return;
-          }
-          final quiz = ref.read(selectedQuizProvider);
-          if (quiz?.type != _round.type ||
-              ref.read(quizRoundProvider)?.id != _round.id ||
-              quiz?.id != _round.quizId) {
-            return;
-          }
-          if (i == 4) {
-            setState(() => _leaving = true);
-            context.goNamed(
-              QuizDetailScreen.routeName,
-              pathParameters: {'qid': '${_round.quizId}'},
-            );
-            return;
-          }
-          setState(() => _step = 3 - i);
-          if (i == 0) ref.read(countdownBeepProvider)();
-        }),
-      );
+    _clock.start();
+    _clock.at(_ready, _advance);
+  }
+
+  void _advance() {
+    if (!mounted || _leaving || !gameActive) return;
+    final quiz = ref.read(selectedQuizProvider);
+    final round = _round;
+    if (round == null ||
+        quiz?.type != round.type ||
+        ref.read(quizRoundProvider)?.id != round.id ||
+        quiz?.id != round.quizId) {
+      return;
     }
+    final elapsed = _clock.elapsed;
+    if (elapsed >= _end) {
+      _clock.stop();
+      _stopBeep();
+      setState(() => _leaving = true);
+      context.goNamed(
+        QuizDetailScreen.routeName,
+        pathParameters: {'qid': '${round.quizId}'},
+      );
+      return;
+    }
+    final offset = elapsed - _ready;
+    _playBeep(offset);
+    setState(() => _step = 3 - offset.inSeconds);
+    _clock.at(
+      _ready + Duration(seconds: offset.inSeconds + 1),
+      _advance,
+    );
+  }
+
+  @override
+  void onGameActivityChanged(bool active) {
+    if (_leaving || _round == null) return;
+    _clock.setActive(active);
+    if (!active) {
+      _stopBeep();
+      return;
+    }
+    final elapsed = _clock.elapsed;
+    if (_step != null &&
+        elapsed < _end &&
+        ref.read(quizRoundProvider)?.id == _round.id) {
+      _playBeep(elapsed - _ready);
+    }
+    // 전환 시점에 다른 경로가 덮였더라도 복귀 후 남은 단계를 이어간다.
+    _clock.at(elapsed < _ready ? _ready : elapsed, _advance);
   }
 
   @override
   void dispose() {
-    for (final timer in _timers) {
-      timer.cancel();
-    }
+    _clock.stop();
+    _stopBeep();
     super.dispose();
   }
 
@@ -110,6 +141,8 @@ class _TimeCountScreenState extends ConsumerState<TimeCountScreen> {
     }
 
     ref.watch(countdownBeepProvider);
+    // 짧은 제한 시간에서도 첫 문제 전에 경고음을 준비한다.
+    if (round.duration != null) ref.watch(warningSoundProvider);
     ref.watch(timeViewModelProvider);
     final detail = ref.watch(
       quizDetailViewModelProvider(round.quizId),

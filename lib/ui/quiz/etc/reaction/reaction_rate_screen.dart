@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +18,7 @@ import 'package:quiz_monster/ui/quiz/etc/reaction/widgets/reaction_app_bar.dart'
 import 'package:quiz_monster/ui/quiz/etc/reaction/widgets/reaction_average_box.dart';
 import 'package:quiz_monster/ui/quiz/etc/reaction/widgets/reaction_circle.dart';
 import 'package:quiz_monster/ui/quiz/result/result_actions.dart';
+import 'package:quiz_monster/ui/quiz/timing/game_visibility.dart';
 
 class ReactionRateScreen extends ConsumerStatefulWidget {
   const ReactionRateScreen({super.key});
@@ -26,7 +29,13 @@ class ReactionRateScreen extends ConsumerStatefulWidget {
 }
 
 class _ReactionRateScreenState
-    extends ConsumerState<ReactionRateScreen> {
+    extends ConsumerState<ReactionRateScreen>
+    with WidgetsBindingObserver, GameVisibility<ReactionRateScreen> {
+  @override
+  void onGameActivityChanged(bool active) {
+    ref.read(reactionViewModelProvider.notifier).setActive(active);
+  }
+
   // 재시작 광고가 닫히기 전까지 평균 기록은 이전 판에 속한다.
   int? _roundId;
 
@@ -124,20 +133,24 @@ class _ReactionRateScreenState
     if (ModalRoute.isCurrentOf(context) != true) return;
     final roundId = _roundId;
     final finished = ref.read(reactionViewModelProvider).isComplete;
-    showDialog(
-      context: context,
-      builder: (context) => ExitDialog(
-        onTapConfirm: () {
-          if (ModalRoute.isCurrentOf(context) != true) return;
-          context.pop();
-          if (finished) {
-            leaveResult(this.context, ref);
-            return;
-          }
-          // 평균 결과 이전에 종료한 판만 중도 종료로 기록한다.
-          ref.read(quizRoundProvider.notifier).exit(roundId);
-          this.context.goNamed(QuizScreen.routeName);
-        },
+    unawaited(
+      withGamePaused(
+        () => showDialog<void>(
+          context: context,
+          builder: (context) => ExitDialog(
+            onTapConfirm: () {
+              if (ModalRoute.isCurrentOf(context) != true) return;
+              context.pop();
+              if (finished) {
+                leaveResult(this.context, ref);
+                return;
+              }
+              // 평균 결과 이전에 종료한 판만 중도 종료로 기록한다.
+              ref.read(quizRoundProvider.notifier).exit(roundId);
+              this.context.goNamed(QuizScreen.routeName);
+            },
+          ),
+        ),
       ),
     );
   }

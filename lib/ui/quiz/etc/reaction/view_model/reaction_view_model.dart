@@ -1,35 +1,37 @@
-import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quiz_monster/ui/quiz/etc/reaction/view_model/recation_state.dart';
+import 'package:quiz_monster/ui/quiz/timing/game_clock.dart';
 
 final reactionViewModelProvider = NotifierProvider.autoDispose(
   () => ReactionViewModel(),
 );
 
 class ReactionViewModel extends Notifier<ReactionState> {
-  Timer? _waitingTimer;
+  final _clock = GameClock();
+
+  void setActive(bool active) => _clock.setActive(active);
 
   @override
   ReactionState build() {
-    ref.onDispose(() => _waitingTimer?.cancel());
+    ref.onDispose(_clock.stop);
     state = ReactionState();
     _countRandomTime();
     return state;
   }
 
   void _countRandomTime() {
-    _waitingTimer?.cancel();
-    _waitingTimer = Timer(
-      Duration(milliseconds: _setRandomTime()),
-      () {
-        state = state.copyWith(
-          startTime: DateTime.now().millisecondsSinceEpoch,
-          isGreen: true,
-        );
-      },
-    );
+    _clock.reset();
+    _clock.start();
+    _clock.at(Duration(milliseconds: _setRandomTime()), () {
+      _clock.reset();
+      _clock.start();
+      state = state.copyWith(
+        startTime: DateTime.now().millisecondsSinceEpoch,
+        isGreen: true,
+      );
+    });
   }
 
   // 2~4초 사이의 랜덤 시간 설정
@@ -38,10 +40,10 @@ class ReactionViewModel extends Notifier<ReactionState> {
   }
 
   void onTapCircle() {
-    if (state.isGreen && state.result.isNotEmpty) return;
+    if (!_clock.isRunning) return;
+    _clock.stop();
     if (state.startTime != null) {
-      int reactionTime =
-          DateTime.now().millisecondsSinceEpoch - state.startTime!;
+      final reactionTime = _clock.elapsed.inMilliseconds;
       // 50ms만큼 임의의 상향조정
       int result = reactionTime >= 51
           ? reactionTime - 50
@@ -53,7 +55,6 @@ class ReactionViewModel extends Notifier<ReactionState> {
         resultList: [...state.resultList, result],
       );
     } else {
-      _waitingTimer?.cancel();
       state = state.copyWith(
         startTime: null,
         isGreen: true,

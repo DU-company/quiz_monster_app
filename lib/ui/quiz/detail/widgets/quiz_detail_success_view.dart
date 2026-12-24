@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -20,6 +19,8 @@ import 'package:quiz_monster/ui/quiz/no_pass/no_pass_quiz_screen.dart';
 import 'package:quiz_monster/ui/quiz/pass/pass_quiz_screen.dart';
 import 'package:quiz_monster/ui/quiz/pass/pass_result_screen.dart';
 import 'package:quiz_monster/ui/quiz/pass/view_model/pass_view_model.dart';
+import 'package:quiz_monster/ui/quiz/timing/game_visibility.dart';
+import 'package:quiz_monster/ui/quiz/timing/quiz_sound.dart';
 import 'package:quiz_monster/ui/quiz_settings/level/level_provider.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/set_time_view_model.dart';
 
@@ -29,19 +30,21 @@ final showAnswerProvider = StateProvider.autoDispose<bool>(
 
 final currentIndexProvider = StateProvider<int>((ref) => 0);
 
-typedef WarningSound = ({VoidCallback play, VoidCallback stop});
+// 프레임마다 숫자 타이머와 같은 경과 시간을 읽는다.
+class _TimerProgress extends Simulation {
+  _TimerProgress(this.timer);
+  final DetailTimerViewModel timer;
 
-final warningSoundProvider = Provider.autoDispose<WarningSound>((
-  ref,
-) {
-  final player = AudioPlayer();
-  ref.onDispose(player.dispose);
-  return (
-    play: () =>
-        unawaited(player.play(AssetSource('three_counts.mp3'))),
-    stop: () => unawaited(player.stop()),
-  );
-});
+  @override
+  double x(double time) => timer.progress;
+
+  @override
+  double dx(double time) => 0;
+
+  @override
+  bool isDone(double time) =>
+      !timer.isRunning || timer.remaining == Duration.zero;
+}
 
 class QuizDetailSuccessView extends ConsumerStatefulWidget {
   final QuizModel quiz;
@@ -58,7 +61,12 @@ class QuizDetailSuccessView extends ConsumerStatefulWidget {
 }
 
 class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
-    with SingleTickerProviderStateMixin {
+    with
+        SingleTickerProviderStateMixin,
+        WidgetsBindingObserver,
+        GameVisibility<QuizDetailSuccessView> {
+  ImageLoadViewModel? _imageLoader;
+  late QuizSound _sound;
   late final AnimationController animationController;
   late final int? _roundId;
   bool _warned = false;
@@ -79,12 +87,9 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
   void initState() {
     super.initState();
     _roundId = ref.read(quizRoundProvider)?.id;
-    animationController = AnimationController(
-      vsync: this,
-      duration: ref.read(timeViewModelProvider),
-    );
+    animationController = AnimationController(vsync: this);
     if (!_isImage) {
-      animationController.forward();
+      animationController.animateWith(_TimerProgress(_timer));
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _warnIfNeeded();
       });
@@ -92,7 +97,23 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
   }
 
   @override
+  void onGameActivityChanged(bool active) {
+    if (_leaving) return;
+    _imageLoader?.setActive(active);
+    _timer.setActive(active);
+    if (!active) {
+      if (_warned) _sound.stop();
+      _warned = false;
+      animationController.value = _timer.progress;
+    } else if (_timer.isRunning) {
+      animationController.animateWith(_TimerProgress(_timer));
+      _warnIfNeeded();
+    }
+  }
+
+  @override
   void dispose() {
+    if (_warned) _sound.stop();
     animationController.dispose();
     super.dispose();
   }
@@ -103,13 +124,16 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
     final remainingSeconds = ref.watch(_timerProvider);
     final pageController = ref.watch(pageControllerProvider);
     ref.watch(timeViewModelProvider);
-    ref.watch(warningSoundProvider);
+    _sound = ref.watch(warningSoundProvider);
     ref.listen(_timerProvider, (_, seconds) {
-      if (seconds == 3) _warnIfNeeded();
-      if (seconds == 0 &&
-          widget.quiz.type == QuizType.pass &&
-          !_leaving) {
-        ref.read(passViewModelProvider.notifier).finish();
+      if (_leaving) return;
+      if (seconds == 0) {
+        _stop();
+        if (widget.quiz.type == QuizType.pass) {
+          ref.read(passViewModelProvider.notifier).finish();
+        }
+      } else if (seconds <= 3) {
+        _warnIfNeeded();
       }
     });
 
@@ -155,9 +179,11 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
     final imageState = _isImage && !_moving && !_leaving
         ? ref.watch(imageLoadProvider(attempt))
         : null;
-    final waiting =
-        imageState == ImageLoadState.waiting &&
-        ModalRoute.isCurrentOf(context) == true;
+    _imageLoader = imageState == ImageLoadState.waiting
+        ? ref.read(imageLoadProvider(attempt).notifier)
+        : null;
+    _imageLoader?.setActive(gameActive);
+    final waiting = _imageLoader != null && gameActive;
 
     return PopScope(
       canPop: false,
@@ -223,7 +249,7 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
     if (!mounted ||
         _leaving ||
         _moving ||
-        ModalRoute.isCurrentOf(context) != true ||
+        !gameActive ||
         _sequence != attempt.sequence ||
         ref.read(currentIndexProvider) != attempt.index ||
         ref.read(quizRoundProvider)?.id != attempt.roundId ||
@@ -250,7 +276,7 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
     }
     if (_review) return;
     _timer.startTimer();
-    animationController.forward(from: 0);
+    animationController.animateWith(_TimerProgress(_timer));
     _warnIfNeeded();
   }
 
@@ -258,18 +284,21 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
     if (_leaving ||
         _warned ||
         !_timer.isRunning ||
-        ref.read(_timerProvider) != 3 ||
+        !gameActive ||
+        _timer.remaining > const Duration(seconds: 3) ||
+        _timer.remaining == Duration.zero ||
         ref.read(showAnswerProvider)) {
       return;
     }
     _warned = true;
-    ref.read(warningSoundProvider).play();
+    _sound.play(const Duration(seconds: 3) - _timer.remaining);
   }
 
   void _stop() {
-    ref.read(warningSoundProvider).stop();
-    animationController.stop();
+    if (_warned) _sound.stop();
+    _warned = false;
     _timer.stopTimer();
+    animationController.value = _timer.progress;
   }
 
   void _move(int direction) {
@@ -288,11 +317,8 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
     if (_isImage || _review) {
       _stop();
       ref.read(showAnswerProvider.notifier).state = false;
-      if (_isImage) {
-        _timer.resetTimer();
-        animationController.reset();
-        _warned = false;
-      }
+      _timer.resetTimer();
+      animationController.reset();
     } else {
       onReplay();
     }
@@ -312,10 +338,9 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
 
   void onReplay() {
     _stop();
-    _warned = false;
     ref.read(showAnswerProvider.notifier).state = false;
     _timer.restartTimer();
-    animationController.forward(from: 0);
+    animationController.animateWith(_TimerProgress(_timer));
     _warnIfNeeded();
   }
 
@@ -356,13 +381,17 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
 
   void onBackPressed() {
     if (_leaving || ModalRoute.isCurrentOf(context) != true) return;
-    showDialog(
-      context: context,
-      builder: (_) => ExitDialog(
-        onTapConfirm: () {
-          context.pop();
-          _leave();
-        },
+    unawaited(
+      withGamePaused(
+        () => showDialog<void>(
+          context: context,
+          builder: (_) => ExitDialog(
+            onTapConfirm: () {
+              context.pop();
+              _leave();
+            },
+          ),
+        ),
       ),
     );
   }

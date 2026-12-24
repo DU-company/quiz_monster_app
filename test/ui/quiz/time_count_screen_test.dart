@@ -22,6 +22,7 @@ import 'package:quiz_monster/ui/ad/monetization_settings_provider.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_view_model.dart';
 import 'package:quiz_monster/ui/quiz/detail/quiz_detail_screen.dart';
+import 'package:quiz_monster/ui/quiz/timing/quiz_sound.dart';
 import 'package:quiz_monster/ui/quiz_settings/level/level_provider.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/time_count_screen.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/widgets/countdown_guide.dart';
@@ -108,6 +109,8 @@ void main() {
   late List<_Ad> ads;
   late List<Map<String, Object>> events;
   late int beeps;
+  late List<Duration> offsets;
+  late int stops;
   late int transitions;
 
   Future<void> mount(
@@ -133,7 +136,8 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     ads = [];
     events = [];
-    beeps = transitions = 0;
+    offsets = [];
+    beeps = stops = transitions = 0;
     source = _Source();
     start = _Start();
     app = ProviderContainer(
@@ -144,7 +148,17 @@ void main() {
           FakeStatisticsSource(),
         ),
         interstitialAdViewModelProvider.overrideWith(() => start),
-        countdownBeepProvider.overrideWithValue(() => beeps++),
+        countdownBeepProvider.overrideWithValue((
+          play: (offset) {
+            beeps++;
+            offsets.add(offset);
+          },
+          stop: () => stops++,
+        )),
+        warningSoundProvider.overrideWithValue((
+          play: (_) {},
+          stop: () {},
+        )),
         monetizationSettingsProvider.overrideWithValue(
           AsyncData({
             if (enabled) MonetizationFeature.countdownBanner,
@@ -451,5 +465,74 @@ void main() {
       events.where((e) => e['event'] == 'game_playable'),
       isEmpty,
     );
+  });
+
+  testWidgets('준비 중 백그라운드에서는 멈추고 복귀 시 같은 숫자와 효과음 위치에서 계속한다', (
+    tester,
+  ) async {
+    await mount(tester);
+    source.answer(1);
+    final lifecycle = tester.binding.handleAppLifecycleStateChanged;
+    await tester.pump(const Duration(milliseconds: 1000));
+    lifecycle(AppLifecycleState.paused);
+    await tester.pump(const Duration(seconds: 8));
+    expect(beeps, 0);
+    expect(transitions, 0);
+    lifecycle(AppLifecycleState.resumed);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('3'), findsOneWidget);
+    expect(offsets, [Duration.zero]);
+    await tester.pump(const Duration(milliseconds: 1250));
+    expect(find.text('2'), findsOneWidget);
+    final before = stops;
+    lifecycle(AppLifecycleState.inactive);
+    lifecycle(AppLifecycleState.paused);
+    await tester.pump(const Duration(seconds: 10));
+    expect(stops, before + 1);
+    expect(transitions, 0);
+    lifecycle(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(offsets, [
+      Duration.zero,
+      const Duration(milliseconds: 1250),
+    ]);
+    await tester.pump(const Duration(milliseconds: 749));
+    expect(find.text('2'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(find.text('1'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1999));
+    expect(transitions, 0);
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump();
+    expect(transitions, 1);
+    expect(stops, 2);
+  });
+
+  testWidgets('START 직전에 다른 경로가 덮여도 닫은 후 한 번만 게임에 진입한다', (
+    tester,
+  ) async {
+    await mount(tester);
+    source.answer(1);
+    await tester.pump(const Duration(seconds: 4));
+    unawaited(
+      showDialog<void>(
+        context: tester.element(find.byType(TimeCountScreen)),
+        builder: (_) => const AlertDialog(title: Text('일시 중지')),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 8));
+    expect(transitions, 0);
+    expect(stops, 1);
+    Navigator.of(tester.element(find.byType(AlertDialog))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1499));
+    expect(transitions, 0);
+    expect(offsets.last, const Duration(milliseconds: 2500));
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump();
+    expect(transitions, 1);
+    await tester.pump(const Duration(seconds: 6));
+    expect(transitions, 1);
   });
 }

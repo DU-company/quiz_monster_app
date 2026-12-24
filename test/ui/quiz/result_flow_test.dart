@@ -21,6 +21,7 @@ import 'package:quiz_monster/ui/quiz/base/quiz_view_model.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/start_quiz_dialog.dart';
 import 'package:quiz_monster/ui/quiz/detail/widgets/quiz_detail_success_view.dart';
 import 'package:quiz_monster/ui/quiz/detail/widgets/timer_widget.dart';
+import 'package:quiz_monster/ui/quiz/timing/quiz_sound.dart';
 import 'package:quiz_monster/ui/quiz_settings/level/level_provider.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/quiz_start_button.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/time_count_screen.dart';
@@ -120,9 +121,12 @@ void main() {
         quizStatisticsDataSourceProvider.overrideWithValue(starts),
         quizViewModelProvider.overrideWith(() => _Home(candidate)),
         interstitialAdViewModelProvider.overrideWith(() => ad),
-        countdownBeepProvider.overrideWithValue(() {}),
+        countdownBeepProvider.overrideWithValue((
+          play: (_) {},
+          stop: () {},
+        )),
         warningSoundProvider.overrideWithValue((
-          play: () {},
+          play: (_) {},
           stop: () {},
         )),
         monetizationSettingsProvider.overrideWithValue(

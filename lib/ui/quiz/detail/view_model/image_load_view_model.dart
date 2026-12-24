@@ -1,6 +1,5 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:quiz_monster/ui/quiz/timing/game_clock.dart';
 
 final imageWaitLimitProvider = Provider(
   (ref) => const Duration(seconds: 5),
@@ -15,21 +14,24 @@ final imageLoadProvider = NotifierProvider.autoDispose.family(
 );
 
 class ImageLoadViewModel extends Notifier<ImageLoadState> {
-  late Timer _deadline;
+  final _deadline = GameClock();
+
+  void setActive(bool active) => _deadline.setActive(active);
 
   @override
   ImageLoadState build() {
-    _deadline = Timer(
+    _deadline.start();
+    _deadline.at(
       ref.read(imageWaitLimitProvider),
       () => resolve(false),
     );
-    ref.onDispose(_deadline.cancel);
+    ref.onDispose(_deadline.stop);
     return ImageLoadState.waiting;
   }
 
   bool resolve(bool success) {
     if (!ref.mounted || state != ImageLoadState.waiting) return false;
-    _deadline.cancel();
+    _deadline.stop();
     state = success ? ImageLoadState.visible : ImageLoadState.failed;
     return true;
   }

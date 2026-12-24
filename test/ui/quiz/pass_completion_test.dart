@@ -16,6 +16,7 @@ import 'package:quiz_monster/ui/quiz/detail/widgets/quiz_detail_success_view.dar
 import 'package:quiz_monster/ui/quiz/pass/pass_result_screen.dart';
 import 'package:quiz_monster/ui/quiz/pass/view_model/pass_state.dart';
 import 'package:quiz_monster/ui/quiz/pass/view_model/pass_view_model.dart';
+import 'package:quiz_monster/ui/quiz/timing/quiz_sound.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/set_time_view_model.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/time_count_screen.dart';
 
@@ -59,7 +60,7 @@ void main() {
         quizStatisticsDataSourceProvider.overrideWithValue(starts),
         interstitialAdViewModelProvider.overrideWith(_SkipAd.new),
         warningSoundProvider.overrideWithValue((
-          play: () {},
+          play: (_) {},
           stop: () {},
         )),
         measurementSessionProvider.overrideWithValue((
@@ -203,5 +204,24 @@ void main() {
     expect(events.where((e) => e == 'game_completed'), hasLength(1));
     rounds.exit(id);
     expect(events, isNot(contains('game_exit')));
+  });
+
+  testWidgets('종료 확인 중에는 패스 총시간이 만료되지 않고 취소 후 남은 시간만 진행한다', (
+    tester,
+  ) async {
+    await mount(tester);
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.tap(find.byIcon(Icons.arrow_back_ios));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 8));
+    expect(rounds.resultFor(id), isNull);
+    expect(events, isNot(contains('game_completed')));
+    await tester.tap(find.text('게임 계속하기'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 2299));
+    expect(rounds.resultFor(id), isNull);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(rounds.resultFor(id), isNotNull);
+    expect(events.where((e) => e == 'game_completed'), hasLength(1));
   });
 }

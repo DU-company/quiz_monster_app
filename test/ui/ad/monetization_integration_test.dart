@@ -15,8 +15,8 @@ import 'package:quiz_monster/ui/ad/banner_ad_view_model.dart';
 import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
 import 'package:quiz_monster/ui/ad/monetization_settings_provider.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_view_model.dart';
-import 'package:quiz_monster/ui/quiz/detail/widgets/quiz_detail_success_view.dart';
 import 'package:quiz_monster/ui/quiz/detail/widgets/timer_widget.dart';
+import 'package:quiz_monster/ui/quiz/timing/quiz_sound.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/set_time_view_model.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/time_count_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -114,9 +114,12 @@ void main() {
             ads.add(ad);
             return ad;
           }),
-          countdownBeepProvider.overrideWithValue(() {}),
+          countdownBeepProvider.overrideWithValue((
+            play: (_) {},
+            stop: () {},
+          )),
           warningSoundProvider.overrideWithValue((
-            play: () {},
+            play: (_) {},
             stop: () {},
           )),
           measurementSessionProvider.overrideWithValue((
