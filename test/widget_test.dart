@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:quiz_monster/data/models/pagination_state.dart';
 import 'package:quiz_monster/ui/ad/banner_ad_view_model.dart';
 import 'package:quiz_monster/ui/common/widgets/loading_widget.dart';
@@ -22,11 +21,6 @@ class _RetryQuizViewModel extends QuizViewModel {
   }
 }
 
-class _NoBannerAd extends BannerAdViewModel {
-  @override
-  BannerAd? build() => null;
-}
-
 void main() {
   testWidgets('퀴즈 홈의 목록 오류에서 다시 시도하면 로딩 화면으로 전환한다', (tester) async {
     final viewModel = _RetryQuizViewModel();
@@ -34,7 +28,9 @@ void main() {
       ProviderScope(
         overrides: [
           quizViewModelProvider.overrideWith(() => viewModel),
-          bannerAdViewModelProvider.overrideWith(_NoBannerAd.new),
+          bannerAdSdkProvider.overrideWith(
+            (ref) => fail('오류·로딩 화면에서 배너를 요청했습니다.'),
+          ),
         ],
         child: const MaterialApp(home: QuizScreen()),
       ),

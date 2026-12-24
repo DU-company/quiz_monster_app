@@ -70,7 +70,6 @@ class InterstitialAdViewModel extends Notifier<InterstitialStatus> {
   Timer? _retry;
   int _epoch = 0;
   int _lastRound = 0;
-  int _attempt = 0;
   bool _paused = false;
   bool _loading = false;
   ({int id, InterstitialAd ad})? _ready;
@@ -133,7 +132,7 @@ class InterstitialAdViewModel extends Notifier<InterstitialStatus> {
       return;
     }
     final epoch = _epoch;
-    final id = ++_attempt;
+    final id = nextAdAttemptId();
     _loading = true;
     state = InterstitialStatus.loading;
     // 통계 전송은 SDK 로드와 별개로 처리한다.
@@ -185,7 +184,7 @@ class InterstitialAdViewModel extends Notifier<InterstitialStatus> {
       // 통계 전송 시 빈도·활성 상태에 따른 제외는 기회로 세지 않는다.
       _record(
         AdEvent.skipped,
-        ++_attempt,
+        nextAdAttemptId(),
         roundId: roundId,
         reason: reason,
       );
@@ -193,7 +192,7 @@ class InterstitialAdViewModel extends Notifier<InterstitialStatus> {
       return;
     }
 
-    final id = _ready?.id ?? ++_attempt;
+    final id = _ready?.id ?? nextAdAttemptId();
     // 통계 전송 시 준비 여부와 무관하게 자격을 통과한 기회를 기록한다.
     _record(AdEvent.opportunity, id, roundId: roundId);
     final ready = _ready;

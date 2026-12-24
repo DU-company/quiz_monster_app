@@ -11,6 +11,8 @@ import 'package:quiz_monster/ui/quiz/pass/pass_result_screen.dart';
 import 'package:quiz_monster/ui/quiz/pass/view_model/pass_view_model.dart';
 
 class PassQuizScreen extends ConsumerStatefulWidget {
+  static int playableCount(int available) => available.clamp(0, 30);
+
   final List<QuizDetailModel> items;
   final PageController pageController;
   final int remainingSeconds;
@@ -29,7 +31,7 @@ class PassQuizScreen extends ConsumerStatefulWidget {
 
 class _PassQuizScreenState extends ConsumerState<PassQuizScreen> {
   int get itemCount =>
-      widget.items.length > 30 ? 30 : widget.items.length;
+      PassQuizScreen.playableCount(widget.items.length);
 
   @override
   void initState() {

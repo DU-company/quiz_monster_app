@@ -1,43 +1,79 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/core/provider/selected_quiz_provider.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
-import 'package:quiz_monster/ui/ad/banner_ad_view_model.dart';
-import 'package:quiz_monster/ui/quiz/etc/liar/liar_screen.dart';
+import 'package:quiz_monster/data/entities/quiz_entity.dart';
+import 'package:quiz_monster/ui/ad/countdown_banner.dart';
 import 'package:quiz_monster/ui/common/layout/default_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/error_message_widget.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
-import 'package:quiz_monster/ui/quiz/etc/reaction/reaction_rate_screen.dart';
 import 'package:quiz_monster/ui/quiz/detail/quiz_detail_screen.dart';
+import 'package:quiz_monster/ui/quiz/detail/view_model/quiz_detail_state.dart';
 import 'package:quiz_monster/ui/quiz/detail/view_model/quiz_detail_view_model.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/set_time_view_model.dart';
+import 'package:quiz_monster/ui/quiz_settings/time/widgets/countdown_guide.dart';
+
+final countdownBeepProvider = Provider.autoDispose<VoidCallback>((
+  ref,
+) {
+  final player = AudioPlayer();
+  ref.onDispose(player.dispose);
+  return () => unawaited(player.play(AssetSource('beep.mp3')));
+});
 
 class TimeCountScreen extends ConsumerStatefulWidget {
   static String routeName = 'time-count';
 
   const TimeCountScreen({super.key});
+
   @override
-  _TimeCountScreenState createState() => _TimeCountScreenState();
+  ConsumerState<TimeCountScreen> createState() =>
+      _TimeCountScreenState();
 }
 
-class _TimeCountScreenState extends ConsumerState<TimeCountScreen>
-    with SingleTickerProviderStateMixin {
-  int? _currentNumber;
-  int? _quizId;
-  double _opacity = 1.0;
-  final AudioPlayer _player = AudioPlayer();
-  final List<Timer> _timers = [];
+class _TimeCountScreenState extends ConsumerState<TimeCountScreen> {
+  late final QuizRound? _round;
+  final _timers = <Timer>[];
+  int? _step;
+  bool _leaving = false;
 
   @override
   void initState() {
     super.initState();
-    _quizId = ref.read(selectedQuizProvider)?.id;
-    if (_quizId != null) _startCountdown();
+    _round = ref.read(quizRoundProvider);
+    if (_round == null) return;
+
+    // 진입 시점에 모두 예약해 광고·문항 응답과 애니메이션이 전환을 늦추지 않게 한다.
+    for (var i = 0; i <= 4; i++) {
+      _timers.add(
+        Timer(Duration(milliseconds: 1500 + 1000 * i), () {
+          if (!mounted || ModalRoute.isCurrentOf(context) != true) {
+            return;
+          }
+          final quiz = ref.read(selectedQuizProvider);
+          if (quiz?.type != _round.type ||
+              ref.read(quizRoundProvider)?.id != _round.id ||
+              quiz?.id != _round.quizId) {
+            return;
+          }
+          if (i == 4) {
+            setState(() => _leaving = true);
+            context.goNamed(
+              QuizDetailScreen.routeName,
+              pathParameters: {'qid': '${_round.quizId}'},
+            );
+            return;
+          }
+          setState(() => _step = 3 - i);
+          if (i == 0) ref.read(countdownBeepProvider)();
+        }),
+      );
+    }
   }
 
   @override
@@ -45,60 +81,19 @@ class _TimeCountScreenState extends ConsumerState<TimeCountScreen>
     for (final timer in _timers) {
       timer.cancel();
     }
-    _player.dispose();
     super.dispose();
-  }
-
-  void _playBeepSound() async {
-    await _player.play(AssetSource('beep.mp3')); // 효과음 파일 추가 필요
-  }
-
-  void _startCountdown() {
-    _schedule(Duration(milliseconds: 1500), () {
-      _changeNumber(3);
-      _playBeepSound();
-      _schedule(Duration(seconds: 1), () => _changeNumber(2));
-      _schedule(Duration(seconds: 2), () => _changeNumber(1));
-      _schedule(Duration(seconds: 3), () => _changeNumber(0));
-      _schedule(Duration(seconds: 4), _goToQuizScreen);
-    });
-  }
-
-  void _schedule(Duration delay, VoidCallback callback) {
-    _timers.add(
-      Timer(delay, () {
-        if (mounted) callback();
-      }),
-    );
-  }
-
-  void _changeNumber(int num) {
-    setState(() {
-      _opacity = 0.0; // 먼저 페이드아웃
-    });
-    _schedule(Duration(milliseconds: 100), () {
-      setState(() {
-        _currentNumber = num == 0 ? -1 : num;
-        _opacity = 1.0; // 다시 페이드인
-      });
-      // if (num > 0)
-    });
-  }
-
-  void _goToQuizScreen() {
-    final selectedModel = ref.read(selectedQuizProvider);
-    if (selectedModel == null || selectedModel.id != _quizId) return;
-    context.goNamed(
-      QuizDetailScreen.routeName,
-      pathParameters: {'qid': '${selectedModel.id}'},
-    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = ref.read(themeServiceProvider);
-    final selectedQuiz = ref.watch(selectedQuizProvider);
-    if (selectedQuiz == null || selectedQuiz.id != _quizId) {
+    final theme = ref.watch(themeServiceProvider);
+    final selected = ref.watch(selectedQuizProvider);
+    final round = ref.watch(quizRoundProvider);
+    if (round == null ||
+        round.id != _round?.id ||
+        selected == null ||
+        selected.id != round.quizId ||
+        selected.type != round.type) {
       return DefaultLayout(
         child: ErrorMessageWidget(
           message: '퀴즈를 다시 선택해 주세요.',
@@ -107,43 +102,54 @@ class _TimeCountScreenState extends ConsumerState<TimeCountScreen>
         ),
       );
     }
+
+    ref.watch(countdownBeepProvider);
     ref.watch(timeViewModelProvider);
-    ref.watch(quizDetailViewModelProvider(selectedQuiz.id));
-    final bannerAd = ref.watch(bannerAdViewModelProvider);
+    final detail = ref.watch(
+      quizDetailViewModelProvider(round.quizId),
+    );
+    final local =
+        round.type == QuizType.fly || round.type == QuizType.reaction;
+    final count =
+        detail is QuizDetailSuccess &&
+            detail.quiz.id == round.quizId &&
+            detail.quiz.type == round.type
+        ? detail.items.length
+        : null;
+    final title = selected.title.trim();
+    final guide = guideFor(round, count);
+    final showBanner =
+        !_leaving &&
+        title.isNotEmpty &&
+        guide != null &&
+        (detail is QuizDetailLoading ||
+            (count != null && (local || count > 0)));
 
     return DefaultLayout(
       needWillPopScope: true,
+      needPadding: false,
       backgroundColor: theme.color.secondary,
-      bottomNavigationBar: bannerAd != null
-          ? SizedBox(height: 250, child: AdWidget(ad: bannerAd))
-          : null,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          if (_currentNumber == null)
-            Text(
-              '게임을 준비중입니다...',
-              textAlign: TextAlign.center,
-              style: theme.typo.headline6,
-            ),
-
-          if (_currentNumber != null)
-            Center(
-              child: AnimatedOpacity(
-                duration: Duration(milliseconds: 300),
-                opacity: _opacity,
-                child: Text(
-                  _currentNumber == -1
-                      ? "START!"
-                      : _currentNumber.toString(),
-                  style: theme.typo.headline1.copyWith(fontSize: 60),
-                ),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              CountdownContent(
+                title: title,
+                guide: guide,
+                step: _step,
               ),
-            ),
-          const SizedBox(height: 16),
-          if (_currentNumber != null && _currentNumber != -1)
-            Text('게임이 곧 시작됩니다...', style: theme.typo.subtitle1),
-        ],
+              if (showBanner)
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: CountdownBanner(
+                    width: box.maxWidth.floor(),
+                    maxHeight: box.maxHeight * 0.18,
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }

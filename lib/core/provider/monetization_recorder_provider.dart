@@ -19,6 +19,10 @@ enum GameEvent {
   const GameEvent(this.key);
 }
 
+// 배치와 Provider 수명이 달라도 같은 세션의 광고 시도 ID를 재사용하지 않는다.
+int _lastAdAttemptId = 0;
+int nextAdAttemptId() => ++_lastAdAttemptId;
+
 enum AdEvent {
   loadStarted('ad_load_started'),
   loaded('ad_loaded'),

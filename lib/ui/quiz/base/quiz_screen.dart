@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:quiz_monster/core/provider/monetization_recorder_provider.dart';
+import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/models/pagination_state.dart';
 import 'package:quiz_monster/data/models/quiz_model.dart';
@@ -20,7 +22,20 @@ class QuizScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final quizState = ref.watch(quizViewModelProvider);
     final theme = ref.read(themeServiceProvider);
-    ref.watch(bannerAdViewModelProvider);
+    if (quizState is PaginationSuccess &&
+        quizState.items.isNotEmpty) {
+      // 카운트다운과 같은 가용 너비로 미리 준비하고 홈에는 붙이지 않는다.
+      final screenWidth = MediaQuery.sizeOf(context).width;
+      final width =
+          screenWidth.clamp(0, Breakpoints.desktop) -
+          MediaQuery.paddingOf(context).horizontal;
+      ref.watch(
+        bannerAdViewModelProvider((
+          placement: AdPlacement.countdownBanner,
+          width: width.floor(),
+        )).notifier,
+      );
+    }
     ref.watch(adCountProvider.notifier);
     ref.watch(interstitialAdViewModelProvider.notifier);
 
