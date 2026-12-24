@@ -54,10 +54,7 @@ class PlayerScreen extends ConsumerWidget {
           ],
         ),
       ),
-      footer: QuizStartButton(
-        label: '역할 나누기',
-        onStart: model.onStart,
-      ),
+      footer: QuizStartButton(label: '게임 시작', onStart: model.onStart),
     );
   }
 }

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -70,14 +68,11 @@ class _ReactionRateScreenState
       // 평균 결과와 측정 사이의 전환은 새 판으로 기록하지 않는다.
       recordPlayableFrame(context, ref, QuizType.reaction);
     }
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && (ModalRoute.of(context)?.isCurrent ?? false)) {
-          onTapBack(context);
-        }
-      },
-      child: AnchoredBannerLayout(
+    return GameExitScope(
+      onOpen: () => setExitDialogVisible(true),
+      onCancel: () => setExitDialogVisible(false),
+      onConfirm: _leave,
+      builder: (requestExit) => AnchoredBannerLayout(
         placement: AdPlacement.resultBanner,
         roundId: _roundId,
         enabled: isGameOver,
@@ -86,7 +81,7 @@ class _ReactionRateScreenState
           children: [
             /// AppBar
             ReactionAppBar(
-              onTapBack: () => onTapBack(context),
+              onTapBack: requestExit,
               step: reactionState.currentStep,
             ),
             // UI 멈춤 방지
@@ -129,29 +124,13 @@ class _ReactionRateScreenState
     );
   }
 
-  void onTapBack(BuildContext context) {
-    if (ModalRoute.isCurrentOf(context) != true) return;
-    final roundId = _roundId;
-    final finished = ref.read(reactionViewModelProvider).isComplete;
-    unawaited(
-      withGamePaused(
-        () => showDialog<void>(
-          context: context,
-          builder: (context) => ExitDialog(
-            onTapConfirm: () {
-              if (ModalRoute.isCurrentOf(context) != true) return;
-              context.pop();
-              if (finished) {
-                leaveResult(this.context, ref);
-                return;
-              }
-              // 평균 결과 이전에 종료한 판만 중도 종료로 기록한다.
-              ref.read(quizRoundProvider.notifier).exit(roundId);
-              this.context.goNamed(QuizScreen.routeName);
-            },
-          ),
-        ),
-      ),
-    );
+  void _leave() {
+    if (ref.read(reactionViewModelProvider).isComplete) {
+      leaveResult(context, ref);
+      return;
+    }
+    // 평균 결과 이전에 종료한 판만 중도 종료로 기록한다.
+    ref.read(quizRoundProvider.notifier).exit(_roundId);
+    context.goNamed(QuizScreen.routeName);
   }
 }

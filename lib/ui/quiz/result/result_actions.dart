@@ -4,10 +4,12 @@ import 'package:go_router/go_router.dart';
 import 'package:quiz_monster/core/provider/monetization_recorder_provider.dart';
 import 'package:quiz_monster/core/provider/page_controller_provider.dart';
 import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
+import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/data/models/pagination_state.dart';
 import 'package:quiz_monster/data/models/quiz_model.dart';
 import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
+import 'package:quiz_monster/ui/common/widgets/dialog/base_confirm_dialog.dart';
 import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_view_model.dart';
@@ -65,7 +67,19 @@ class _ResultActionsState extends ConsumerState<ResultActions> {
     if (round == null ||
         (round.type == QuizType.reaction &&
             widget.onReactionReplay == null)) {
-      leaveResult(context, ref);
+      showDialog<void>(
+        context: context,
+        builder: (dialog) => BaseConfirmDialog(
+          title: '설정을 불러올 수 없습니다',
+          content: '홈에서 퀴즈를 다시 선택해 주세요.',
+          confirmLabel: '홈으로',
+          onTapConfirm: () {
+            if (ModalRoute.isCurrentOf(dialog) != true) return;
+            Navigator.of(dialog).pop();
+            leaveResult(context, ref);
+          },
+        ),
+      );
       return;
     }
     setState(() => _pending = true);
@@ -160,30 +174,53 @@ class _ResultActionsState extends ConsumerState<ResultActions> {
   Widget build(BuildContext context) {
     // 결과에서는 다음 시작용 광고만 준비하고, 노출 판단은 시작 확정에 맡긴다.
     ref.watch(interstitialAdViewModelProvider.notifier);
+    final theme = ref.watch(themeServiceProvider);
+    final colors = theme.color;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PrimaryButton(
-          label: '한 판 더',
-          onPressed: _pending ? null : _replay,
-        ),
-        const SizedBox(height: 4),
         TextButton(
           onPressed: _pending ? null : _choose,
+          style: TextButton.styleFrom(
+            foregroundColor: widget.onReactionReplay == null
+                ? colors.subtext
+                : colors.onPrimary,
+            minimumSize: const Size(48, 48),
+            textStyle: theme.typo.body1,
+          ),
           child: const Text('다른 퀴즈 고르기'),
         ),
-        TextButton(
-          onPressed: _pending
-              ? null
-              : () {
-                  if (!_pending && _current) {
-                    _pending = true;
-                    leaveResult(context, ref);
-                  }
-                },
-          child: const Text('홈으로'),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            Expanded(
+              flex: 2,
+              child: PrimaryButton(
+                label: '홈으로',
+                backgroundColor: colors.mutedSurface,
+                foregroundColor: colors.ink,
+                onPressed: _pending
+                    ? null
+                    : () {
+                        if (!_pending && _current) {
+                          _pending = true;
+                          leaveResult(context, ref);
+                        }
+                      },
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 3,
+              child: PrimaryButton(
+                label: '다시 한 판',
+                onPressed: _pending ? null : _replay,
+              ),
+            ),
+          ],
         ),
+        const SizedBox(height: 8),
       ],
     );
   }

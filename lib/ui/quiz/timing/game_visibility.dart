@@ -36,16 +36,10 @@ mixin GameVisibility<T extends StatefulWidget>
     setState(() {});
   }
 
-  Future<void> withGamePaused(Future<void> Function() show) async {
-    if (!gameActive) return;
-    _dialog = true;
+  void setExitDialogVisible(bool visible) {
+    if (_dialog == visible) return;
+    setState(() => _dialog = visible);
     _syncVisibility();
-    try {
-      await show();
-    } finally {
-      _dialog = false;
-      if (mounted) _syncVisibility();
-    }
   }
 
   void _syncVisibility() {

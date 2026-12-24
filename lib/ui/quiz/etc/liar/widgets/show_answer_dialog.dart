@@ -8,14 +8,10 @@ class ShowAnswerDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BaseConfirmDialog(
-      title: '정답확인',
-      content:
-          '토론이 끝나셨나요?'
-          '\n라이어가 지목당하지 않거나'
-          '\n지목당한 후 정답을 맞춘다면'
-          '\n라이어의 승리!',
-      confirmLabel: '정답 확인',
-      cancelLabel: '토론을 더 할래요',
+      title: '라이어를 공개할까요?',
+      content: '지목을 피하거나 지목된 뒤 제시어를 맞히면 라이어 승리.',
+      confirmLabel: '공개하기',
+      cancelLabel: '토론 계속하기',
       onTapConfirm: showAnswer,
     );
   }

@@ -361,7 +361,7 @@ void main() {
       await tester.pump();
     }
     expect(find.text('혼자만 보세요!'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.arrow_back_ios));
+    await tester.tap(find.byTooltip('뒤로 가기'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('게임 계속하기'));
     await tester.pumpAndSettle();
@@ -369,7 +369,7 @@ void main() {
       'game_start_confirmed',
       'game_playable',
     ]);
-    await tester.tap(find.byIcon(Icons.arrow_back_ios));
+    await tester.tap(find.byTooltip('뒤로 가기'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('종료하기'));
     await tester.pumpAndSettle();
@@ -609,7 +609,7 @@ void main() {
     expect(container.read(liarCountProvider), 28);
     await tester.tap(find.byTooltip('라이어 줄이기'));
     await tester.pump();
-    await tester.tap(find.text('역할 나누기'));
+    await tester.tap(find.text('게임 시작'));
     await tester.pumpAndSettle();
     final round = container.read(quizRoundProvider)!;
     expect(round.players, 29);
@@ -674,7 +674,7 @@ void main() {
         expect(find.textContaining('전면 광고'), findsNothing);
         ad.deferCompletion = true;
         final confirm = find.text(
-          type == QuizType.liar ? '역할 나누기' : '시작하기',
+          type == QuizType.liar ? '게임 시작' : '시작하기',
         );
         await tester.tap(confirm);
         await tester.tap(confirm);
@@ -713,7 +713,7 @@ void main() {
         liar ? const PlayerScreen() : const SetTimeScreen(),
       );
       expect(find.textContaining('전면 광고'), findsNothing);
-      final button = find.text(liar ? '역할 나누기' : '시작하기');
+      final button = find.text(liar ? '게임 시작' : '시작하기');
       await tester.tap(button);
       await tester.tap(button);
       await tester.pump();
@@ -763,7 +763,7 @@ void main() {
     },
   );
 
-  testWidgets('반응속도는 한 판 더 연타와 지연된 광고 콜백에도 측정을 한 번 초기화한다', (
+  testWidgets('반응속도는 다시 한 판 연타와 지연된 광고 콜백에도 측정을 한 번 초기화한다', (
     tester,
   ) async {
     container.read(selectedQuizProvider.notifier).state = quiz(
@@ -789,8 +789,8 @@ void main() {
 
     await finishGame();
     expect(source.ids, [100]);
-    await tester.tap(find.text('한 판 더'));
-    await tester.tap(find.text('한 판 더'));
+    await tester.tap(find.text('다시 한 판'));
+    await tester.tap(find.text('다시 한 판'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(source.ids, [100, 100]);
     expect(ad.starts, [1, 2]);
@@ -816,7 +816,7 @@ void main() {
     expect(events[4]['entry'], 'replay');
     expect(events.last['source_round_id'], 1);
     await finishGame();
-    await tester.tap(find.text('한 판 더'));
+    await tester.tap(find.text('다시 한 판'));
     await tester.pump();
     expect(source.ids, [100, 100, 100]);
     await tester.pumpWidget(const SizedBox());

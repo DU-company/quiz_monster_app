@@ -21,6 +21,7 @@ class AnchoredBannerLayout extends ConsumerWidget {
     required this.placement,
     required this.child,
     this.enabled = true,
+    this.bannerInset = 0,
     this.roundId,
   }) : assert(
          placement == AdPlacement.homeBanner ||
@@ -30,6 +31,7 @@ class AnchoredBannerLayout extends ConsumerWidget {
   final AdPlacement placement;
   final Widget child;
   final bool enabled;
+  final double bannerInset;
   final int? roundId;
 
   @override
@@ -43,7 +45,7 @@ class AnchoredBannerLayout extends ConsumerWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final bottom = MediaQuery.paddingOf(context).bottom;
-        final side = home ? 8.0 : 0.0;
+        final side = home ? 8.0 : bannerInset;
         final width = (box.maxWidth - side * 2).floor();
         // 실제 광고에는 SDK 크기만 쓰고, 콘텐츠를 가릴 만큼 크면 생략한다.
         final maxHeight = math.min(

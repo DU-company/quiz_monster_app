@@ -2,7 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/core/provider/selected_quiz_provider.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
+import 'package:quiz_monster/data/repositories/quiz_repository.dart';
 import 'package:quiz_monster/ui/quiz_settings/player/set_player_view_model.dart';
+
+final liarMaskUrlProvider = Provider(
+  (ref) => ref.watch(quizRepositorProvider).liarMaskUrl,
+);
 
 final liarCountProvider = NotifierProvider(LiarCountViewModel.new);
 

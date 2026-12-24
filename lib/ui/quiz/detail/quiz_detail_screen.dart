@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
+import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/ui/common/layout/default_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/error_message_widget.dart';
@@ -25,9 +27,29 @@ class QuizDetailScreen extends ConsumerWidget {
     // 문항 응답이 카운트다운보다 늦어도 설정 시간이 폐기되지 않게 한다.
     ref.watch(timeViewModelProvider);
     final detailState = ref.watch(quizDetailViewModelProvider(qid));
-    return DefaultLayout(
-      needPadding: true,
-      child: _body(detailState, context, ref),
+    final type =
+        detailState is QuizDetailSuccess &&
+            detailState.items.isNotEmpty
+        ? detailState.quiz.type
+        : null;
+    final useCanvas = switch (type) {
+      QuizType.image ||
+      QuizType.question ||
+      QuizType.pass ||
+      QuizType.liar => true,
+      _ => false,
+    };
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: useCanvas
+          ? SystemUiOverlayStyle.dark
+          : SystemUiOverlayStyle.light,
+      child: DefaultLayout(
+        backgroundColor: useCanvas
+            ? ref.watch(themeServiceProvider).color.canvas
+            : null,
+        needPadding: type != QuizType.liar,
+        child: _body(detailState, context, ref),
+      ),
     );
   }
 

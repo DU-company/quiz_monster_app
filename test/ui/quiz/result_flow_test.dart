@@ -162,15 +162,15 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     if (path != '/quiz-detail/1') return;
-    await tester.tap(find.text('다음 ▶️'));
+    await tester.tap(find.byIcon(Icons.chevron_right_rounded));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 5));
     await tester.pump();
-    await tester.tap(find.text('정답'));
+    await tester.tap(find.text('정답 보기'));
     await tester.pump();
     await tester.tap(find.text('마치기'));
     await tester.pumpAndSettle();
-    expect(find.text('2문제를 풀었어요'), findsOneWidget);
+    expect(find.bySemanticsLabel('표시한 문제 2개'), findsOneWidget);
     expect(find.textContaining('전면 광고'), findsNothing);
     expect(starts.ids, [1]);
     expect(ad.decisions, [1]);
@@ -188,14 +188,18 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   }
 
-  testWidgets('한 판 더는 이전 설정만 복원하고 광고 종료 후 같은 퀴즈를 한 번 새로 조회한다', (
+  testWidgets('다시 한 판은 이전 설정만 복원하고 광고 종료 후 같은 퀴즈를 한 번 새로 조회한다', (
     tester,
   ) async {
     await mount(tester);
     app.read(levelProvider.notifier).state = 1;
-    await tester.tap(find.text('한 판 더'));
-    await tester.tap(find.text('한 판 더'));
+    await tester.tap(find.text('다시 한 판'));
+    await tester.tap(find.text('다시 한 판'));
     await tester.pump(const Duration(seconds: 8));
+    await tester.tap(find.byTooltip('결과 닫기'));
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.text('퀴즈 결과를 닫고 홈으로 이동할까요?'), findsNothing);
     expect(ad.decisions, [1, 2]);
     expect(starts.ids, [1, 1]);
     expect(data.levels, [2]);
@@ -207,7 +211,7 @@ void main() {
     expect(app.read(currentIndexProvider), 0);
     expect(app.read(pageControllerProvider).page, 0);
     expect(app.read(showAnswerProvider), isFalse);
-    expect(find.text('Q) 2판 질문 0'), findsOneWidget);
+    expect(find.text('2판 질문 0'), findsOneWidget);
     expect(
       tester
           .widget<TimerWidget>(find.byType(TimerWidget))
@@ -227,7 +231,7 @@ void main() {
     expect(events[2]['question_number'], 2);
     expect(events.last['source_round_id'], 1);
     expect(events.last['round_id'], 2);
-    await tester.tap(find.byIcon(Icons.arrow_back_ios));
+    await tester.tap(find.byTooltip('게임 종료'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('종료하기'));
@@ -295,7 +299,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('취소'));
     await tester.pumpAndSettle();
-    expect(find.text('2문제를 풀었어요'), findsOneWidget);
+    expect(find.bySemanticsLabel('표시한 문제 2개'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, '홈으로'));
@@ -313,9 +317,15 @@ void main() {
   testWidgets('완료한 판의 오래된 주소와 유실된 설정으로는 다시 시작하지 않는다', (tester) async {
     await mount(tester);
     final router = app.read(goRouterProvider);
-    router.go('/result', extra: 99);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('퀴즈 결과를 확인할 수 없습니다'), findsOneWidget);
+    for (final extra in [99, '1']) {
+      router.go('/result', extra: extra);
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('퀴즈 결과를 확인할 수 없습니다'),
+        findsOneWidget,
+      );
+      expect(find.text('다시 한 판'), findsNothing);
+    }
     router.go('/time-count');
     await tester.pumpAndSettle();
     expect(find.text('퀴즈를 다시 선택해 주세요.'), findsOneWidget);
@@ -326,6 +336,32 @@ void main() {
     expect(starts.ids, [1]);
     expect(ad.decisions, [1]);
     expect(data.levels, [2]);
+  });
+
+  testWidgets('닫기 취소는 결과를 유지하고 설정이 사라진 경우 안내 후 홈으로 돌아간다', (
+    tester,
+  ) async {
+    await mount(tester);
+    await tester.tap(find.byTooltip('결과 닫기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    expect(find.text('보통'), findsOneWidget);
+    expect(find.text('12초'), findsOneWidget);
+
+    app.read(selectedQuizProvider.notifier).state = null;
+    await tester.tap(find.text('다시 한 판'));
+    await tester.pumpAndSettle();
+    expect(find.text('설정을 불러올 수 없습니다'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, '홈으로'));
+    await tester.pumpAndSettle();
+    expect(find.byType(QuizScreen), findsOneWidget);
+    expect(
+      events.where((e) => e['event'] == 'result_viewed'),
+      hasLength(1),
+    );
+    expect(starts.ids, [1]);
+    expect(ad.decisions, [1]);
   });
 
   testWidgets('추천 후보가 없으면 시작하지 않고 기존 목록을 연다', (tester) async {
@@ -344,7 +380,7 @@ void main() {
     ) async {
       await mount(tester, path: path);
       expect(find.textContaining('확인할 수 없습니다'), findsOneWidget);
-      expect(find.text('한 판 더'), findsNothing);
+      expect(find.text('다시 한 판'), findsNothing);
       await tester.tap(find.text(path == '/result' ? '홈으로' : '목록으로'));
       await tester.pumpAndSettle();
       expect(find.byType(QuizScreen), findsOneWidget);

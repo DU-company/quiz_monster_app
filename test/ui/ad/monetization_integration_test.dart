@@ -166,7 +166,7 @@ void main() {
         await tester.pump();
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
-        expect(find.text('Q) $number판 질문'), findsOneWidget);
+        expect(find.text('$number판 질문'), findsOneWidget);
         expect(
           tester
               .widget<TimerWidget>(find.byType(TimerWidget))
@@ -190,15 +190,15 @@ void main() {
           .onTimeChanged(const Duration(seconds: 12));
       await tester.tap(find.text('시작하기'));
       await play(1);
-      await tester.tap(find.text('정답'));
+      await tester.tap(find.text('정답 보기'));
       await tester.pump();
       await tester.tap(find.text('마치기'));
       await tester.pumpAndSettle();
       await checkBanner(MonetizationFeature.resultBanner);
       expect(ads.every((ad) => ad.shows == 0), isTrue);
 
-      await tester.tap(find.text('한 판 더'));
-      await tester.tap(find.text('한 판 더'));
+      await tester.tap(find.text('다시 한 판'));
+      await tester.tap(find.text('다시 한 판'));
       if (showAd) {
         final shown = ads.singleWhere((ad) => ad.shows == 1);
         final callback = shown.fullScreenContentCallback!;

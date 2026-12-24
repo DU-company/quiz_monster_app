@@ -74,13 +74,21 @@ void main() {
   late List<String> events;
   late FakeStatisticsSource starts;
   late ui.Image frame;
+  late ui.Image landscape;
+  late ui.Image portrait;
   late List<Duration> offsets;
   late int warnings;
   late int stops;
   setUpAll(() async {
     frame = await createTestImage();
+    landscape = await createTestImage(width: 600, height: 400);
+    portrait = await createTestImage(width: 240, height: 400);
   });
-  tearDownAll(() => frame.dispose());
+  tearDownAll(() {
+    frame.dispose();
+    landscape.dispose();
+    portrait.dispose();
+  });
 
   Future<void> mount(
     WidgetTester tester, {
@@ -186,8 +194,9 @@ void main() {
     String label, {
     bool twice = false,
   }) async {
-    await tester.tap(find.text(label));
-    if (twice) await tester.tap(find.text(label));
+    final button = find.bySemanticsLabel(label);
+    await tester.tap(button);
+    if (twice) await tester.tap(button);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 2));
     await tester.pump(Duration.zero);
@@ -208,19 +217,19 @@ void main() {
         }
         for (var i = 0; i < count; i++) {
           if (type == QuizType.image) await display(tester, i);
-          if (i < count - 1) await move(tester, '다음 ▶️');
+          if (i < count - 1) await move(tester, '다음 문제');
         }
         expect(events, [
           'game_start_confirmed',
           'game_playable',
           'last_question_viewed',
         ]);
-        await tester.tap(find.text('정답'));
+        await tester.tap(find.text('정답 보기'));
         await tester.pump();
-        expect(find.text('A) 정답 ${count - 1}'), findsOneWidget);
+        expect(find.text('정답 ${count - 1}'), findsOneWidget);
         if (count > 1) {
-          await move(tester, '◀️ 이전');
-          await move(tester, '다음 ▶️');
+          await move(tester, '이전 문제');
+          await move(tester, '다음 문제');
           if (type == QuizType.image) {
             await display(tester, count - 1);
           }
@@ -230,9 +239,12 @@ void main() {
         await tester.tap(find.text('마치기'));
         await tester.tap(find.text('마치기'));
         await tester.pumpAndSettle();
-        expect(find.text('$count문제를 풀었어요'), findsOneWidget);
-        expect(find.text('test'), findsOneWidget);
-        expect(find.text('한 판 더'), findsOneWidget);
+        expect(
+          find.bySemanticsLabel('표시한 문제 $count개'),
+          findsOneWidget,
+        );
+        expect(find.text('맞추기 · test'), findsOneWidget);
+        expect(find.text('다시 한 판'), findsOneWidget);
         expect(events, [
           'game_start_confirmed',
           'game_playable',
@@ -249,16 +261,163 @@ void main() {
     }
   }
 
+  for (final timeout in [false, true]) {
+    testWidgets('이미지 재시도는 이전 응답을 무시하고 전체 시간을 한 번만 제공한다 ($timeout)', (
+      tester,
+    ) async {
+      await mount(tester, count: 1, limit: second);
+      final stale = tester
+          .widget<QuizDetailCard>(find.byType(QuizDetailCard))
+          .onImageResult!;
+      if (timeout) {
+        await tester.pump(second);
+      } else {
+        images.first.frames.fail();
+        await tester.pump();
+        await tester.pump();
+      }
+      expect(find.text(lastFailed), findsOneWidget);
+      expect(
+        app.read(
+          imageLoadProvider((roundId: 1, index: 0, sequence: 1)),
+        ),
+        timeout ? ImageLoadState.timedOut : ImageLoadState.failed,
+      );
+      images[0] = ControlledQuizImage();
+      await tester.tap(find.text('다시 시도'));
+      await tester.tap(find.text('다시 시도'));
+      await tester.pump();
+      stale(true);
+      await tester.pump(const Duration(milliseconds: 900));
+      expect(find.text(loading), findsOneWidget);
+      expect(shown(), 0);
+      expect(clock(tester).remainingSeconds, 5);
+      expect(warnings, 0);
+      await display(tester, 0);
+      await tester.pump(second);
+      expect(shown(), 1);
+      expect(clock(tester).remainingSeconds, 4);
+      expect(events, [
+        'game_start_confirmed',
+        'game_playable',
+        'last_question_viewed',
+      ]);
+      expect(starts.ids, [1]);
+    });
+  }
+
+  testWidgets('작은 화면에서 정답을 다시 숨겨도 시간이 재개되거나 다음 문제로 넘어가지 않는다', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(
+      tester.platformDispatcher.clearTextScaleFactorTestValue,
+    );
+    await mount(tester, type: QuizType.question, count: 2);
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.padding = const FakeViewPadding(top: 44, bottom: 34);
+    await tester.pump(second);
+    expect(find.bySemanticsLabel('전체 2문제 중 1번째'), findsOneWidget);
+    expect(find.text('00:04'), findsOneWidget);
+    final question = find.text('문항 0');
+    final position = tester.getRect(question);
+    await tester.tap(find.text('정답 보기'));
+    await tester.pump();
+    expect(find.text('정답 0'), findsOneWidget);
+    expect(tester.getRect(question), position);
+    await tester.tap(find.text('정답 숨기기'));
+    await tester.pump(const Duration(seconds: 6));
+    expect(tester.getRect(question), position);
+    expect(find.text('정답 0'), findsNothing);
+    expect(find.text('00:04'), findsOneWidget);
+    expect(app.read(currentIndexProvider), 0);
+    await move(tester, '다음 문제');
+    expect(find.bySemanticsLabel('전체 2문제 중 2번째'), findsOneWidget);
+    await tester.tap(find.text('정답 보기'));
+    await tester.pump();
+    expect(find.text('정답 1'), findsOneWidget);
+    expect(find.text('마치기'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('활성 이동 버튼만 진하게 보이고 시간은 가로 막대 하나로 표시한다', (tester) async {
+    await mount(tester, type: QuizType.question);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    await tester.pump(second);
+    expect(
+      tester
+          .widget<LinearProgressIndicator>(
+            find.byType(LinearProgressIndicator),
+          )
+          .value,
+      closeTo(.8, .01),
+    );
+    OutlinedButton arrow(IconData icon) => tester.widget(
+      find.ancestor(
+        of: find.byIcon(icon),
+        matching: find.byType(OutlinedButton),
+      ),
+    );
+    final previous = arrow(Icons.chevron_left_rounded);
+    final next = arrow(Icons.chevron_right_rounded);
+    expect(previous.enabled, isFalse);
+    expect(next.enabled, isTrue);
+    final active = next.style!.backgroundColor!.resolve({});
+    final inactive = previous.style!.backgroundColor!.resolve({
+      WidgetState.disabled,
+    });
+    expect(
+      active!.computeLuminance(),
+      lessThan(inactive!.computeLuminance()),
+    );
+    await move(tester, '다음 문제');
+    expect(
+      arrow(
+        Icons.chevron_left_rounded,
+      ).style!.backgroundColor!.resolve({}),
+      active,
+    );
+  });
+
+  testWidgets('태블릿에서 이미지 비율이 바뀌거나 시간이 끝나고 정답을 열어도 표시 영역이 고정된다', (
+    tester,
+  ) async {
+    await mount(tester, count: 1);
+    tester.view.physicalSize = const Size(744, 1133);
+    images[0].frames.emit(landscape);
+    await tester.pump();
+    await tester.pump();
+    final photo = find.byType(RawImage);
+    final bounds = tester.getRect(photo);
+    expect(bounds.size, const Size.square(640));
+    expect(tester.widget<RawImage>(photo).fit, BoxFit.contain);
+    images[0].frames.emit(portrait);
+    await tester.pump();
+    expect(tester.getRect(photo), bounds);
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('시간 종료'), findsOneWidget);
+    expect(tester.getRect(photo), bounds);
+    await tester.tap(find.text('정답 보기'));
+    await tester.pump();
+    expect(find.text('정답 0'), findsOneWidget);
+    expect(tester.getRect(photo), bounds);
+    await tester.tap(find.text('정답 숨기기'));
+    await tester.pump();
+    expect(tester.getRect(photo), bounds);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('중간에 실패한 이미지는 정상 완료 시에도 표시 개수에서 제외한다', (tester) async {
     await mount(tester, limit: second);
     await display(tester, 0);
-    await move(tester, '다음 ▶️');
+    await move(tester, '다음 문제');
     await tester.pump(second);
     await move(tester, '다음 문제');
     await display(tester, 2);
     await tester.tap(find.text('마치기'));
     await tester.pumpAndSettle();
-    expect(find.text('2문제를 풀었어요'), findsOneWidget);
+    expect(find.bySemanticsLabel('표시한 문제 2개'), findsOneWidget);
     expect(
       events.where((e) => e == 'last_question_viewed'),
       hasLength(1),
@@ -274,7 +433,7 @@ void main() {
     expect(clock(tester).remainingSeconds, 5);
     expect(clock(tester).animationController.value, 0);
     expect(warnings, 0);
-    await tester.tap(find.text('정답'));
+    await tester.tap(find.text('정답 보기'));
     expect(app.read(showAnswerProvider), isFalse);
     expect(events, ['game_start_confirmed']);
     await display(tester, 0);
@@ -290,16 +449,16 @@ void main() {
     await tester.pump(second);
     expect(warnings, 1);
     await display(tester, 0);
-    await tester.tap(find.text('정답'));
+    await tester.tap(find.text('정답 보기'));
     await tester.pump();
-    expect(find.text('A) 정답 0'), findsOneWidget);
+    expect(find.text('정답 0'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
     expect(clock(tester).remainingSeconds, 3);
     expect(clock(tester).animationController.isAnimating, isFalse);
     expect(warnings, 1);
     expect(shown(), 1);
-    await move(tester, '다음 ▶️');
-    expect(find.text('A) 정답 0'), findsNothing);
+    await move(tester, '다음 문제');
+    expect(find.text('정답 0'), findsNothing);
     expect(clock(tester).remainingSeconds, 5);
     expect(clock(tester).animationController.value, 0);
     expect(stops, 1);
@@ -357,7 +516,7 @@ void main() {
     await display(tester, 0);
     expect(warnings, 1);
     await tester.pump(const Duration(seconds: 3));
-    expect(find.text('💣 TIME OVER 💣'), findsOneWidget);
+    expect(find.text('시간 종료'), findsOneWidget);
     expect(warnings, 1);
   });
 
@@ -382,7 +541,7 @@ void main() {
         expect(clock(tester).animationController.value, 0);
         expect(warnings, 0);
         expect(shown(), 0);
-        expect(find.text('💣 TIME OVER 💣'), findsNothing);
+        expect(find.text('시간 종료'), findsNothing);
         expect(events, ['game_start_confirmed']);
         await move(tester, '다음 문제', twice: true);
         expect(app.read(currentIndexProvider), 1);
@@ -404,21 +563,21 @@ void main() {
     expect(shown(), 0);
     expect(clock(tester).remainingSeconds, 5);
     await display(tester, 0);
-    await move(tester, '다음 ▶️');
+    await move(tester, '다음 문제');
     expect(shown(), 2);
     expect(clock(tester).animationController.isAnimating, isTrue);
     await tester.pump(second);
     expect(clock(tester).remainingSeconds, 4);
-    await move(tester, '◀️ 이전');
+    await move(tester, '이전 문제');
     expect(app.read(currentIndexProvider), 0);
     expect(clock(tester).animationController.isAnimating, isFalse);
     await tester.pump(const Duration(seconds: 6));
     expect(clock(tester).remainingSeconds, 5);
     expect(warnings, 0);
     expect(shown(), 2);
-    await tester.tap(find.text('정답'));
+    await tester.tap(find.text('정답 보기'));
     await tester.pump();
-    expect(find.text('A) 정답 0'), findsOneWidget);
+    expect(find.text('정답 0'), findsOneWidget);
   });
 
   testWidgets('로딩 중 다음과 이전을 누르면 직전 요청의 응답과 만료는 현재 페이지에 영향을 주지 않는다', (
@@ -426,13 +585,13 @@ void main() {
   ) async {
     await mount(tester);
     await tester.pump(const Duration(seconds: 4));
-    await move(tester, '다음 ▶️');
+    await move(tester, '다음 문제');
     await display(tester, 0);
     await tester.pump(const Duration(seconds: 2));
     expect(shown(), 0);
     expect(find.text(loading), findsOneWidget);
     expect(find.text(failed), findsNothing);
-    await move(tester, '◀️ 이전');
+    await move(tester, '이전 문제');
     await display(tester, 1);
     expect(shown(), 1);
     expect(clock(tester).animationController.isAnimating, isFalse);
@@ -448,7 +607,7 @@ void main() {
       await mount(tester, count: count, limit: second);
       if (count == 2) {
         await display(tester, 0);
-        await move(tester, '다음 ▶️');
+        await move(tester, '다음 문제');
       }
       await tester.pump(second);
       expect(find.text(lastFailed), findsOneWidget);
@@ -462,7 +621,7 @@ void main() {
         expect(find.text('테스트 목록'), findsOneWidget);
         expect(events, isNot(contains('game_completed')));
       } else {
-        expect(find.text('1문제를 풀었어요'), findsOneWidget);
+        expect(find.bySemanticsLabel('표시한 문제 1개'), findsOneWidget);
         expect(events, [
           'game_start_confirmed',
           'game_playable',
@@ -500,7 +659,7 @@ void main() {
     tester,
   ) async {
     await mount(tester, seconds: 3);
-    await tester.tap(find.byIcon(Icons.arrow_back_ios));
+    await tester.tap(find.byTooltip('게임 종료'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await display(tester, 0);
@@ -540,7 +699,7 @@ void main() {
 
   testWidgets('이미지를 기다리다 종료한 뒤에는 늦은 응답과 경고를 무시한다', (tester) async {
     await mount(tester);
-    await tester.tap(find.byIcon(Icons.arrow_back_ios));
+    await tester.tap(find.byTooltip('게임 종료'));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('종료하기'));
@@ -602,20 +761,44 @@ void main() {
           .isRunning,
       isTrue,
     );
-    await move(tester, '다음 ▶️');
+    await move(tester, '다음 문제');
     expect(clock(tester).remainingSeconds, 5);
     await tester.pump(second);
     expect(clock(tester).remainingSeconds, 4);
     expect(shown(), 0);
   });
 
-  testWidgets('종료창과 앱 비활성이 겹치면 남은 시간과 원형 표시가 멈추고 째깍 소리도 이어진다', (
+  testWidgets(
+    '종료 확인 중 화면 크기가 바뀌거나 닫기 위치를 다시 눌러도 계속 멈춰 있다',
+    (tester) async {
+      await mount(tester, type: QuizType.question);
+      final close = tester.getCenter(find.byTooltip('게임 종료'));
+      await tester.tapAt(close);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('게임 계속하기'), findsOneWidget);
+      await tester.tapAt(close);
+      await tester.pump();
+      tester.view.physicalSize = const Size(744, 1133);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 6));
+      expect(find.text('게임 계속하기'), findsOneWidget);
+      expect(clock(tester).remainingSeconds, 5);
+      await tester.tap(find.text('게임 계속하기'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(clock(tester).remainingSeconds, 4);
+    },
+    variant: TargetPlatformVariant.mobile(),
+  );
+
+  testWidgets('종료창과 앱 비활성이 겹치면 남은 시간과 시간 막대가 멈추고 째깍 소리도 이어진다', (
     tester,
   ) async {
     await mount(tester, type: QuizType.question);
     await tester.pump(const Duration(milliseconds: 2250));
     expect(offsets, [Duration.zero]);
-    await tester.tap(find.byIcon(Icons.arrow_back_ios));
+    await tester.tap(find.byTooltip('게임 종료'));
     await tester.pump();
     final lifecycle = tester.binding.handleAppLifecycleStateChanged;
     lifecycle(AppLifecycleState.paused);
@@ -698,7 +881,7 @@ void main() {
     expect(clock(tester).remainingSeconds, 4);
     await tester.pump(second);
     expect(warnings, 1);
-    await tester.tap(find.text('정답'));
+    await tester.tap(find.text('정답 보기'));
     await tester.pump();
     lifecycle(AppLifecycleState.paused);
     lifecycle(AppLifecycleState.resumed);
@@ -708,7 +891,7 @@ void main() {
     expect(warnings, 1);
   });
 
-  testWidgets('동작 줄이기 설정에도 원형 표시는 실제 경과 시간을 따른다', (tester) async {
+  testWidgets('동작 줄이기 설정에도 시간 막대는 실제 경과 시간을 따른다', (tester) async {
     final platform = tester.binding.platformDispatcher;
     platform.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
@@ -733,14 +916,14 @@ void main() {
   ) async {
     await mount(tester, type: QuizType.question, seconds: 3);
     expect(warnings, 1);
-    await move(tester, '다음 ▶️');
+    await move(tester, '다음 문제');
     expect(warnings, 2);
     expect(stops, 1);
     await tester.pump(const Duration(seconds: 3));
     expect(stops, 2);
-    expect(find.textContaining('TIME OVER'), findsOneWidget);
-    await move(tester, '◀️ 이전');
-    expect(find.textContaining('TIME OVER'), findsNothing);
+    expect(find.text('시간 종료'), findsOneWidget);
+    await move(tester, '이전 문제');
+    expect(find.text('시간 종료'), findsNothing);
     expect(clock(tester).animationController.value, 0);
     await tester.pump(const Duration(seconds: 4));
     expect(clock(tester).remainingSeconds, 3);

@@ -1,23 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:quiz_monster/core/provider/page_controller_provider.dart';
 import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
+import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/models/quiz_detail_model.dart';
 import 'package:quiz_monster/ui/common/layout/quiz_detail_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
+import 'package:quiz_monster/ui/common/widgets/section_app_bar.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
 import 'package:quiz_monster/ui/quiz/detail/widgets/exit_dialog.dart';
 import 'package:quiz_monster/ui/quiz/detail/widgets/quiz_detail_success_view.dart';
 import 'package:quiz_monster/ui/quiz/etc/liar/liar_view_model.dart';
-import 'package:quiz_monster/ui/quiz/etc/liar/widgets/liar_app_bar.dart';
 import 'package:quiz_monster/ui/quiz/etc/liar/widgets/liar_body.dart';
-import 'package:quiz_monster/ui/quiz/etc/liar/widgets/liar_footer.dart';
 import 'package:quiz_monster/ui/quiz/etc/liar/widgets/show_answer_dialog.dart';
 import 'package:quiz_monster/ui/quiz/pass/pass_result_screen.dart';
 import 'package:quiz_monster/ui/quiz_settings/player/set_player_view_model.dart';
 
-class LiarGameScreen extends ConsumerWidget {
+class LiarGameScreen extends ConsumerStatefulWidget {
   final String title;
   final List<QuizDetailModel> items;
   const LiarGameScreen({
@@ -27,148 +26,161 @@ class LiarGameScreen extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    /// State
-    final liarIndices = ref.watch(liarViewModelProvider);
-    final playerCount = ref.watch(playerViewModelProvider);
-    final currentIndex = ref.watch(currentIndexProvider);
-    final roundId = ref.read(quizRoundProvider)?.id;
+  ConsumerState<LiarGameScreen> createState() =>
+      _LiarGameScreenState();
+}
 
-    final pageController = ref.watch(pageControllerProvider);
+class _LiarGameScreenState extends ConsumerState<LiarGameScreen> {
+  late final AppLifecycleListener _lifecycle;
 
-    /// Boolean
-    final showAnswer = ref.watch(showAnswerProvider);
-    final isLastPage = currentIndex >= playerCount;
-    final isBeforeLastPage = currentIndex + 1 >= playerCount;
-
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && (ModalRoute.of(context)?.isCurrent ?? false)) {
-          onBackPressed(context, ref);
-        }
-      },
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          LiarAppBar(
-            label: title,
-            onBackPressed: () => onBackPressed(context, ref),
-          ),
-          QuizDetailLayout(
-            body: Column(
-              children: [
-                LiarBody(
-                  pageController: pageController,
-                  playerCount: playerCount,
-                  showAnswer: showAnswer,
-                  currentIndex: currentIndex,
-                  liarIndices: liarIndices,
-                  items: items,
-                  isLastPage: isLastPage,
-                  onTapButton: isLastPage
-                      ? () => showAnswerDialog(context, ref)
-                      : () {
-                          if (ref.read(currentIndexProvider) ==
-                              currentIndex) {
-                            ref
-                                    .read(showAnswerProvider.notifier)
-                                    .state =
-                                true;
-                          }
-                        },
-                ),
-              ],
-            ),
-            footer: isLastPage
-                ? _finishButton(context, ref, roundId, liarIndices)
-                : LiarFooter(
-                    isBeforeLastPage: isBeforeLastPage,
-                    onNext: (items.isEmpty || !showAnswer)
-                        ? null
-                        : () => onNext(ref, currentIndex),
-                  ),
-          ),
-        ],
-      ),
-    );
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onInactive: _hideRole);
   }
 
-  Widget _finishButton(
-    BuildContext context,
-    WidgetRef ref,
-    int? roundId,
-    Set<int> liarIndices,
-  ) {
-    if (!ref.read(showAnswerProvider) || items.isEmpty) {
-      return const SizedBox.shrink();
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  void _hideRole() {
+    if (ref.read(currentIndexProvider) <
+        ref.read(playerViewModelProvider)) {
+      ref.read(showAnswerProvider.notifier).state = false;
     }
-    return PrimaryButton(
-      label: '라운드 마치기',
-      onPressed: () {
-        if (ModalRoute.of(context)?.isCurrent != true ||
-            !ref.read(showAnswerProvider) ||
-            ref.read(currentIndexProvider) !=
-                ref.read(playerViewModelProvider)) {
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ref.watch(themeServiceProvider);
+    final liarIndices = ref.watch(liarViewModelProvider);
+    final players = ref.watch(playerViewModelProvider);
+    final index = ref.watch(currentIndexProvider);
+    final visible = ref.watch(showAnswerProvider);
+    final roundId = ref.read(quizRoundProvider)?.id;
+    final discussion = index >= players;
+    final canAdvance =
+        widget.items.isNotEmpty && (discussion || visible);
+    final label = switch ((discussion, visible)) {
+      (false, _) => index + 1 == players ? '토론 시작' : '누르고 다음사람에게',
+      (true, false) => '라이어 공개',
+      (true, true) => '라운드 마치기',
+    };
+
+    bool isCurrentTurn() =>
+        mounted &&
+        ModalRoute.isCurrentOf(context) == true &&
+        ref.read(currentIndexProvider) == index &&
+        ref.read(showAnswerProvider) == visible &&
+        ref.read(quizRoundProvider)?.id == roundId;
+
+    void revealRole() {
+      if (discussion ||
+          visible ||
+          widget.items.isEmpty ||
+          !isCurrentTurn()) {
+        return;
+      }
+      ref.read(showAnswerProvider.notifier).state = true;
+    }
+
+    void advance() {
+      if (!canAdvance || !isCurrentTurn()) return;
+      if (discussion) {
+        if (!visible) {
+          _confirmReveal();
           return;
         }
-        // 최종 공개 뒤 사용자가 마친 판만 완료로 기록한다.
         final completed = ref
             .read(quizRoundProvider.notifier)
             .complete(
               roundId,
               liarIndices: liarIndices,
-              word: items.first.answer,
+              word: widget.items.first.answer,
             );
         if (completed) {
           context.goNamed(ResultScreen.routeName, extra: roundId);
         }
+      } else {
+        _hideRole();
+        ref.read(currentIndexProvider.notifier).state = index + 1;
+      }
+    }
+
+    return GameExitScope(
+      onOpen: _hideRole,
+      onConfirm: () {
+        ref.read(quizRoundProvider.notifier).exit(roundId);
+        ref.read(currentIndexProvider.notifier).state = 0;
+        ref.read(showAnswerProvider.notifier).state = false;
+        context.goNamed(QuizScreen.routeName);
+      },
+      builder: (requestExit) {
+        final appBar = sectionAppBar(
+          context,
+          theme,
+          widget.title,
+          onBack: requestExit,
+        );
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: appBar.preferredSize.height,
+              child: appBar,
+            ),
+            QuizDetailLayout(
+              body: Column(
+                children: [
+                  LiarBody(
+                    playerCount: players,
+                    showAnswer: visible,
+                    currentIndex: index,
+                    liarIndices: liarIndices,
+                    items: widget.items,
+                    onReveal: revealRole,
+                  ),
+                ],
+              ),
+              footer: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  theme.layout.pagePadding,
+                  12,
+                  theme.layout.pagePadding,
+                  16,
+                ),
+                child: PrimaryButton(
+                  label: label,
+                  onPressed: canAdvance ? advance : null,
+                ),
+              ),
+            ),
+          ],
+        );
       },
     );
   }
 
-  void showAnswerDialog(BuildContext context, WidgetRef ref) {
-    if (ModalRoute.of(context)?.isCurrent != true) return;
-    showDialog(
+  Future<void> _confirmReveal() async {
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => ShowAnswerDialog(
         showAnswer: () {
-          if (ModalRoute.of(context)?.isCurrent != true) return;
-          context.pop();
-          ref.read(showAnswerProvider.notifier).state = true;
+          if (ModalRoute.isCurrentOf(context) == true) {
+            context.pop(true);
+          }
         },
       ),
     );
-  }
-
-  void onNext(WidgetRef ref, int currentIndex) {
-    if (!ref.read(showAnswerProvider) ||
-        ref.read(currentIndexProvider) != currentIndex) {
-      return;
+    if (confirmed == true &&
+        mounted &&
+        ModalRoute.isCurrentOf(context) == true &&
+        ref.read(currentIndexProvider) ==
+            ref.read(playerViewModelProvider)) {
+      ref.read(showAnswerProvider.notifier).state = true;
     }
-    ref.read(showAnswerProvider.notifier).state = false;
-    ref
-        .read(currentIndexProvider.notifier)
-        .update((index) => index + 1);
-    ref.read(pageControllerProvider.notifier).nextPage();
-  }
-
-  void onBackPressed(BuildContext context, WidgetRef ref) {
-    if (ModalRoute.of(context)?.isCurrent != true) return;
-    final roundId = ref.read(quizRoundProvider)?.id;
-    showDialog(
-      context: context,
-      builder: (context) => ExitDialog(
-        onTapConfirm: () {
-          if (ModalRoute.of(context)?.isCurrent != true) return;
-          context.pop();
-          // 사용자가 확인한 중도 종료만 기록한다.
-          ref.read(quizRoundProvider.notifier).exit(roundId);
-          ref.read(currentIndexProvider.notifier).state = 0;
-          ref.read(showAnswerProvider.notifier).state = false;
-          context.goNamed(QuizScreen.routeName);
-        },
-      ),
-    );
   }
 }

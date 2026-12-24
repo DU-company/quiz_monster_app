@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -185,27 +183,26 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
     _imageLoader?.setActive(gameActive);
     final waiting = _imageLoader != null && gameActive;
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && (ModalRoute.of(context)?.isCurrent ?? false)) {
-          onBackPressed();
-        }
-      },
-      child: Column(
+    return GameExitScope(
+      onOpen: () => setExitDialogVisible(true),
+      onCancel: () => setExitDialogVisible(false),
+      onConfirm: _leave,
+      builder: (requestExit) => Column(
         children: [
           DetailAppBar(
-            itemLength: widget.items.length,
+            title: widget.quiz.title,
+            itemLength: lastNumber ?? widget.items.length,
             currentIndex: currentIndex,
             animationController: animationController,
             remainingSeconds: remainingSeconds,
-            onBackPressed: onBackPressed,
+            onBackPressed: requestExit,
           ),
           if (widget.quiz.type == QuizType.pass)
             PassQuizScreen(
               items: widget.items,
               pageController: pageController,
               remainingSeconds: remainingSeconds,
+              hasTimeLeft: () => _timer.remaining > Duration.zero,
             ),
           if (_isImage || widget.quiz.type == QuizType.question)
             NoPassQuizScreen(
@@ -220,7 +217,10 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
               onImageResult: waiting
                   ? (ok) => _imageResult(attempt, ok)
                   : null,
-              imageFailed: imageState == ImageLoadState.failed,
+              imageFailed:
+                  imageState == ImageLoadState.failed ||
+                  imageState == ImageLoadState.timedOut,
+              onRetryImage: () => _retryImage(attempt),
               canReveal:
                   !_moving &&
                   (!_isImage || imageState == ImageLoadState.visible),
@@ -243,6 +243,19 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
         ],
       ),
     );
+  }
+
+  void _retryImage(ImageAttempt attempt) {
+    if (!mounted ||
+        _moving ||
+        _leaving ||
+        !gameActive ||
+        attempt.sequence != _sequence ||
+        ref.read(quizRoundProvider)?.id != attempt.roundId) {
+      return;
+    }
+    // 같은 문항에 새 대기 한도를 주고 이전 시도의 지연 응답을 무시한다.
+    setState(() => _sequence++);
   }
 
   void _imageResult(ImageAttempt attempt, bool success) {
@@ -358,7 +371,8 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
       }
     }
     _stop();
-    ref.read(showAnswerProvider.notifier).state = true;
+    final answer = ref.read(showAnswerProvider.notifier);
+    answer.state = widget.quiz.type == QuizType.fly || !answer.state;
   }
 
   void _finish() {
@@ -377,23 +391,6 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
     _leaving = true;
     _stop();
     context.goNamed(ResultScreen.routeName, extra: _roundId);
-  }
-
-  void onBackPressed() {
-    if (_leaving || ModalRoute.isCurrentOf(context) != true) return;
-    unawaited(
-      withGamePaused(
-        () => showDialog<void>(
-          context: context,
-          builder: (_) => ExitDialog(
-            onTapConfirm: () {
-              context.pop();
-              _leave();
-            },
-          ),
-        ),
-      ),
-    );
   }
 
   void _leave() {

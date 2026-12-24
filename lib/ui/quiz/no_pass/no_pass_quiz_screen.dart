@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/models/quiz_detail_model.dart';
 import 'package:quiz_monster/ui/common/layout/quiz_detail_layout.dart';
-import '../../common/widgets/primary_button.dart';
+import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
+import 'package:quiz_monster/ui/quiz/base/widgets/quiz_text.dart';
 import '../detail/widgets/quiz_detail_card.dart';
 import '../detail/widgets/quiz_detail_success_view.dart';
 
@@ -19,6 +19,7 @@ class NoPassQuizScreen extends ConsumerWidget {
   final int? imageAttempt;
   final ValueChanged<bool>? onImageResult;
   final bool imageFailed;
+  final VoidCallback? onRetryImage;
   final bool canReveal;
   final VoidCallback? onReturnToList;
   final VoidCallback? onFinish;
@@ -35,6 +36,7 @@ class NoPassQuizScreen extends ConsumerWidget {
     this.imageAttempt,
     this.onImageResult,
     this.imageFailed = false,
+    this.onRetryImage,
     this.canReveal = true,
     this.onReturnToList,
     this.onFinish,
@@ -42,7 +44,9 @@ class NoPassQuizScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final showAnswer = ref.watch(showAnswerProvider);
+    final theme = ref.watch(themeServiceProvider);
+    final compact = MediaQuery.sizeOf(context).height < 600;
+    final showAnswer = ref.watch(showAnswerProvider) && canReveal;
     final currentIndex = ref.watch(currentIndexProvider);
     final hasCurrentItem =
         currentIndex >= 0 && currentIndex < items.length;
@@ -74,6 +78,7 @@ class NoPassQuizScreen extends ConsumerWidget {
                   detail: items[index],
                   index: index,
                   imageAttempt: active ? imageAttempt : null,
+                  onRetry: active ? onRetryImage : null,
                   onImageResult: active ? onImageResult : null,
                   imageFailureMessage: active && imageFailed
                       ? failure
@@ -82,122 +87,189 @@ class NoPassQuizScreen extends ConsumerWidget {
               },
             )
           : const Center(child: Text('표시할 문제가 없습니다.')),
-      footer: Column(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          if (hasCurrentItem)
-            _AnswerBox(
-              showAnswer: showAnswer && canReveal,
-              answer: items[currentIndex].answer,
+      footer: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // 공개 전에는 정답을 만들지 않고, 같은 높이의 공간만 확보한다.
+            SizedBox(
+              height: compact ? 96 : 144,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (hasCurrentItem && showAnswer)
+                      Flexible(
+                        child: _AnswerBox(
+                          answer: items[currentIndex].answer,
+                          compact: compact,
+                        ),
+                      )
+                    else if (remainingSeconds == 0)
+                      Text(
+                        '시간 종료',
+                        textAlign: TextAlign.center,
+                        style: theme.typo.quizTitle.copyWith(
+                          color: theme.color.primary,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
-          _TimeOver(remainingSeconds: remainingSeconds),
-          _Footer(
-            onPrevPressed: !hasCurrentItem || currentIndex == 0
-                ? null
-                : onPrevPressed,
-            showAnswerPressed: hasCurrentItem && canReveal
-                ? showAnswerPressed
-                : null,
-            nextLabel: last
-                ? (imageFailed && onFinish == null ? '목록으로' : '마치기')
-                : (imageFailed ? '다음 문제' : '다음 ▶️'),
-            onNextPressed: nextAction,
-          ),
-        ],
+            SizedBox(
+              height: theme.layout.buttonHeight,
+              child: _Footer(
+                onPrevPressed: !hasCurrentItem || currentIndex == 0
+                    ? null
+                    : onPrevPressed,
+                showAnswerPressed: hasCurrentItem && canReveal
+                    ? showAnswerPressed
+                    : null,
+                showAnswer: showAnswer,
+                imageFailed: imageFailed,
+                last: last,
+                nextLabel: last
+                    ? (imageFailed && onFinish == null
+                          ? '목록으로'
+                          : '마치기')
+                    : '다음 문제',
+                onNextPressed: nextAction,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _TimeOver extends ConsumerWidget {
-  final int remainingSeconds;
-  const _TimeOver({required this.remainingSeconds});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = ref.read(themeServiceProvider);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 16.0),
-      child: Text(
-        remainingSeconds == 0 ? '💣 TIME OVER 💣' : "",
-        textAlign: TextAlign.center,
-        style: theme.typo.headline3.copyWith(fontFamily: 'Roboto'),
-      ),
-    );
-  }
-}
-
-class _Footer extends StatelessWidget {
+class _Footer extends ConsumerWidget {
   final VoidCallback? onPrevPressed;
   final VoidCallback? showAnswerPressed;
   final VoidCallback? onNextPressed;
+  final bool showAnswer;
+  final bool imageFailed;
+  final bool last;
   final String nextLabel;
   const _Footer({
+    required this.last,
     required this.nextLabel,
     required this.onPrevPressed,
     required this.showAnswerPressed,
+    required this.showAnswer,
+    required this.imageFailed,
     required this.onNextPressed,
   });
 
   @override
-  Widget build(BuildContext context) {
-    return context.layout(
-      Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          PrimaryButton(label: '◀️ 이전', onPressed: onPrevPressed),
-          const SizedBox(width: 8),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = ref.watch(themeServiceProvider);
+    final colors = theme.color;
+
+    Widget arrow(
+      String label,
+      IconData icon,
+      VoidCallback? onPressed,
+    ) {
+      return SizedBox.square(
+        dimension: theme.layout.buttonHeight,
+        child: PrimaryButton(
+          label: label,
+          backgroundColor: colors.ink,
+          foregroundColor: colors.onPrimary,
+          onPressed: onPressed,
+          child: Icon(
+            icon,
+            size: 26,
+            color: onPressed == null ? colors.inactive : null,
+          ),
+        ),
+      );
+    }
+
+    final answerLabel = showAnswer ? '정답 숨기기' : '정답 보기';
+    return Row(
+      children: [
+        arrow('이전 문제', Icons.chevron_left_rounded, onPrevPressed),
+        const SizedBox(width: 10),
+        if (!imageFailed) ...[
           Expanded(
+            flex: 3,
             child: PrimaryButton(
-              label: '정답',
+              label: answerLabel,
               onPressed: showAnswerPressed,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(answerLabel),
+              ),
             ),
           ),
-          const SizedBox(width: 8),
-          PrimaryButton(label: nextLabel, onPressed: onNextPressed),
+          const SizedBox(width: 10),
         ],
-      ),
-      desktop: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: PrimaryButton(
-                  label: '◀️ 이전',
-                  onPressed: onPrevPressed,
-                ),
+        if (!imageFailed && !last)
+          arrow(nextLabel, Icons.chevron_right_rounded, onNextPressed)
+        else
+          Expanded(
+            flex: 2,
+            child: PrimaryButton(
+              label: nextLabel,
+              backgroundColor: imageFailed
+                  ? colors.primary
+                  : colors.ink,
+              onPressed: onNextPressed,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(nextLabel),
               ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: PrimaryButton(
-                  label: nextLabel,
-                  onPressed: onNextPressed,
-                ),
-              ),
-            ],
+            ),
           ),
-          const SizedBox(height: 16),
-          PrimaryButton(label: '정답', onPressed: showAnswerPressed),
-        ],
-      ),
+      ],
     );
   }
 }
 
 class _AnswerBox extends ConsumerWidget {
-  final bool showAnswer;
   final String answer;
-  const _AnswerBox({required this.showAnswer, required this.answer});
+  final bool compact;
+  const _AnswerBox({required this.answer, required this.compact});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = ref.read(themeServiceProvider);
-    return Text(
-      showAnswer ? 'A) $answer' : '',
-      textAlign: TextAlign.center,
-      style: theme.typo.headline6.copyWith(
-        fontSize: context.layout(32, mobile: 22),
+    final theme = ref.watch(themeServiceProvider);
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.color.mutedSurface,
+        borderRadius: BorderRadius.circular(
+          theme.layout.buttonRadius,
+        ),
+      ),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.all(compact ? 10 : 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!compact) ...[
+              Text('정답', style: theme.typo.quizSubtitle),
+              const SizedBox(height: 6),
+            ],
+            Text.rich(
+              TextSpan(
+                text: keepQuizWordsTogether(answer),
+                semanticsLabel: answer,
+              ),
+              textAlign: TextAlign.center,
+              style: theme.typo.quizTitle.copyWith(
+                fontSize: compact ? 24 : 28,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

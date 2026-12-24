@@ -112,7 +112,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('광고'), findsNothing);
       if (count == 0) {
-        await tester.tap(find.text('PASS : 0'));
+        await tester.tap(find.text('패스 0'));
         await tester.pumpAndSettle();
         expect(container.read(currentIndexProvider), 0);
       }
@@ -126,9 +126,9 @@ void main() {
         container.read(passViewModelProvider).passCount,
         count + 1,
       );
-      await tester.tap(find.text('PASS : ${count + 1}'));
+      await tester.tap(find.text('패스 ${count + 1}'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('NEXT ▶'));
+      await tester.tap(find.text('맞혔어요'));
       await tester.pumpAndSettle();
       await tester.pumpWidget(game(0));
       await tester.pumpAndSettle();
@@ -137,7 +137,7 @@ void main() {
       expect(state.passedWords, ['단어 0']);
       expect(state.correctWords, ['단어 1']);
       expect(find.text('결과 보기'), findsOneWidget);
-      expect(find.text('NEXT ▶'), findsNothing);
+      expect(find.text('맞혔어요'), findsNothing);
       expect(adCalls, 0);
     });
   }
@@ -191,12 +191,12 @@ void main() {
       container.read(passViewModelProvider).correctWords.length,
       30,
     );
-    expect(find.text('💣 GAME OVER 💣'), findsOneWidget);
+    expect(find.text('게임 종료'), findsOneWidget);
 
     notifier.reset();
     controller.jumpToPage(0);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('NEXT ▶'));
+    await tester.tap(find.text('맞혔어요'));
     await tester.pumpAndSettle();
     expect(
       container.read(passViewModelProvider).correctWords.length,
@@ -252,12 +252,12 @@ void main() {
     await tester.pump();
     expect(container.read(passViewModelProvider).itemCount, 2);
 
-    await tester.tap(find.text('NEXT ▶'));
+    await tester.tap(find.text('맞혔어요'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('NEXT ▶'));
+    await tester.tap(find.text('맞혔어요'));
     await tester.pumpAndSettle();
 
-    expect(find.text('💣 GAME OVER 💣'), findsOneWidget);
+    expect(find.text('게임 종료'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -278,7 +278,7 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('💣 GAME OVER 💣'), findsOneWidget);
+    expect(find.text('게임 종료'), findsOneWidget);
 
     container.read(currentIndexProvider.notifier).state = 31;
     await tester.pumpWidget(
@@ -293,7 +293,7 @@ void main() {
     );
     await tester.pump();
     expect(container.read(passViewModelProvider).itemCount, 30);
-    expect(find.text('💣 GAME OVER 💣'), findsOneWidget);
+    expect(find.text('게임 종료'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -326,22 +326,18 @@ void main() {
 
   testWidgets('라이어 화면은 빈 문항에서 첫 항목을 읽지 않는다', (tester) async {
     final container = ProviderContainer();
-    final controller = PageController();
     addTearDown(container.dispose);
-    addTearDown(controller.dispose);
 
     await tester.pumpWidget(
       _screen(
         container,
         LiarBody(
           items: const [],
-          pageController: controller,
           playerCount: 3,
           showAnswer: false,
           currentIndex: 0,
           liarIndices: {1},
-          isLastPage: false,
-          onTapButton: () {},
+          onReveal: () {},
         ),
       ),
     );
