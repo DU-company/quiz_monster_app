@@ -3,8 +3,8 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:quiz_monster/ui/mini_game/throw_geometry.dart';
-import 'package:quiz_monster/ui/mini_game/throw_model.dart';
+import 'package:quiz_monster/ui/mini_game/throw/view_model/throw_state.dart';
+import 'package:quiz_monster/ui/mini_game/throw/widgets/throw_geometry.dart';
 import 'package:vector_math/vector_math_64.dart' show Vector3;
 
 class ThrowPainter extends CustomPainter {
@@ -53,7 +53,7 @@ class ThrowPainter extends CustomPainter {
       if (dice) {
         _die(canvas, poses[i], i.isEven);
       } else {
-        _stick(canvas, poses[i], state.backDo && i == 0);
+        _stick(canvas, poses[i], i == YutResult.markedIndex);
       }
     }
     canvas.restore();

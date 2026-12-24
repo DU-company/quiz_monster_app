@@ -10,9 +10,10 @@ import 'package:quiz_monster/data/models/pagination_state.dart';
 import 'package:quiz_monster/ui/ad/ad_count_provider.dart';
 import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
 import 'package:quiz_monster/ui/ad/monetization_settings_provider.dart';
-import 'package:quiz_monster/ui/mini_game/throw_model.dart';
-import 'package:quiz_monster/ui/mini_game/throw_screen.dart';
-import 'package:quiz_monster/ui/mini_game/throw_sound.dart';
+import 'package:quiz_monster/ui/mini_game/throw/throw_screen.dart';
+import 'package:quiz_monster/ui/mini_game/throw/throw_sound.dart';
+import 'package:quiz_monster/ui/mini_game/throw/view_model/throw_state.dart';
+import 'package:quiz_monster/ui/mini_game/throw/view_model/throw_view_model.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -106,7 +107,7 @@ void main() {
         expect(find.byType(screen), findsOneWidget);
         await tester.tap(find.text(action));
         await tester.pump();
-        final model = throwModelProvider(game);
+        final model = throwViewModelProvider(game);
         expect(container.read(model).phase, ThrowPhase.rolling);
         if (game == ThrowGame.dice) {
           await tester.pumpAndSettle();

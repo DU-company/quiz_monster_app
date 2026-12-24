@@ -2,7 +2,8 @@ import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quiz_monster/ui/mini_game/throw_model.dart';
+import 'package:quiz_monster/ui/mini_game/throw/view_model/throw_state.dart';
+import 'package:quiz_monster/ui/mini_game/throw/view_model/throw_view_model.dart';
 
 class _FixedRandom implements Random {
   _FixedRandom(this.values);
@@ -34,8 +35,8 @@ ProviderContainer _container(_FixedRandom random) {
 }
 
 void main() {
-  final dice = throwModelProvider(ThrowGame.dice);
-  final yut = throwModelProvider(ThrowGame.yut);
+  final dice = throwViewModelProvider(ThrowGame.dice);
+  final yut = throwViewModelProvider(ThrowGame.yut);
 
   test('설정과 미리보기는 난수를 쓰지 않고 각 게임에 독립적이다', () {
     final random = _FixedRandom([]);
@@ -49,14 +50,11 @@ void main() {
     expect(diceState.read().faces, [5, 3]);
     expect(yutState.read().phase, ThrowPhase.ready);
     expect(yutState.read().faces, [1, 0, 1, 0]);
-    expect(yutState.read().backDo, isTrue);
 
     diceModel.setCount(0);
     diceModel.setCount(7);
-    diceModel.setBackDo(false);
     yutModel.setCount(2);
     expect(diceState.read().faces.length, 2);
-    expect(diceState.read().backDo, isTrue);
     expect(yutState.read().faces.length, 4);
 
     for (var count = 1; count <= 6; count++) {
@@ -65,8 +63,6 @@ void main() {
       expect(diceState.read().previousFaces, diceState.read().faces);
       expect(diceState.read().phase, ThrowPhase.ready);
     }
-    yutModel.setBackDo(false);
-    expect(yutState.read().backDo, isFalse);
     expect(random.bounds, isEmpty);
   });
 
@@ -140,7 +136,7 @@ void main() {
 
   const labels = [
     '모',
-    '도',
+    '빽도',
     '도',
     '개',
     '도',
@@ -165,55 +161,48 @@ void main() {
     '윷': '네 칸 앞으로',
   };
 
-  for (final backDo in [true, false]) {
-    for (var mask = 0; mask < labels.length; mask++) {
-      final faces = List.generate(4, (index) => (mask >> index) & 1);
-      final label = backDo && mask == 1 ? '빽도' : labels[mask];
-      test('윷 $faces · 빽도 $backDo → $label', () {
-        final random = _FixedRandom(faces);
-        final app = _container(random);
-        final sub = app.listen(yut, (_, _) {});
-        final model = app.read(yut.notifier)..setBackDo(backDo);
-        expect(model.roll(), isTrue);
-        model.setBackDo(!backDo);
-        expect(model.roll(), isFalse);
-        model.settle(sub.read().rollId);
-        final result = sub.read();
-        expect(result.phase, ThrowPhase.settled);
-        expect(result.faces, faces);
-        expect(result.backDo, backDo);
-        expect(result.yutResult.label, label);
-        expect(result.yutResult.guidance, guidance[label]);
-        expect(
-          result.yutResult.extraTurn,
-          label == '모' || label == '윷',
-        );
-        expect(random.bounds, [2, 2, 2, 2]);
-      });
-    }
+  for (var mask = 0; mask < labels.length; mask++) {
+    final faces = List.generate(4, (index) => (mask >> index) & 1);
+    final label = labels[mask];
+    test('윷 $faces → $label', () {
+      final random = _FixedRandom(faces);
+      final app = _container(random);
+      final sub = app.listen(yut, (_, _) {});
+      final model = app.read(yut.notifier);
+      expect(model.roll(), isTrue);
+      expect(model.roll(), isFalse);
+      model.settle(sub.read().rollId);
+      final result = sub.read();
+      expect(result.phase, ThrowPhase.settled);
+      expect(result.faces, faces);
+      expect(result.yutResult.label, label);
+      expect(result.yutResult.guidance, guidance[label]);
+      expect(
+        result.yutResult.extraTurn,
+        label == '모' || label == '윷',
+      );
+      expect(random.bounds, [2, 2, 2, 2]);
+    });
   }
 
-  test('빽도 설정 변경은 판정을 초기화하고 재실행은 설정을 유지한다', () {
+  test('다시 던져도 표식 윷만 평평하면 항상 빽도다', () {
     final app = _container(_FixedRandom([1, 0, 0, 0, 1, 0, 0, 0]));
     final sub = app.listen(yut, (_, _) {});
-    final model = app.read(yut.notifier)..roll();
-    model.settle(sub.read().rollId);
-    expect(sub.read().yutResult.label, '빽도');
-    model.setBackDo(false);
-    expect(sub.read().phase, ThrowPhase.ready);
-    model.roll();
-    model.settle(sub.read().rollId);
-    expect(sub.read().yutResult.label, '도');
+    final model = app.read(yut.notifier);
+    for (var i = 0; i < 2; i++) {
+      expect(model.roll(), isTrue);
+      model.settle(sub.read().rollId);
+      expect(sub.read().yutResult, YutResult.backDo);
+    }
   });
 
   for (final game in ThrowGame.values) {
     test('$game 퇴장 후 늦게 도착한 콜백이 새 화면을 변경하지 않는다', () async {
       final app = _container(_FixedRandom(List.filled(8, 0)));
-      final provider = throwModelProvider(game);
+      final provider = throwViewModelProvider(game);
       final old = app.listen(provider, (_, _) {});
       final model = app.read(provider.notifier);
       model.setCount(1);
-      model.setBackDo(false);
       model.roll();
       final rollId = old.read().rollId;
       old.close();
@@ -221,7 +210,6 @@ void main() {
 
       final fresh = app.listen(provider, (_, _) {});
       expect(fresh.read().phase, ThrowPhase.ready);
-      expect(fresh.read().backDo, isTrue);
       expect(
         fresh.read().faces.length,
         game == ThrowGame.dice ? 2 : 4,

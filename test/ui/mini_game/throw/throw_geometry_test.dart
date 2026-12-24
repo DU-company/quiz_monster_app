@@ -1,8 +1,8 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quiz_monster/ui/mini_game/throw_geometry.dart';
-import 'package:quiz_monster/ui/mini_game/throw_model.dart';
+import 'package:quiz_monster/ui/mini_game/throw/view_model/throw_state.dart';
+import 'package:quiz_monster/ui/mini_game/throw/widgets/throw_geometry.dart';
 import 'package:vector_math/vector_math_64.dart' show Vector3;
 
 ThrowPose _pose(

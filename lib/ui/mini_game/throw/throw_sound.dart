@@ -1,6 +1,6 @@
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:quiz_monster/ui/mini_game/throw_model.dart';
+import 'package:quiz_monster/ui/mini_game/throw/view_model/throw_state.dart';
 import 'package:quiz_monster/ui/quiz/timing/quiz_sound.dart';
 
 final throwSoundProvider = Provider.autoDispose

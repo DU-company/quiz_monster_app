@@ -4,10 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
-import 'package:quiz_monster/ui/mini_game/throw_model.dart';
-import 'package:quiz_monster/ui/mini_game/throw_painter.dart';
-import 'package:quiz_monster/ui/mini_game/throw_screen.dart';
-import 'package:quiz_monster/ui/mini_game/throw_sound.dart';
+import 'package:quiz_monster/ui/mini_game/throw/throw_screen.dart';
+import 'package:quiz_monster/ui/mini_game/throw/throw_sound.dart';
+import 'package:quiz_monster/ui/mini_game/throw/view_model/throw_state.dart';
+import 'package:quiz_monster/ui/mini_game/throw/view_model/throw_view_model.dart';
+import 'package:quiz_monster/ui/mini_game/throw/widgets/throw_painter.dart';
 
 class _Random extends Fake implements Random {
   _Random(this.values);
@@ -68,7 +69,37 @@ ThrowPainter _painter(WidgetTester tester) => tester
     .single;
 
 void main() {
-  final dice = throwModelProvider(ThrowGame.dice);
+  final dice = throwViewModelProvider(ThrowGame.dice);
+
+  for (final screen in [const DiceScreen(), const YutScreen()]) {
+    testWidgets('${screen.runtimeType} 실행 전·중 안내 없이 정착한 결과만 표시한다', (
+      tester,
+    ) async {
+      final isDice = screen is DiceScreen;
+      await _mount(tester, screen, _Random([0, 1, 0, 0]));
+      final board = find.byWidgetPredicate(
+        (widget) =>
+            widget is CustomPaint && widget.painter is ThrowPainter,
+      );
+      final start = tester.getRect(board);
+      final removed = find.textContaining(
+        RegExp(
+          '^(준비|주사위 2개|윷 4개|주사위를 굴려 보세요|윷을 던져 보세요|굴리는 중|던지는 중|···|윷이나 모가 나오면 한 번 더 던져요)\$',
+        ),
+      );
+      expect(removed, findsNothing);
+      await tester.tap(find.text(isDice ? '굴리기' : '던지기'));
+      await tester.pump();
+      expect(removed, findsNothing);
+      await tester.pumpAndSettle();
+      expect(removed, findsNothing);
+      expect(tester.getRect(board), start);
+      expect(
+        find.bySemanticsLabel(isDice ? '1 + 2 = 3' : '도, 한 칸 앞으로'),
+        findsOneWidget,
+      );
+    });
+  }
 
   testWidgets('주사위는 착지 시 한 번만 울리고 중단 후 같은 소리를 다시 내지 않는다', (
     tester,
@@ -191,7 +222,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 21));
       expect(app.read(dice).phase, ThrowPhase.settled);
       expect(app.read(dice).faces, [face]);
-      expect(find.text('나온 눈의 수'), findsOneWidget);
+      expect(find.text('나온 눈의 수'), findsNothing);
       expect(find.text('$face'), findsOneWidget);
     }
     expect(random.calls, 2);
@@ -216,26 +247,25 @@ void main() {
     expect(random.calls, 6);
   });
 
-  testWidgets('윷 표식이 단독으로 위를 보면 빽도 설정에 따라 안내가 달라진다', (tester) async {
-    final random = _Random([1, 0, 0, 0, 1, 0, 0, 0]);
+  testWidgets('윷은 설정 없이 표식 윷 한 개에만 빽도를 적용한다', (tester) async {
+    final random = _Random([1, 0, 0, 0, 0, 1, 0, 0]);
     await _mount(tester, const YutScreen(), random);
-    final toggle = find.byType(Switch);
-    expect(tester.widget<Switch>(toggle).value, isTrue);
+    expect(find.byType(Switch), findsNothing);
+    expect(find.text('빽도 사용'), findsNothing);
+    expect(find.text('주사위 개수'), findsNothing);
     await tester.tap(find.text('던지기'));
     await tester.pump();
-    expect(tester.widget<Switch>(toggle).onChanged, isNull);
     expect(find.text('한 칸 뒤로'), findsNothing);
     await tester.pumpAndSettle();
     expect(_painter(tester).state.faces, [1, 0, 0, 0]);
     expect(find.text('빽도'), findsOneWidget);
     expect(find.text('한 칸 뒤로'), findsOneWidget);
+    expect(find.byType(Switch), findsNothing);
 
-    await tester.tap(toggle);
-    await tester.pumpAndSettle();
-    expect(tester.widget<Switch>(toggle).value, isFalse);
-    expect(find.text('한 칸 뒤로'), findsNothing);
     await tester.tap(find.text('던지기'));
     await tester.pumpAndSettle();
+    expect(_painter(tester).state.faces, [0, 1, 0, 0]);
+    expect(find.text('한 칸 뒤로'), findsNothing);
     expect(find.text('도'), findsOneWidget);
     expect(find.text('한 칸 앞으로'), findsOneWidget);
     expect(random.calls, 8);

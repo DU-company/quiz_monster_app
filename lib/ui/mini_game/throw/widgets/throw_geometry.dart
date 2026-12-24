@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'package:quiz_monster/ui/mini_game/throw_model.dart';
+import 'package:quiz_monster/ui/mini_game/throw/view_model/throw_state.dart';
 import 'package:vector_math/vector_math_64.dart'
     show Matrix3, Vector3;
 
