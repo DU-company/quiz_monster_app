@@ -17,12 +17,10 @@ final adCountProvider = NotifierProvider<AdCountNotifier, int>(
 class AdCountNotifier extends Notifier<int> {
   static const _key = 'startInterstitial.frequency.v1';
   static const _minStarts = 3;
-  static const _interval = Duration(minutes: 5);
 
   SharedPreferences? _prefs;
   bool _restoring = false;
   Future<void> _writes = Future.value();
-  DateTime? _lastImpression;
 
   int _lastRoundId = 0;
   int _sessionStarts = 0;
@@ -44,17 +42,9 @@ class AdCountNotifier extends Notifier<int> {
       var previous = 0;
       if (raw != null) {
         final saved = jsonDecode(raw) as Map<String, dynamic>;
+        // 기존 저장값에서도 노출 시각은 무시하고 시작 횟수만 복원한다.
         previous = saved['starts'] as int;
-        if (previous < 0 || !saved.containsKey('impressionUs')) {
-          return;
-        }
-        final us = saved['impressionUs'] as int?;
-        if (us != null) {
-          _lastImpression = DateTime.fromMicrosecondsSinceEpoch(
-            us,
-            isUtc: true,
-          );
-        }
+        if (previous < 0) return;
       }
       _prefs = prefs;
       // 복원 중 확정한 시작은 합산하되 이미 지난 판에 광고를 띄우지 않는다.
@@ -81,12 +71,6 @@ class AdCountNotifier extends Notifier<int> {
     if (_sessionStarts == 1) return AdSkipReason.firstGame;
     if (_prefs == null) return AdSkipReason.restoring;
     if (state < _minStarts) return AdSkipReason.count;
-    final last = _lastImpression;
-    if (last != null &&
-        ref.read(monetizationClockProvider)().difference(last) <
-            _interval) {
-      return AdSkipReason.interval;
-    }
     _eligibleStarts[roundId] = _sessionStarts;
     return null;
   }
@@ -98,7 +82,6 @@ class AdCountNotifier extends Notifier<int> {
   void recordImpression(int roundId) {
     final start = _eligibleStarts[roundId];
     if (start == null) return;
-    _lastImpression = ref.read(monetizationClockProvider)().toUtc();
     // 늦은 노출 콜백은 해당 판 이후에 시작한 횟수를 지우지 않는다.
     _eligibleStarts.removeWhere((id, _) => id <= roundId);
     state = _sessionStarts - start;
@@ -107,11 +90,8 @@ class AdCountNotifier extends Notifier<int> {
 
   void _save() {
     final prefs = _prefs!;
-    // 두 값은 한 번에 저장하고 이전 쓰기가 나중 값을 덮어쓰지 않게 한다.
-    final snapshot = jsonEncode({
-      'starts': state,
-      'impressionUs': _lastImpression?.microsecondsSinceEpoch,
-    });
+    // 이전 쓰기가 최신 횟수를 덮어쓰지 않게 순서대로 저장한다.
+    final snapshot = jsonEncode({'starts': state});
     _writes = _writes.then((_) async {
       try {
         await prefs.setString(_key, snapshot);

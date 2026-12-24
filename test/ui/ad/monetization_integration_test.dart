@@ -80,10 +80,10 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(
         AppLifecycleState.resumed,
       );
-      // 저장된 1회와 첫 판을 합치면 재시작에서 전면 광고 자격을 충족한다.
+      // 이전 버전의 최근 노출 시각은 무시하고 저장된 1회와 이번 두 판만 센다.
       SharedPreferences.setMockInitialValues({
         'startInterstitial.frequency.v1':
-            '{"starts":1,"impressionUs":null}',
+            '{"starts":1,"impressionUs":${DateTime.now().microsecondsSinceEpoch}}',
       });
       final enabled = off == null
           ? <MonetizationFeature>{}

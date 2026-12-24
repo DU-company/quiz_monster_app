@@ -26,7 +26,6 @@ void main() {
   );
   final provider = bannerAdViewModelProvider(slot);
   late ProviderContainer app;
-  late DateTime now;
   late ProviderSubscription<BannerAd?> subscription;
   late AsyncValue<Set<MonetizationFeature>> settings;
   late List<FakeBanner> ads;
@@ -39,7 +38,6 @@ void main() {
     bool adFree = false,
     bool throws = false,
   }) async {
-    now = DateTime.utc(2026, 12, 24);
     ads = [];
     events = [];
     settings = AsyncData(
@@ -47,7 +45,6 @@ void main() {
     );
     app = ProviderContainer(
       overrides: [
-        monetizationClockProvider.overrideWithValue(() => now),
         interstitialAdFreeProvider.overrideWithValue(adFree),
         bannerAdSdkProvider.overrideWithValue((
           sizeFor:
@@ -185,7 +182,7 @@ void main() {
     }
   });
 
-  testWidgets('홈·결과 배너 갱신은 시작 횟수와 전면 광고 노출 시각을 변경하지 않는다', (
+  testWidgets('홈·결과 배너 갱신은 전면 광고의 유효 시작 횟수를 변경하지 않는다', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -198,7 +195,6 @@ void main() {
     counter.recordImpression(3);
     expect(app.read(adCountProvider), 0);
     counter.recordStart(4);
-    now = now.add(const Duration(minutes: 4, seconds: 59));
     for (final placement in [
       AdPlacement.homeBanner,
       AdPlacement.resultBanner,
@@ -222,9 +218,7 @@ void main() {
     expect(matching(AdEvent.impression), hasLength(4));
     expect(app.read(adCountProvider), 1);
     expect(counter.recordStart(5), AdSkipReason.count);
-    expect(counter.recordStart(6), AdSkipReason.interval);
-    now = now.add(const Duration(seconds: 1));
-    expect(counter.recordStart(7), isNull);
+    expect(counter.recordStart(6), isNull);
   });
 
   testWidgets('같은 너비로 결과가 빠르게 바뀌면 이전 판의 늦은 콜백을 무시한다', (tester) async {

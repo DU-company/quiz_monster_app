@@ -151,6 +151,35 @@ void main() {
     expect(app.read(adCountProvider), 1);
   });
 
+  testWidgets('시간을 진행하지 않아도 유효한 시작 3·6·9회에만 전면 광고를 표시한다', (
+    tester,
+  ) async {
+    final ads = <_Ad>[];
+    await launch(tester, () async {
+      final ad = _Ad();
+      ads.add(ad);
+      return ad;
+    });
+    for (var id = 1; id <= 9; id++) {
+      final ad = ads.last;
+      start(id);
+      start(id);
+      expect(ad.shows, id % 3 == 0 ? 1 : 0);
+      if (id % 3 == 0) {
+        ad.impression();
+        ad.dismiss();
+        await tester.pump();
+      }
+      expect(app.read(adCountProvider), id % 3);
+    }
+    expect(continued, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(matching(AdEvent.impression).map((e) => e['round_id']), [
+      3,
+      6,
+      9,
+    ]);
+  });
+
   testWidgets('세 번째 판에 로딩 중이면 바로 진행하고 늦은 성공은 다음 판에서만 사용한다', (
     tester,
   ) async {

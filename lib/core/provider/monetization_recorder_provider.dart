@@ -53,7 +53,6 @@ enum AdPlacement {
 
 enum AdSkipReason {
   firstGame,
-  interval,
   count,
   busy,
   inactive,

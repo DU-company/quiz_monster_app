@@ -27,9 +27,7 @@ class _DelayedPreferences implements SharedPreferences {
 }
 
 void main() {
-  late DateTime now;
   setUp(() {
-    now = DateTime.utc(2026, 12, 24);
     SharedPreferences.setMockInitialValues({'adCount': 3});
   });
 
@@ -38,7 +36,6 @@ void main() {
   }) {
     final container = ProviderContainer(
       overrides: [
-        monetizationClockProvider.overrideWithValue(() => now),
         if (open != null)
           adCountPreferencesProvider.overrideWithValue(open),
       ],
@@ -83,7 +80,7 @@ void main() {
     expect(count.recordStart(2), isNull);
   });
 
-  test('노출 이후 횟수와 간격을 복원하고 정확히 5분부터 허용한다', () async {
+  test('노출 후 누적한 시작 횟수만 복원하고 첫 판 보호 후 3회째부터 바로 허용한다', () async {
     final app = launch();
     final before = app.read(adCountProvider.notifier);
     await settle();
@@ -100,18 +97,14 @@ void main() {
     expect(next.read(adCountProvider), 1);
     final count = next.read(adCountProvider.notifier);
     expect(count.recordStart(1), AdSkipReason.firstGame);
-    now = now.add(const Duration(minutes: 4, seconds: 59));
-    expect(count.recordStart(2), AdSkipReason.interval);
-    now = now.add(const Duration(seconds: 1));
-    expect(count.recordStart(3), isNull);
-    count.recordImpression(3);
-    now = now.add(const Duration(minutes: 5));
+    expect(count.recordStart(2), isNull);
+    count.recordImpression(2);
+    expect(count.recordStart(3), AdSkipReason.count);
     expect(count.recordStart(4), AdSkipReason.count);
-    expect(count.recordStart(5), AdSkipReason.count);
-    expect(count.recordStart(6), isNull);
+    expect(count.recordStart(5), isNull);
   });
 
-  test('늦은 노출은 해당 판까지만 초기화하고 중복 노출은 시각도 바꾸지 않는다', () async {
+  test('늦은 노출은 해당 판까지만 초기화하고 중복 노출은 이후 횟수를 지우지 않는다', () async {
     final app = launch();
     final count = app.read(adCountProvider.notifier);
     await settle();
@@ -120,7 +113,6 @@ void main() {
     }
     count.recordImpression(5);
     expect(app.read(adCountProvider), 1);
-    now = now.add(const Duration(minutes: 5));
     count.recordImpression(5);
     expect(count.recordStart(10), AdSkipReason.count);
     expect(count.recordStart(11), isNull);
@@ -177,10 +169,6 @@ void main() {
     storage.firstWrite.complete(true);
     await settle();
     expect(storage.writes, hasLength(4));
-    expect(storage.writes.last, contains('"starts":0'));
-    expect(
-      storage.writes.last,
-      contains(now.microsecondsSinceEpoch.toString()),
-    );
+    expect(storage.writes.last, '{"starts":0}');
   });
 }
