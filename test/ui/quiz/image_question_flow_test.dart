@@ -340,6 +340,56 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final type in [QuizType.image, QuizType.question]) {
+    testWidgets('$type 문제 이동 중 정답 버튼은 같은 색을 유지하고 입력만 막는다', (
+      tester,
+    ) async {
+      await mount(tester, type: type);
+      if (type == QuizType.image) await display(tester, 0);
+      OutlinedButton answer() => tester.widget(
+        find.ancestor(
+          of: find.text('정답 보기'),
+          matching: find.byType(OutlinedButton),
+        ),
+      );
+      final ready = answer();
+      expect(ready.enabled, isTrue);
+      final fill = ready.style!.backgroundColor!.resolve({});
+      final text = ready.style!.foregroundColor!.resolve({});
+      void checkLocked() {
+        final button = answer();
+        expect(button.enabled, isFalse);
+        const disabled = {WidgetState.disabled};
+        expect(
+          button.style!.backgroundColor!.resolve(disabled),
+          fill,
+        );
+        expect(
+          button.style!.foregroundColor!.resolve(disabled),
+          text,
+        );
+        expect(app.read(showAnswerProvider), isFalse);
+      }
+
+      await tester.tap(find.text('정답 보기'));
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('다음 문제'));
+      await tester.pump();
+      checkLocked();
+      await tester.tap(find.text('정답 보기'));
+      await tester.pump(const Duration(milliseconds: 2));
+      await tester.pump();
+      if (type == QuizType.image) {
+        await tester.pump(const Duration(milliseconds: 250));
+        checkLocked();
+        await display(tester, 1);
+      }
+      expect(answer().enabled, isTrue);
+      expect(app.read(showAnswerProvider), isFalse);
+      expect(app.read(currentIndexProvider), 1);
+    });
+  }
+
   testWidgets('활성 이동 버튼만 진하게 보이고 시간은 가로 막대 하나로 표시한다', (tester) async {
     await mount(tester, type: QuizType.question);
     expect(find.byType(CircularProgressIndicator), findsNothing);
@@ -364,6 +414,20 @@ void main() {
     expect(previous.enabled, isFalse);
     expect(next.enabled, isTrue);
     final active = next.style!.backgroundColor!.resolve({});
+    Color? answerColor(String label) => tester
+        .widget<OutlinedButton>(
+          find.ancestor(
+            of: find.text(label),
+            matching: find.byType(OutlinedButton),
+          ),
+        )
+        .style!
+        .backgroundColor!
+        .resolve({});
+    expect(answerColor('정답 보기'), active);
+    await tester.tap(find.text('정답 보기'));
+    await tester.pump();
+    expect(answerColor('정답 숨기기'), active);
     final inactive = previous.style!.backgroundColor!.resolve({
       WidgetState.disabled,
     });

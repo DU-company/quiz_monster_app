@@ -202,6 +202,9 @@ class _Footer extends ConsumerWidget {
             flex: 3,
             child: PrimaryButton(
               label: answerLabel,
+              backgroundColor: colors.ink,
+              // 전환·이미지 로딩 중에도 버튼 색은 유지하되 정답 공개는 막는다.
+              keepColorsWhenDisabled: true,
               onPressed: showAnswerPressed,
               child: FittedBox(
                 fit: BoxFit.scaleDown,

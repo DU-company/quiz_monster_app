@@ -8,6 +8,7 @@ class PrimaryButton extends ConsumerWidget {
   final Color? backgroundColor;
   final Color? foregroundColor;
   final Color? borderColor;
+  final bool keepColorsWhenDisabled;
   final Widget? child;
   const PrimaryButton({
     super.key,
@@ -16,6 +17,7 @@ class PrimaryButton extends ConsumerWidget {
     this.backgroundColor,
     this.foregroundColor,
     this.borderColor,
+    this.keepColorsWhenDisabled = false,
     this.child,
   });
 
@@ -43,8 +45,12 @@ class PrimaryButton extends ConsumerWidget {
         textStyle: theme.typo.button,
         backgroundColor: fill,
         foregroundColor: foregroundColor ?? colors.onPrimary,
-        disabledBackgroundColor: colors.mutedSurface,
-        disabledForegroundColor: colors.subtext,
+        disabledBackgroundColor: keepColorsWhenDisabled
+            ? fill
+            : colors.mutedSurface,
+        disabledForegroundColor: keepColorsWhenDisabled
+            ? foregroundColor ?? colors.onPrimary
+            : colors.subtext,
         side: BorderSide(
           color:
               borderColor ??
