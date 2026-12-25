@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quiz_monster/core/theme/responsive/light_theme.dart';
 import 'package:quiz_monster/ui/quiz/detail/widgets/detail_app_bar.dart';
+import 'package:quiz_monster/ui/quiz/etc/reaction/widgets/reaction_app_bar.dart';
 import 'package:quiz_monster/ui/quiz/result/result_summary.dart';
 
 void main() {
@@ -58,6 +59,12 @@ void main() {
       colors.canvas,
     );
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    await check(
+      ReactionAppBar(title: '반응속도', onTapBack: onBack, step: 2),
+      '반응속도',
+      colors.canvas,
+    );
+    expect(find.text('2/5 회'), findsOneWidget);
     await check(
       ResultHeader(
         title: '국기 퀴즈',

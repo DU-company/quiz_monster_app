@@ -158,7 +158,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('1/5 회'), findsOneWidget);
     expect(events.where((e) => e['event'] == 'game_exit'), isEmpty);
-    await tester.tap(find.byIcon(Icons.arrow_back_ios));
+    await tester.tap(find.byTooltip('뒤로 가기'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('종료하기'));

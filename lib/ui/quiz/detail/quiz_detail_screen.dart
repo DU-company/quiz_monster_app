@@ -43,7 +43,8 @@ class QuizDetailScreen extends ConsumerWidget {
         backgroundColor: useCanvas
             ? ref.watch(themeServiceProvider).color.canvas
             : null,
-        needPadding: type != QuizType.liar,
+        needPadding:
+            type != QuizType.liar && type != QuizType.reaction,
         child: _body(detailState, context, ref),
       ),
     );

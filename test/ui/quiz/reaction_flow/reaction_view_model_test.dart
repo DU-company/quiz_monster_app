@@ -1,77 +1,206 @@
+import 'dart:ui'
+    show ViewFocusDirection, ViewFocusEvent, ViewFocusState;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:quiz_monster/ui/quiz/etc/reaction/reaction_rate_screen.dart';
+import 'package:quiz_monster/ui/quiz/etc/reaction/view_model/reaction_measurement.dart';
 import 'package:quiz_monster/ui/quiz/etc/reaction/view_model/reaction_view_model.dart';
 
-void main() {
-  testWidgets('결과 화면에서 다시 시작하면 첫 라운드가 다시 진행된다', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: ProviderScope(
-          child: Consumer(
-            builder: (context, ref, _) {
-              final state = ref.watch(reactionViewModelProvider);
-              return Text('${state.currentStep}:${state.isGreen}');
-            },
+final _pad = find.byKey(const Key('reaction-pad'));
+final _provider = reactionViewModelProvider;
+
+Future<ProviderContainer> _mount(
+  WidgetTester tester, {
+  Size size = const Size(390, 844),
+  double scale = 1,
+}) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = size;
+  tester.view.padding = const FakeViewPadding(top: 24, bottom: 20);
+  addTearDown(tester.view.reset);
+  final app = ProviderContainer();
+  addTearDown(app.dispose);
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: app,
+      child: MaterialApp(
+        home: Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(scale)),
+            child: const Scaffold(
+              body: SafeArea(child: ReactionRateScreen()),
+            ),
           ),
         ),
       ),
-    );
+    ),
+  );
+  return app;
+}
 
-    final container = ProviderScope.containerOf(
-      tester.element(find.byType(Consumer)),
-    );
-    expect(find.text('1:false'), findsOneWidget);
+Future<void> _signal(WidgetTester tester) async {
+  // 타이머가 끝난 지 1초 이상 지나서야 첫 초록 프레임을 그린다.
+  await tester.pump(const Duration(seconds: 5));
+  expect(find.text('지금!'), findsOneWidget);
+  expect(
+    (tester.widget<Container>(_pad).decoration! as BoxDecoration)
+        .color,
+    Colors.lightGreen,
+  );
+}
 
+void main() {
+  testWidgets('신호 프레임 218ms 뒤 접촉을 즉시 기록하고 누른 손과 추가 터치는 다시 세지 않는다', (
+    tester,
+  ) async {
+    final app = await _mount(tester);
+    await _signal(tester);
+    await tester.pump(const Duration(milliseconds: 218));
+    final first = await tester.startGesture(tester.getCenter(_pad));
+    expect(app.read(_provider).resultList, [218]);
+    final second = await tester.startGesture(tester.getCenter(_pad));
+    await tester.pump(const Duration(milliseconds: 750));
+    expect(find.text('218 ms'), findsOneWidget);
+    await tester.tap(find.text('다음 회차'));
+    await first.up();
     await tester.pump(const Duration(seconds: 5));
-    expect(find.text('1:true'), findsOneWidget);
-
-    final viewModel = container.read(
-      reactionViewModelProvider.notifier,
-    );
-    viewModel.onTapCircle();
     expect(
-      container.read(reactionViewModelProvider).resultList,
-      hasLength(1),
+      app.read(_provider).phase,
+      ReactionPhase.waitingForRelease,
     );
-
-    viewModel.resetScreen();
+    await second.cancel();
+    await tester.pump(const Duration(milliseconds: 1999));
+    expect(app.read(_provider).phase, ReactionPhase.waiting);
+    await _signal(tester);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(_pad);
     await tester.pump();
-    expect(find.text('1:false'), findsOneWidget);
-    expect(
-      container.read(reactionViewModelProvider).resultList,
-      isEmpty,
-    );
+    await tester.tap(find.text('다음 회차'));
+    await tester.pump();
+    await tester.tap(_pad);
+    await tester.pump();
+    expect(find.text('너무 빨리 눌렀어요'), findsOneWidget);
+    expect(app.read(_provider).currentStep, 3);
+    expect(app.read(_provider).resultList, [218, 50]);
+    await tester.tap(find.text('다시 시도'));
+    await _signal(tester);
+    await tester.pump(const Duration(milliseconds: 51));
+    await tester.tap(_pad);
+    expect(app.read(_provider).resultList, [218, 50, 51]);
+  });
 
+  testWidgets('화면 가림, 앱 비활성화와 포커스 이탈이 현재 시도만 무효화한다', (tester) async {
+    final app = await _mount(tester);
+    await _signal(tester);
+    await tester.pump(const Duration(milliseconds: 308));
+    await tester.tap(_pad);
+    await tester.pump();
+    await tester.tap(find.text('다음 회차'));
+    await _signal(tester);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(app.read(_provider).phase, ReactionPhase.paused);
+    await tester.tap(find.text('게임 계속하기'));
+    await tester.pump();
+    expect(app.read(_provider).phase, ReactionPhase.waiting);
+    tester.binding.handleAppLifecycleStateChanged(
+      AppLifecycleState.inactive,
+    );
     await tester.pump(const Duration(seconds: 5));
-    expect(find.text('1:true'), findsOneWidget);
-    expect(
-      container.read(reactionViewModelProvider).startTime,
-      isNotNull,
+    expect(app.read(_provider).phase, ReactionPhase.paused);
+    tester.binding.handleAppLifecycleStateChanged(
+      AppLifecycleState.resumed,
     );
+    await _signal(tester);
+    void focus(ViewFocusState state) =>
+        tester.binding.handleViewFocusChanged(
+          ViewFocusEvent(
+            viewId: tester.view.viewId,
+            state: state,
+            direction: ViewFocusDirection.undefined,
+          ),
+        );
+    focus(ViewFocusState.unfocused);
+    await tester.pump(const Duration(seconds: 5));
+    expect(app.read(_provider).phase, ReactionPhase.paused);
+    focus(ViewFocusState.focused);
+    await tester.pump();
+    expect(app.read(_provider).phase, ReactionPhase.waiting);
+    await _signal(tester);
+    final context = tester.element(_pad);
+    showDialog<void>(
+      context: context,
+      builder: (dialog) => const AlertDialog(title: Text('가림')),
+    );
+    await tester.pumpAndSettle();
+    expect(app.read(_provider).phase, ReactionPhase.paused);
+    Navigator.pop(context);
+    await tester.pumpAndSettle();
+    expect(app.read(_provider).phase, ReactionPhase.waiting);
+    expect(app.read(_provider).resultList, [308]);
+    expect(app.read(_provider).currentStep, 2);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: app,
+        child: const SizedBox.shrink(),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 5));
+    expect(app.exists(_provider), isFalse);
   });
 
-  testWidgets('반응 대기와 초록색 이후 측정에서 일시정지 시간을 모두 제외한다', (tester) async {
-    final app = ProviderContainer();
-    addTearDown(app.dispose);
-    final provider = reactionViewModelProvider;
-    app.listen(provider, (previous, next) {
-      if (previous?.isGreen == false && next.isGreen) {
-        // 무작위 대기 길이와 관계없이 초록색으로 바뀐 바로 그 시점에 멈춘다.
-        app.read(provider.notifier).setActive(false);
+  for (final (size, scale) in [
+    (const Size(320, 568), 1.6),
+    (const Size(744, 1133), 1.0),
+  ]) {
+    testWidgets('$size 글자 $scale배에서 진행과 결과를 보고 새 판에서만 기록을 지운다', (
+      tester,
+    ) async {
+      final app = await _mount(tester, size: size, scale: scale);
+      final vm = app.read(_provider.notifier);
+      final initialPad = tester.getRect(_pad);
+      expect(find.text('–').hitTestable(), findsNWidgets(5));
+      const micros = [100499, 100499, 100499, 100499, 100505];
+      for (final (i, duration) in micros.indexed) {
+        await _signal(tester);
+        expect(_pad.hitTestable(), findsOneWidget);
+        expect(tester.getRect(_pad), initialPad, reason: '회차 $i');
+        await tester.pump(Duration(microseconds: duration));
+        await tester.tap(_pad);
+        await tester.pump();
+        if (i < 4) {
+          vm.resetScreen();
+          expect(app.read(_provider).resultList, hasLength(i + 1));
+          await tester.tap(find.text('다음 회차'));
+          await tester.pump();
+        }
+        expect(tester.takeException(), isNull);
       }
+      expect(app.read(_provider).resultList, [
+        100,
+        100,
+        100,
+        100,
+        101,
+      ]);
+      expect(app.read(_provider).averageMs, 101);
+      expect(app.read(_provider).bestMs, 100);
+      expect(find.text('다시 한 판').hitTestable(), findsOneWidget);
+      await tester.ensureVisible(find.text('측정 기록'));
+      await tester.pumpAndSettle();
+      expect(find.text('측정 기록').hitTestable(), findsOneWidget);
+      vm.resetScreen();
+      await tester.pump();
+      expect(app.read(_provider).resultList, isEmpty);
+      expect(app.read(_provider).phase, ReactionPhase.waiting);
+      expect(find.text('1/5 회'), findsOneWidget);
+      await _signal(tester);
+      await tester.tap(_pad);
+      expect(tester.takeException(), isNull);
     });
-    final vm = app.read(provider.notifier);
-    vm.setActive(false);
-    await tester.pump(const Duration(seconds: 8));
-    expect(app.read(provider).isGreen, isFalse);
-    vm.setActive(true);
-    await tester.pump(const Duration(seconds: 4));
-    expect(app.read(provider).isGreen, isTrue);
-    await tester.pump(const Duration(seconds: 10));
-    vm.setActive(true);
-    await tester.pump(const Duration(milliseconds: 150));
-    vm.onTapCircle();
-    expect(app.read(provider).resultList.single, 100);
-  });
+  }
 }

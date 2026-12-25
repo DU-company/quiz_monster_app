@@ -777,12 +777,15 @@ void main() {
         .start(onContinue: proceed);
     ad.deferCompletion = true;
     await mount(tester, const ReactionRateScreen());
-    final vm = container.read(reactionViewModelProvider.notifier);
     Future<void> finishGame() async {
       for (var i = 0; i < 5; i++) {
         await tester.pump(const Duration(seconds: 5));
-        vm.onTapCircle();
-        if (i < 4) vm.onTapNext();
+        await tester.tap(find.byKey(const Key('reaction-pad')));
+        await tester.pump();
+        if (i < 4) {
+          await tester.tap(find.text('다음 회차'));
+          await tester.pump();
+        }
       }
       await tester.pump();
     }

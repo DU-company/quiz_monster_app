@@ -158,6 +158,17 @@ class ReactionMeasurement {
     );
   }
 
+  /// 측정 영역 밖에 닿은 손도 모두 떨어져야 새 대기를 시작한다.
+  /// 안쪽 Listener에서 이미 처리한 포인터는 중복으로 받지 않는다.
+  void hold(int pointer) {
+    if (_disposed || !_pointers.add(pointer)) return;
+    if (_phase == ReactionPhase.waiting ||
+        _phase == ReactionPhase.signalRequested ||
+        _phase == ReactionPhase.measuring) {
+      _prepare();
+    }
+  }
+
   /// pointerUp과 pointerCancel 양쪽에서 호출한다.
   void release(int pointer) {
     if (_pointers.remove(pointer) &&

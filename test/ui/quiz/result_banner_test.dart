@@ -119,19 +119,24 @@ void main() {
         container: app,
         child: MaterialApp(
           home: type == QuizType.reaction
-              ? const DefaultLayout(child: ReactionRateScreen())
+              ? const DefaultLayout(
+                  needPadding: false,
+                  child: ReactionRateScreen(),
+                )
               : ResultScreen(roundId: missing ? null : id),
         ),
       ),
     );
     if (type == QuizType.reaction) {
-      final vm = app.read(reactionViewModelProvider.notifier);
       for (var i = 1; i <= 5; i++) {
         await tester.pump(const Duration(seconds: 5));
         expect(sdk.ads, isEmpty);
-        vm.onTapCircle();
-        if (i < 5) vm.onTapNext();
+        await tester.tap(find.byKey(const Key('reaction-pad')));
         await tester.pump();
+        if (i < 5) {
+          await tester.tap(find.text('다음 회차'));
+          await tester.pump();
+        }
       }
     }
     await tester.pumpAndSettle();
@@ -219,9 +224,7 @@ void main() {
       final reaction = type == QuizType.reaction;
       expect(banner.hitTestable(), findsOneWidget);
       final cancel = find.text(reaction ? '게임 계속하기' : '취소');
-      final close = reaction
-          ? find.byIcon(Icons.arrow_back_ios)
-          : find.byTooltip('결과 닫기');
+      final close = find.byTooltip('결과 닫기');
       await tester.tap(close);
       await tester.pumpAndSettle();
       expect(cancel, findsOneWidget);
