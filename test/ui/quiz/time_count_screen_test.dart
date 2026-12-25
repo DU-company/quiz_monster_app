@@ -266,11 +266,20 @@ void main() {
     ),
     (QuizType.liar, '참가자 3명   ·   라이어 1명', '자기 차례에만 화면 확인'),
     (QuizType.reaction, '유효 측정 5회', '초록색으로 바뀌는 순간 누르기'),
-    (QuizType.fly, '난이도 보통   ·   제한 시간 1분 5초', '화면 속 파리 수 세기'),
+    (
+      QuizType.fly,
+      '난이도 보통   ·   문제당 1분 5초   ·   5문제',
+      '화면 속 파리 수 세기',
+    ),
   ]) {
     testWidgets('$type 판 설정과 팁만 표시하고 문제·정답·역할은 숨긴다', (tester) async {
       await mount(tester, type: type, title: '선택한 퀴즈');
-      expect(find.textContaining(RegExp(r'\d+문제')), findsNothing);
+      if (type == QuizType.fly) {
+        // 파리 세기는 서버 응답과 관계없이 한 판에 다섯 문제다.
+        expect(find.text(settings), findsOneWidget);
+      } else {
+        expect(find.textContaining(RegExp(r'\d+문제')), findsNothing);
+      }
       source.answer(2);
       await tester.pump(Duration.zero);
       expect(find.text('선택한 퀴즈'), findsOneWidget);

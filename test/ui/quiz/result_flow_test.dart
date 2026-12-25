@@ -96,6 +96,7 @@ void main() {
 
   Future<void> mount(
     WidgetTester tester, {
+    QuizType type = QuizType.question,
     String path = '/quiz-detail/1',
   }) async {
     final fonts = FontLoader('Roboto')
@@ -136,7 +137,7 @@ void main() {
       ],
     );
     addTearDown(app.dispose);
-    app.read(selectedQuizProvider.notifier).state = quiz(1);
+    app.read(selectedQuizProvider.notifier).state = quiz(1, type);
     app.read(levelProvider.notifier).state = 2;
     app
         .read(quizRoundProvider.notifier)
@@ -156,7 +157,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    if (path != '/quiz-detail/1') return;
+    if (path != '/quiz-detail/1' || type != QuizType.question) return;
     await tester.tap(find.byIcon(Icons.chevron_right_rounded));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 5));
@@ -182,6 +183,93 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
   }
+
+  testWidgets('파리 5문제를 연속으로 진행하고 다시하기에서만 설정을 유지해 새 판을 시작한다', (
+    tester,
+  ) async {
+    await mount(tester, type: QuizType.fly);
+    final oldRound = app.read(quizRoundProvider)!;
+    final fly = find.byKey(const ValueKey('fly-0'));
+    for (var number = 1; number <= 5; number++) {
+      expect(
+        find.bySemanticsLabel('전체 5문제 중 $number번째'),
+        findsOneWidget,
+      );
+      expect(find.text('정답 확인'), findsOneWidget);
+      expect(find.byType(TimeCountScreen), findsNothing);
+      expect(
+        tester
+            .widget<TimerWidget>(find.byType(TimerWidget))
+            .remainingSeconds,
+        12,
+      );
+      await tester.pump(Duration(seconds: number == 2 ? 12 : 2));
+      final stopped = tester.getCenter(fly);
+      await tester.tap(find.text('정답 확인'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+      expect(tester.getCenter(fly), stopped);
+      expect(
+        tester
+            .widget<TimerWidget>(find.byType(TimerWidget))
+            .remainingSeconds,
+        number == 2 ? 0 : 10,
+      );
+      expect(starts.ids, [1]);
+      expect(ad.decisions, [1]);
+      expect(app.read(quizRoundProvider)!.id, oldRound.id);
+      expect(events.map((e) => e['event']), [
+        'game_start_confirmed',
+        'game_playable',
+      ]);
+      if (number < 5) {
+        final previous = tester.element(fly);
+        expect(find.text('다시하기'), findsNothing);
+        await tester.tap(find.text('다음 문제'));
+        await tester.tap(find.text('다음 문제'));
+        await tester.pump();
+        expect(tester.element(fly), isNot(same(previous)));
+      }
+    }
+    final oldFly = tester.element(fly);
+    final position = tester.getCenter(fly);
+    expect(find.text('다음 문제'), findsNothing);
+    await tester.tap(find.text('다시하기'));
+    await tester.tap(find.text('다시하기'));
+    await tester.pump(const Duration(seconds: 8));
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.text('게임 계속하기'), findsNothing);
+    expect(tester.element(fly), same(oldFly));
+    expect(tester.getCenter(fly), position);
+    expect(find.byType(TimeCountScreen), findsNothing);
+    expect(starts.ids, [1, 1]);
+    expect(ad.decisions, [1, 2]);
+    final nextRound = app.read(quizRoundProvider)!;
+    expect(nextRound.id, isNot(oldRound.id));
+    expect(nextRound.level, oldRound.level);
+    expect(nextRound.duration, oldRound.duration);
+    await proceed(tester);
+    expect(tester.element(fly), isNot(same(oldFly)));
+    expect(
+      tester
+          .widget<TimerWidget>(find.byType(TimerWidget))
+          .remainingSeconds,
+      12,
+    );
+    expect(find.text('정답 확인'), findsOneWidget);
+    expect(find.text('다시하기'), findsNothing);
+    expect(find.bySemanticsLabel('전체 5문제 중 1번째'), findsOneWidget);
+    expect(events.map((e) => e['event']), [
+      'game_start_confirmed',
+      'game_playable',
+      'game_start_confirmed',
+      'game_playable',
+    ]);
+    expect(data.levels, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+    app.dispose();
+  });
 
   testWidgets('다시 한 판은 이전 설정만 복원하고 광고 종료 후 같은 퀴즈를 한 번 새로 조회한다', (
     tester,

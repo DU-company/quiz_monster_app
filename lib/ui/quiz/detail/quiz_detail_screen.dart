@@ -27,18 +27,14 @@ class QuizDetailScreen extends ConsumerWidget {
     // 문항 응답이 카운트다운보다 늦어도 설정 시간이 폐기되지 않게 한다.
     ref.watch(timeViewModelProvider);
     final detailState = ref.watch(quizDetailViewModelProvider(qid));
-    final type =
-        detailState is QuizDetailSuccess &&
-            detailState.items.isNotEmpty
+    final type = detailState is QuizDetailSuccess
         ? detailState.quiz.type
         : null;
-    final useCanvas = switch (type) {
-      QuizType.image ||
-      QuizType.question ||
-      QuizType.pass ||
-      QuizType.liar => true,
-      _ => false,
-    };
+    final useCanvas =
+        detailState is QuizDetailSuccess &&
+        (detailState.items.isNotEmpty ||
+            type == QuizType.fly ||
+            type == QuizType.reaction);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: useCanvas
           ? SystemUiOverlayStyle.dark

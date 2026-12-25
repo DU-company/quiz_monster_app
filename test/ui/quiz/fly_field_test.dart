@@ -32,12 +32,6 @@ double _clearance(FlyField field, Size size) {
     final p = fly.center;
     result = min(result, min(p.dx, size.width - p.dx) - radius);
     result = min(result, min(p.dy, size.height - p.dy) - radius);
-    for (var i = 0; i < fly.id; i++) {
-      result = min(
-        result,
-        (p - field.flies[i].center).distance - field.diameter,
-      );
-    }
   }
   return result;
 }
@@ -46,14 +40,14 @@ void main() {
   const size = Size(350, 492);
   const frame = Duration(microseconds: 16667);
   FlyField field({Size area = size, int seed = 17}) =>
-      FlyField(count: 23, size: area, random: Random(seed));
+      FlyField(count: 18, size: area, random: Random(seed));
 
   test('새 문제에서만 한 번 추첨하고 각 난이도의 양 끝값을 포함한다', () {
     for (final (level, low, high) in [
-      (null, 6, 23),
-      (1, 6, 11),
-      (2, 8, 15),
-      (3, 12, 23),
+      (null, 6, 18),
+      (1, 6, 12),
+      (2, 8, 14),
+      (3, 12, 18),
     ]) {
       for (final max in [true, false]) {
         final random = _Bound(max);
@@ -64,7 +58,7 @@ void main() {
     }
   });
 
-  test('23마리가 좁은 화면에서도 영역과 간격을 지키며 독립적으로 움직인다', () {
+  test('18마리가 좁은 화면에서도 경계 안에서 독립적으로 움직인다', () {
     for (final area in [
       size,
       const Size(280, 208),
@@ -86,7 +80,7 @@ void main() {
           );
         }
       }
-      expect(board.flies, hasLength(23));
+      expect(board.flies, hasLength(18));
       expect(clearance, greaterThanOrEqualTo(-1e-8), reason: '$area');
       expect(biggestStep, lessThanOrEqualTo(board.diameter * .04));
       for (final fly in board.flies) {
@@ -94,6 +88,51 @@ void main() {
         expect(fly.heading, isNot(angles[fly.id]));
         expect(fly.number, isNull);
       }
+    }
+  });
+
+  test('서로 지나갈 때 궤적을 막지 않고 겹친 상태에서도 정답 번호만 분리한다', () {
+    for (final area in [size, const Size(186, 88)]) {
+      final board = field(area: area);
+      bool overlap() => board.flies.any(
+        (fly) => board.flies
+            .take(fly.id)
+            .any(
+              (other) =>
+                  (fly.center - other.center).distance <
+                  board.diameter * .18,
+            ),
+      );
+      expect(overlap(), isFalse);
+      for (var i = 0; i < 600 && !overlap(); i++) {
+        board.advance(frame);
+      }
+      expect(overlap(), isTrue);
+      final stopped = _positions(board);
+      final diameter = board.diameter;
+      board.reveal();
+      expect(_positions(board), stopped);
+      for (final target in [area, area * 1.25, area]) {
+        board.resize(target);
+        final rects = <Rect>[];
+        for (final fly in board.flies) {
+          final rect = Rect.fromCenter(
+            center: fly.labelCenter!,
+            width: board.labelSize,
+            height: board.labelSize,
+          );
+          expect(rect.left, greaterThanOrEqualTo(-1e-8));
+          expect(rect.top, greaterThanOrEqualTo(-1e-8));
+          expect(rect.right, lessThanOrEqualTo(target.width + 1e-8));
+          expect(
+            rect.bottom,
+            lessThanOrEqualTo(target.height + 1e-8),
+          );
+          expect(rects.any(rect.overlaps), isFalse);
+          rects.add(rect);
+        }
+      }
+      expect(board.diameter, closeTo(diameter, 1e-8));
     }
   });
 
@@ -162,7 +201,7 @@ void main() {
         ..sort((a, b) => a.number!.compareTo(b.number!));
       expect(
         numbered.map((fly) => fly.number),
-        List.generate(23, (i) => i + 1),
+        List.generate(18, (i) => i + 1),
       );
       for (var i = 1; i < numbered.length; i++) {
         expect(

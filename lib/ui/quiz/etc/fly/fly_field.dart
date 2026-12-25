@@ -4,10 +4,10 @@ import 'dart:ui';
 /// 새 문제를 시작할 때만 호출한다. 난이도별 양 끝값을 모두 포함한다.
 int rollFlyCount(int? level, math.Random random) {
   final (min, max) = switch (level) {
-    1 => (6, 11),
-    2 => (8, 15),
-    3 => (12, 23),
-    _ => (6, 23),
+    1 => (6, 12),
+    2 => (8, 14),
+    3 => (12, 18),
+    _ => (6, 18),
   };
   return min + random.nextInt(max - min + 1);
 }
@@ -25,11 +25,13 @@ class Fly {
   double _speed;
   double _turnIn = 0;
   int? _number;
+  Offset? _labelCenter;
 
   Offset get center => _center;
   Offset get velocity => _velocity;
   double get heading => _heading;
   int? get number => _number;
+  Offset? get labelCenter => _labelCenter;
 }
 
 /// 한 문제의 놀이 영역. 화면은 타이머와 버튼을 뺀 크기와
@@ -95,6 +97,7 @@ class FlyField {
 
   /// 그림과 정답 번호를 함께 그릴 수 있는 원의 지름.
   double get diameter => _diameter;
+  double get labelSize => _diameter * .4;
   bool get stopped => _stopped;
   bool get revealed => flies.first.number != null;
 
@@ -114,6 +117,35 @@ class FlyField {
     for (final (index, fly) in order.indexed) {
       fly._number = index + 1;
     }
+    _placeLabels();
+  }
+
+  // 파리는 마지막 위치에 둔다. 겹친 번호만 아래쪽 기준점에서 가까운 빈칸으로 옮긴다.
+  void _placeLabels() {
+    final placed = <Rect>[];
+    final side = labelSize;
+    final step = side * 1.1;
+    final bounds = (Offset.zero & _size).deflate(side / 2);
+    bool free(Offset p) => placed.every((r) => !r.contains(p));
+    for (final fly in flies) {
+      final anchor = fly.center.translate(0, _diameter * .3);
+      var center = anchor;
+      if (!free(anchor)) {
+        var best = double.infinity;
+        for (var y = bounds.top; y <= bounds.bottom; y += step) {
+          for (var x = bounds.left; x <= bounds.right; x += step) {
+            final candidate = Offset(x, y);
+            final distance = (candidate - anchor).distanceSquared;
+            if (distance < best && free(candidate)) {
+              best = distance;
+              center = candidate;
+            }
+          }
+        }
+      }
+      fly._labelCenter = center;
+      placed.add(Rect.fromCircle(center: center, radius: side));
+    }
   }
 
   void resize(Size size) {
@@ -121,8 +153,7 @@ class FlyField {
     final sx = size.width / _size.width;
     final sy = size.height / _size.height;
     // 동일한 ID와 상대 위치, 정답 순서를 보존한다.
-    // 가로·세로가 다르게 바뀌어도 왕복할 때마다 크기가 줄지 않도록
-    // 새 위치에서 가능한 최대 간격을 다시 잰다.
+    // 겹친 개체 사이의 거리는 크기에 영향을 주지 않는다.
     var (_, diameter) = _grid(size, flies.length);
     for (final fly in flies) {
       final p = fly.center.scale(sx, sy);
@@ -135,9 +166,6 @@ class FlyField {
         diameter,
         2 * math.min(p.dy, size.height - p.dy),
       );
-      for (var i = 0; i < fly.id; i++) {
-        diameter = math.min(diameter, (p - flies[i].center).distance);
-      }
     }
     final scale = diameter / _diameter;
     for (final fly in flies) {
@@ -146,6 +174,7 @@ class FlyField {
     }
     _diameter = diameter;
     _size = size;
+    if (revealed) _placeLabels();
   }
 
   static const _hz = 120;
@@ -179,24 +208,14 @@ class FlyField {
         (math.max(0.0, margin - x) -
             math.max(0.0, x - end + margin)) *
         6;
-    var target =
+    // 벽에서만 방향을 바꾼다. 다른 파리와 교차해도 궤적을 유지한다.
+    final target =
         Offset.fromDirection(fly._target, fly._speed) +
         Offset(
           repel(pos.dx, _size.width),
           repel(pos.dy, _size.height),
         );
 
-    // 가까운 이웃과 벽을 피해 서서히 방향을 튼다.
-    final reach = _diameter * 1.45;
-    for (final other in flies) {
-      if (other == fly) continue;
-      final dx = pos.dx - other.center.dx;
-      final dy = pos.dy - other.center.dy;
-      final distance2 = dx * dx + dy * dy;
-      if (distance2 >= reach * reach) continue;
-      final gap = math.sqrt(distance2);
-      target += Offset(dx, dy) * (6 * (reach - gap) / gap);
-    }
     final v = Offset.lerp(fly.velocity, target, _velocityGain)!;
     final limit = _diameter * 2.2;
     fly._velocity = v.distanceSquared > limit * limit
@@ -208,17 +227,9 @@ class FlyField {
 
     final next = pos + fly.velocity * _dt;
     final radius = _diameter / 2;
-    final bounded = Offset(
+    fly._center = Offset(
       next.dx.clamp(radius, _size.width - radius),
       next.dy.clamp(radius, _size.height - radius),
     );
-    // 마주 보는 파리의 관성으로 번호 영역이 겹치는 한 걸음은 건너뛴다.
-    for (final other in flies) {
-      if (other == fly) continue;
-      final dx = bounded.dx - other.center.dx;
-      final dy = bounded.dy - other.center.dy;
-      if (dx * dx + dy * dy < _diameter * _diameter) return;
-    }
-    fly._center = bounded;
   }
 }

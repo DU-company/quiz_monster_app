@@ -17,8 +17,8 @@ class GameExitScope extends StatefulWidget {
     required this.onConfirm,
     this.onOpen,
     this.onCancel,
-  }) : canOpen = null,
-       _fromResult = false;
+    this.canOpen,
+  }) : _fromResult = false;
 
   const GameExitScope.result({
     super.key,

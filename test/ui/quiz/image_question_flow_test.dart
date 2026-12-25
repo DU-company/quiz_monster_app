@@ -790,21 +790,53 @@ void main() {
     expect(clock(tester).remainingSeconds, 7);
   });
 
-  testWidgets('파리 정답 공개 후 새로 고침은 타이머만 다시 시작하고 새 판이나 완료로 세지 않는다', (
+  testWidgets('파리 이동과 타이머는 종료 확인·앱 전환 중 함께 멈추고 만료 후에도 정답을 기다린다', (
     tester,
   ) async {
     await mount(tester, type: QuizType.fly, count: 0);
+    final fly = find.byKey(const ValueKey('fly-0'));
     await tester.pump(second);
     expect(clock(tester).remainingSeconds, 4);
-    await tester.tap(find.text('정답'));
+    await tester.tap(find.byTooltip('게임 종료'));
     await tester.pump();
-    expect(find.textContaining(' 마리'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.refresh));
+    final paused = tester.getCenter(fly);
+    final lifecycle = tester.binding.handleAppLifecycleStateChanged;
+    lifecycle(AppLifecycleState.paused);
+    await tester.pump(const Duration(seconds: 8));
+    lifecycle(AppLifecycleState.resumed);
+    await tester.pump(const Duration(seconds: 3));
+    expect(clock(tester).remainingSeconds, 4);
+    expect(tester.getCenter(fly), paused);
+    await tester.tap(find.text('게임 계속하기'));
     await tester.pump();
-    expect(find.textContaining(' 마리'), findsNothing);
-    expect(clock(tester).remainingSeconds, 5);
-    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.getCenter(fly), isNot(paused));
+    await tester.pump(const Duration(milliseconds: 3884));
     expect(clock(tester).remainingSeconds, 0);
+    expect(find.text('시간 종료'), findsOneWidget);
+    expect(find.text('다음 문제'), findsNothing);
+    final expired = tester.getCenter(fly);
+    await tester.pump(second);
+    await tester.tap(find.text('정답 확인'));
+    await tester.pump();
+    expect(tester.getCenter(fly), expired);
+    expect(find.text('다음 문제'), findsOneWidget);
+    expect(starts.ids, [1]);
+    expect(events, ['game_start_confirmed', 'game_playable']);
+  });
+
+  testWidgets('파리 세기 만료와 정답을 같은 시점에 처리해도 한 번만 공개한다', (tester) async {
+    await mount(tester, type: QuizType.fly, count: 0);
+    await tester.pump(const Duration(seconds: 5));
+    final fly = find.byKey(const ValueKey('fly-0'));
+    final stopped = tester.getCenter(fly);
+    await tester.tap(find.text('정답 확인'));
+    await tester.pump();
+    await tester.pump(second);
+    expect(tester.getCenter(fly), stopped);
+    expect(find.text('다음 문제'), findsOneWidget);
+    expect(find.text('정답 확인'), findsNothing);
     expect(starts.ids, [1]);
     expect(events, ['game_start_confirmed', 'game_playable']);
   });

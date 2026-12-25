@@ -5,6 +5,7 @@ import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
+import 'package:quiz_monster/ui/quiz/etc/fly/fly_state.dart';
 import 'package:quiz_monster/ui/quiz/pass/pass_quiz_screen.dart';
 import 'package:quiz_monster/ui/quiz_settings/level/level_provider.dart';
 
@@ -55,7 +56,8 @@ CountdownGuide? guideFor(QuizRound round, int? itemCount) {
     case QuizType.fly:
       if (time.isEmpty) return null;
       return (
-        settings: '$difficulty   ·   제한 시간 $time',
+        settings:
+            '$difficulty   ·   문제당 $time   ·   $flyQuestionsPerRound문제',
         tip: '화면 속 파리 수 세기',
       );
   }
