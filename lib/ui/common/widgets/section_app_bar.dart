@@ -17,32 +17,41 @@ PreferredSizeWidget sectionAppBar(
   AppTheme theme,
   String title, {
   VoidCallback? onBack,
+  String backTooltip = '뒤로 가기',
+  bool usePrimaryColor = false,
+  Widget? trailing,
 }) {
   final scaledTitle = MediaQuery.textScalerOf(context).scale(18);
+  final colors = theme.color;
+  final foreground = usePrimaryColor ? colors.onPrimary : colors.ink;
+  const sideWidth = 58.0;
   return AppBar(
     centerTitle: true,
+    titleSpacing: 0,
     toolbarHeight:
         60 + (scaledTitle - 18).clamp(0, double.infinity) * 1.3,
-    backgroundColor: theme.color.canvas,
-    foregroundColor: theme.color.ink,
+    backgroundColor: usePrimaryColor ? colors.primary : colors.canvas,
+    foregroundColor: foreground,
     surfaceTintColor: Colors.transparent,
     scrolledUnderElevation: 0,
     title: Text(
       title.contains('[') ? keepQuizWordsTogether(title) : title,
       semanticsLabel: title,
-      style: theme.typo.quizTitle,
+      style: theme.typo.quizTitle.copyWith(color: foreground),
       textAlign: TextAlign.center,
       maxLines: 2,
     ),
-    leadingWidth: 58,
+    leadingWidth: sideWidth,
     leading: Padding(
       padding: const EdgeInsets.only(left: 10),
       child: IconButton(
-        tooltip: '뒤로 가기',
-        color: theme.color.ink,
+        tooltip: backTooltip,
+        color: foreground,
         icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 24),
         onPressed: onBack ?? () => returnToQuizHome(context),
       ),
     ),
+    // 긴 제목과 회차 표시가 있어도 제목의 중심은 화면 가운데에 둔다.
+    actions: [SizedBox(width: sideWidth, child: trailing)],
   );
 }

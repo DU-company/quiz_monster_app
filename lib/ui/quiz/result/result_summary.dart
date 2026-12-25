@@ -5,6 +5,7 @@ import 'package:quiz_monster/core/const/data.dart';
 import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
+import 'package:quiz_monster/ui/common/widgets/section_app_bar.dart';
 import 'package:quiz_monster/ui/quiz_settings/level/level_provider.dart';
 
 class ResultSummary extends ConsumerWidget {
@@ -20,14 +21,79 @@ class ResultSummary extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ref.watch(themeServiceProvider);
-    final colors = theme.color;
-    final gap = theme.layout.pagePadding;
     final type = result.round.type;
     final topic = CATEGORIES[result.group.index];
     final title = result.title.startsWith(topic)
         ? result.title
         : '$topic · ${result.title}';
 
+    final isLiar = result.round.type == QuizType.liar;
+    final liars = result.liarIndices.toList()..sort();
+    return ResultHeader(
+      title: title,
+      onClose: onClose,
+      wideScore: isLiar || result.count >= 10,
+      score: isLiar
+          ? Text(
+              liars.map((i) => '${i + 1}번').join(', '),
+              style: theme.typo.headline1.copyWith(
+                fontSize: liars.length > 2 ? 30 : 44,
+              ),
+            )
+          : _Score(result: result),
+      details: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (type == QuizType.pass) ...[
+            _Words('맞힌 단어', result.correctWords),
+            Divider(height: 1, color: theme.color.divider),
+            _Words('패스한 단어', result.passedWords),
+          ] else if (type == QuizType.liar)
+            _Detail('제시어', result.word!)
+          else ...[
+            _Detail('난이도', levelLabel(result.round.level)),
+            Divider(height: 1, color: theme.color.divider),
+            _Detail(
+              '한 문제당 시간',
+              '${result.round.duration!.inSeconds}초',
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 결과 유형마다 기록과 세부 정보만 교체하고 닫기와 스크롤 영역은 공유한다.
+class ResultHeader extends ConsumerWidget {
+  const ResultHeader({
+    super.key,
+    required this.title,
+    required this.score,
+    required this.details,
+    required this.onClose,
+    this.wideScore = true,
+  });
+
+  final String title;
+  final Widget score;
+  final Widget details;
+  final VoidCallback onClose;
+  final bool wideScore;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = ref.watch(themeServiceProvider);
+    final colors = theme.color;
+    final gap = theme.layout.pagePadding;
+    final appBar = sectionAppBar(
+      context,
+      theme,
+      '게임 결과',
+      onBack: onClose,
+      backTooltip: '결과 닫기',
+      usePrimaryColor: true,
+    );
     Widget centered(Widget child) => Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 600),
@@ -38,32 +104,7 @@ class ResultSummary extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ColoredBox(
-          color: colors.primary,
-          child: centered(
-            Padding(
-              padding: EdgeInsets.fromLTRB(gap, 4, gap - 10, 4),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '게임 결과',
-                      style: theme.typo.quizTitle.copyWith(
-                        color: colors.onPrimary,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: '결과 닫기',
-                    onPressed: onClose,
-                    color: colors.onPrimary,
-                    icon: const Icon(Icons.close_rounded, size: 28),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+        SizedBox(height: appBar.preferredSize.height, child: appBar),
         Expanded(
           child: SingleChildScrollView(
             physics: const ClampingScrollPhysics(),
@@ -73,34 +114,17 @@ class ResultSummary extends ConsumerWidget {
                 ColoredBox(
                   color: colors.primary,
                   child: centered(
-                    _Record(result: result, title: title),
+                    _Record(
+                      title: title,
+                      score: score,
+                      wideScore: wideScore,
+                    ),
                   ),
                 ),
                 centered(
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: gap),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (type == QuizType.pass) ...[
-                          _Words('맞힌 단어', result.correctWords),
-                          Divider(height: 1, color: colors.divider),
-                          _Words('패스한 단어', result.passedWords),
-                        ] else if (type == QuizType.liar)
-                          _Detail('제시어', result.word!)
-                        else ...[
-                          _Detail(
-                            '난이도',
-                            levelLabel(result.round.level),
-                          ),
-                          Divider(height: 1, color: colors.divider),
-                          _Detail(
-                            '한 문제당 시간',
-                            '${result.round.duration!.inSeconds}초',
-                          ),
-                        ],
-                      ],
-                    ),
+                    child: details,
                   ),
                 ),
               ],
@@ -113,8 +137,13 @@ class ResultSummary extends ConsumerWidget {
 }
 
 class _Record extends ConsumerWidget {
-  const _Record({required this.result, required this.title});
-  final QuizResult result;
+  const _Record({
+    required this.title,
+    required this.score,
+    required this.wideScore,
+  });
+  final Widget score;
+  final bool wideScore;
   final String title;
 
   @override
@@ -122,13 +151,10 @@ class _Record extends ConsumerWidget {
     final theme = ref.watch(themeServiceProvider);
     final gap = theme.layout.pagePadding;
     final compact = MediaQuery.sizeOf(context).height < 680;
-    final isLiar = result.round.type == QuizType.liar;
-    final liars = result.liarIndices.toList()..sort();
     return LayoutBuilder(
       builder: (context, box) {
         // 숫자가 길어지면 눈이 차지하는 폭을 먼저 줄인다.
-        final long = isLiar || result.count >= 10;
-        final eyes = (box.maxWidth * (long ? .26 : .35)).clamp(
+        final eyes = (box.maxWidth * (wideScore ? .26 : .35)).clamp(
           72.0,
           compact ? 90.0 : 160.0,
         );
@@ -149,14 +175,7 @@ class _Record extends ConsumerWidget {
                   SizedBox(height: compact ? 6 : 12),
                   Padding(
                     padding: EdgeInsets.only(right: eyes),
-                    child: isLiar
-                        ? Text(
-                            liars.map((i) => '${i + 1}번').join(', '),
-                            style: theme.typo.headline1.copyWith(
-                              fontSize: liars.length > 2 ? 30 : 44,
-                            ),
-                          )
-                        : _Score(result: result, compact: compact),
+                    child: score,
                   ),
                 ],
               ),
@@ -181,14 +200,14 @@ class _Record extends ConsumerWidget {
 }
 
 class _Score extends ConsumerWidget {
-  const _Score({required this.result, required this.compact});
+  const _Score({required this.result});
 
   final QuizResult result;
-  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ref.watch(themeServiceProvider);
+    final compact = MediaQuery.sizeOf(context).height < 680;
     final color = theme.color.onPrimary;
     final isPass = result.round.type == QuizType.pass;
     final count = result.count;
