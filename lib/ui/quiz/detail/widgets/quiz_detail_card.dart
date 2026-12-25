@@ -157,13 +157,38 @@ class _ImageBoxState extends ConsumerState<_ImageBox> {
     }
     return Image(
       fit: BoxFit.contain,
+      // 프레임의 원본 크기를 먼저 읽고 이미지 의미 정보는 테두리와 함께 제공한다.
+      excludeFromSemantics: true,
       image: ref.watch(quizImageProvider)(widget.imgUrl),
       frameBuilder: (_, child, frame, _) {
-        if (!active) return child;
         if (frame != null) {
-          _afterFrame(true);
-          return child;
+          if (active) _afterFrame(true);
+          return Semantics(
+            image: true,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                child,
+                // 가운데 정렬된 원본 비율의 최대 사각형은 contain의 표시 영역과 같다.
+                if (child case RawImage(image: final image?))
+                  Center(
+                    child: AspectRatio(
+                      aspectRatio: image.width / image.height,
+                      child: DecoratedBox(
+                        key: const ValueKey('quiz-image-border'),
+                        decoration: BoxDecoration(
+                          border: Border.all(
+                            color: theme.color.divider,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
         }
+        if (!active) return child;
         return Center(
           child: FittedBox(
             fit: BoxFit.scaleDown,
