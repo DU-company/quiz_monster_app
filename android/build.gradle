@@ -8,6 +8,14 @@ allprojects {
 rootProject.buildDir = "../build"
 subprojects {
     project.buildDir = "${rootProject.buildDir}/${project.name}"
+    // 두 플러그인은 compileSdk 33을 고정하지만 AndroidX 의존성은 34 이상을 요구한다.
+    if (project.name in ["audioplayers_android", "fluttertoast"]) {
+        project.plugins.withId("com.android.library") {
+            project.androidComponents.finalizeDsl { library ->
+                library.compileSdk = 36
+            }
+        }
+    }
 }
 subprojects {
     project.evaluationDependsOn(":app")

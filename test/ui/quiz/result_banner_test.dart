@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart' show AdSize;
 import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/core/provider/selected_quiz_provider.dart';
 import 'package:quiz_monster/data/data_sources/quiz_statistics_data_source.dart';
@@ -156,7 +157,18 @@ void main() {
       testWidgets('$type $size 결과 배너는 지연·갱신·실패 시에도 버튼과 분리된다', (
         tester,
       ) async {
-        await mount(tester, type, size: size);
+        await mount(
+          tester,
+          type,
+          size: size,
+          banners: FakeBannerSdk(
+            sizeFor: (width) async => AdSize(
+              width: width,
+              height: size == tablet ? 150 : 128,
+            ),
+          ),
+        );
+        expect(sdk.largeRequests, [true]);
         expect(find.text('다른 퀴즈 고르기'), findsNothing);
         final before = buttons(tester);
         final ad = sdk.ads.single;
@@ -348,7 +360,7 @@ void main() {
     expect(sdk.ads, isEmpty);
     expect(find.bySemanticsLabel('표시한 문제 1개'), findsOneWidget);
     final gap = 568 - insets.bottom - buttons(tester).last.bottom;
-    expect(gap, lessThan(110));
+    expect(gap, lessThanOrEqualTo((568 * .2).ceil() + 20));
     await tester.tap(find.text('다시 한 판'));
     await tester.pumpAndSettle();
     expect(start.decisions, [1, 2]);

@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart';
@@ -194,10 +192,7 @@ class _TimeCountScreenState extends ConsumerState<TimeCountScreen>
             (count != null && (local || count > 0)));
 
     // 배너가 늦게 도착해도 숫자와 팁을 옮기지 않는다.
-    final availableHeight =
-        MediaQuery.sizeOf(context).height -
-        MediaQuery.paddingOf(context).vertical;
-    final bannerHeight = math.min(90.0, availableHeight * .18);
+    final bannerHeight = largeBannerMaxHeight(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: DefaultLayout(

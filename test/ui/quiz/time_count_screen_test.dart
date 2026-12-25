@@ -174,8 +174,13 @@ void main() {
           write: (event) async => events.add(event),
         )),
         bannerAdSdkProvider.overrideWithValue((
-          sizeFor: (width) async =>
-              AdSize(width: width, height: width > 600 ? 90 : 53),
+          sizeFor: (width, {required large}) async {
+            if (!large) return AdSize(width: width, height: 50);
+            return AdSize(
+              width: width,
+              height: size.height >= 750 ? 150 : 112,
+            );
+          },
           create: (size, listener) {
             if (fail) throw StateError('offline');
             final ad = _Ad(size, listener);
@@ -419,7 +424,7 @@ void main() {
       expect(rect.left, 6);
       expect(rect.right, size.width - 8);
       expect(rect.bottom, size.height - 20);
-      expect(rect.height, size.width > 600 ? 90 : 53);
+      expect(rect.height, size.width > 600 ? 150 : 112);
       expect(rect.top, greaterThan(tester.getBottomLeft(tip).dy));
       expect(tester.takeException(), isNull);
       router.go('/closed');

@@ -7,12 +7,14 @@ class FakeBannerSdk {
 
   final Future<AdSize?> Function(int)? sizeFor;
   final ads = <FakeBanner>[];
+  final largeRequests = <bool>[];
 
   BannerAdSdk get sdk => (
-    sizeFor:
-        sizeFor ??
-        (width) async =>
-            AdSize(width: width, height: width >= 600 ? 90 : 50),
+    sizeFor: (width, {required large}) async {
+      largeRequests.add(large);
+      if (sizeFor != null) return sizeFor!(width);
+      return AdSize(width: width, height: width >= 600 ? 90 : 50);
+    },
     create: (size, listener) {
       final ad = FakeBanner(size, listener);
       ads.add(ad);

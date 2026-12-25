@@ -166,6 +166,7 @@ void main() {
     await mount(tester, enabled: {home, countdown});
     await showList(tester);
     expect(requests, ['countdownBanner', 'homeBanner']);
+    expect(sdk.largeRequests, [true, false]);
     final shown = sdk.ads.last;
     shown.loaded();
     await tester.pumpAndSettle();

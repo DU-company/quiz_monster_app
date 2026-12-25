@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +23,7 @@ void main() {
   const slot = (
     placement: AdPlacement.countdownBanner,
     width: 356,
+    maxHeight: 150,
     roundId: null,
   );
   final provider = bannerAdViewModelProvider(slot);
@@ -34,6 +36,7 @@ void main() {
   Future<void> launch(
     WidgetTester tester, {
     Future<AdSize?> Function(int)? sizeFor,
+    Future<AdSize?> Function(int)? largeSizeFor,
     bool enabled = true,
     bool adFree = false,
     bool throws = false,
@@ -47,9 +50,13 @@ void main() {
       overrides: [
         interstitialAdFreeProvider.overrideWithValue(adFree),
         bannerAdSdkProvider.overrideWithValue((
-          sizeFor:
-              sizeFor ??
-              (width) async => AdSize(width: width, height: 59),
+          sizeFor: (width, {required large}) async {
+            if (large && largeSizeFor != null) {
+              return largeSizeFor(width);
+            }
+            if (sizeFor != null) return sizeFor(width);
+            return AdSize(width: width, height: 59);
+          },
           create: (size, listener) {
             if (throws) throw StateError('private');
             final ad = FakeBanner(size, listener);
@@ -121,6 +128,7 @@ void main() {
         bannerAdViewModelProvider((
           placement: placement,
           width: 356,
+          maxHeight: 150,
           roundId: placement == AdPlacement.resultBanner ? 9 : null,
         )),
         (_, _) {},
@@ -138,6 +146,7 @@ void main() {
       final slotProvider = bannerAdViewModelProvider((
         placement: placement,
         width: 356,
+        maxHeight: 150,
         roundId: placement == AdPlacement.resultBanner ? 9 : null,
       ));
       app.read(slotProvider.notifier).claim(ad, Object());
@@ -202,6 +211,7 @@ void main() {
       final banner = bannerAdViewModelProvider((
         placement: placement,
         width: 356,
+        maxHeight: 150,
         roundId: placement == AdPlacement.homeBanner ? null : 4,
       ));
       app.listen(banner, (_, _) {});
@@ -226,11 +236,13 @@ void main() {
     final previous = bannerAdViewModelProvider((
       placement: AdPlacement.resultBanner,
       width: 356,
+      maxHeight: 150,
       roundId: 1,
     ));
     final current = bannerAdViewModelProvider((
       placement: AdPlacement.resultBanner,
       width: 356,
+      maxHeight: 150,
       roundId: 2,
     ));
     final watcher = app.listen(previous, (_, _) {});
@@ -351,6 +363,50 @@ void main() {
     await launch(tester, adFree: true);
     expect(ads, isEmpty);
     expect(events, isEmpty);
+  });
+
+  for (final reason in ['미지원', '크기 없음', '너비 초과', '높이 초과']) {
+    testWidgets('대형 배너 $reason 시 표준 배너 한 건만 요청한다', (tester) async {
+      final attempts = <String>[];
+      await launch(
+        tester,
+        largeSizeFor: (width) async {
+          attempts.add('large');
+          return switch (reason) {
+            '미지원' => throw MissingPluginException(),
+            '크기 없음' => null,
+            '너비 초과' => AdSize(width: width + 1, height: 90),
+            _ => AdSize(width: width, height: 151),
+          };
+        },
+        sizeFor: (width) async {
+          attempts.add('standard');
+          return AdSize(width: width, height: 55);
+        },
+      );
+      expect(attempts, ['large', 'standard']);
+      expect(ads.single.size.height, 55);
+      expect(matching(AdEvent.loadStarted), hasLength(1));
+      ads.single.loaded();
+      expect(subscription.read(), same(ads.single));
+    });
+  }
+
+  testWidgets('대형 배너 로드 실패 시 1초 뒤 표준 크기로만 다시 요청한다', (tester) async {
+    await launch(
+      tester,
+      largeSizeFor: (width) async =>
+          AdSize(width: width, height: 120),
+    );
+    expect(ads.single.size.height, 120);
+    ads.single.fail();
+    await tester.pump(const Duration(milliseconds: 999));
+    expect(ads, hasLength(1));
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(ads, hasLength(2));
+    expect(ads.last.size.height, 59);
+    ads.last.loaded();
+    expect(subscription.read(), same(ads.last));
   });
 
   testWidgets('가용 너비보다 큰 SDK 응답은 생략한다', (tester) async {

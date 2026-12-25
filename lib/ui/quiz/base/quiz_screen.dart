@@ -103,6 +103,7 @@ class QuizScreen extends ConsumerWidget {
         bannerAdViewModelProvider((
           placement: AdPlacement.countdownBanner,
           width: width.floor(),
+          maxHeight: largeBannerMaxHeight(context).floor(),
           roundId: null,
         )).notifier,
       );

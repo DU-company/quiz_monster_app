@@ -10,14 +10,20 @@ import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
 import 'package:quiz_monster/ui/ad/monetization_settings_provider.dart';
 
 typedef BannerAdSdk = ({
-  Future<AdSize?> Function(int width) sizeFor,
+  Future<AdSize?> Function(int width, {required bool large}) sizeFor,
   BannerAd Function(AdSize size, BannerAdListener listener) create,
 });
 
 final bannerAdSdkProvider = Provider<BannerAdSdk?>((ref) {
   if (!Platform.isIOS && !Platform.isAndroid) return null;
   return (
-    sizeFor: AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize,
+    sizeFor: (width, {required large}) => large
+        ? AdSize.getLargeAnchoredAdaptiveBannerAdSize(width)
+        // 홈 배너가 켜진 경우에만 기존 표준 크기를 유지한다.
+        // ignore: deprecated_member_use
+        : AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(
+            width,
+          ),
     create: (size, listener) => BannerAd(
       size: size,
       adUnitId: AdMobService.bannerAdUnitId,
@@ -49,6 +55,7 @@ final enabledBannerSdkProvider = Provider.autoDispose
 typedef BannerSlot = ({
   AdPlacement placement,
   int width,
+  int maxHeight,
   int? roundId,
 });
 
@@ -146,19 +153,35 @@ class BannerAdViewModel extends Notifier<BannerAd?> {
   Future<void> _load(BannerAdSdk sdk) async {
     final generation = ++_generation;
     bool active() => generation == _generation && ref.mounted;
+    // 대형 크기 조회가 불가능하거나 지면을 벗어나면 광고 요청 전에 표준 크기를 확인한다.
+    // 실제 로드 실패는 기존 재시도 간격을 지키며 다음 시도부터 표준 배너로 복구한다.
+    Future<AdSize?> resolveSize({required bool large}) async {
+      try {
+        final size = await sdk.sizeFor(slot.width, large: large);
+        if (size != null &&
+            size.width > 0 &&
+            size.width <= slot.width &&
+            size.height > 0 &&
+            size.height <= slot.maxHeight) {
+          return size;
+        }
+      } catch (_) {
+        // 이전 네이티브 플러그인은 대형 배너 API를 제공하지 않을 수 있다.
+      }
+      return null;
+    }
+
+    final preferLarge =
+        _retries == 0 &&
+        (slot.placement == AdPlacement.countdownBanner ||
+            slot.placement == AdPlacement.resultBanner);
     AdSize? size;
-    try {
-      size = await sdk.sizeFor(slot.width);
-    } catch (_) {
-      return;
+    if (preferLarge) {
+      size = await resolveSize(large: true);
+      if (!active()) return;
     }
-    if (!active() ||
-        size == null ||
-        size.width <= 0 ||
-        size.width > slot.width ||
-        size.height <= 0) {
-      return;
-    }
+    size ??= await resolveSize(large: false);
+    if (!active() || size == null) return;
 
     final attemptId = nextAdAttemptId();
     var impressionId = 0;
