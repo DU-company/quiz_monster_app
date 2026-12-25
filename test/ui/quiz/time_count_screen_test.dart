@@ -348,11 +348,29 @@ void main() {
       tester.getBottomLeft(tip).dy,
       lessThan(tester.getTopLeft(banner).dy),
     );
-    for (final label in ['준비됐나요?', '3', '2', '1', 'START!']) {
+    final dial = find.byType(CircularProgressIndicator);
+    final bounds = tester.getRect(dial);
+    expect(bounds.width, closeTo(bounds.height, .01));
+    for (final (label, progress) in [
+      ('준비됐나요?', 0.0),
+      ('3', 0.0),
+      ('2', 1 / 3),
+      ('1', 2 / 3),
+      ('START!', 1.0),
+    ]) {
       final step = find.text(label);
       expect(
+        tester.widget<CircularProgressIndicator>(dial).value,
+        progress,
+      );
+      expect(tester.getRect(dial), bounds);
+      expect(
+        tester.getCenter(step).dx,
+        closeTo(bounds.center.dx, .01),
+      );
+      expect(
         tester.widget<Text>(step).style?.color,
-        colors.onPrimary,
+        label == 'START!' ? colors.primary : colors.ink,
       );
       expect(
         tester.getBottomLeft(eyes).dy,
@@ -383,6 +401,10 @@ void main() {
         title: '아주 긴 제목의 퀴즈 ' * 12,
       );
       await tester.pump(const Duration(milliseconds: 1800));
+      final dial = tester.getSize(
+        find.byType(CircularProgressIndicator),
+      );
+      expect(dial.width, closeTo(dial.height, .01));
       final center = tester.getCenter(find.text('3'));
       final tip = find.text('질문을 읽고 정답 말하기');
       final tipPosition = tester.getCenter(tip);
@@ -532,6 +554,42 @@ void main() {
       events.where((e) => e['event'] == 'game_playable'),
       isEmpty,
     );
+  });
+
+  testWidgets('링은 숫자가 바뀌는 경계를 지나 연속으로 차고 숨겨진 시간은 제외한다', (
+    tester,
+  ) async {
+    await mount(tester);
+    double progress() => tester
+        .widget<CircularProgressIndicator>(
+          find.byType(CircularProgressIndicator),
+        )
+        .value!;
+    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(progress(), closeTo(1 / 6, .001));
+    await tester.pump(const Duration(milliseconds: 499));
+    final before = progress();
+    expect(find.text('3'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 2));
+    expect(find.text('2'), findsOneWidget);
+    expect(progress() - before, closeTo(2 / 3000, .0001));
+    final paused = progress();
+    tester.binding.handleAppLifecycleStateChanged(
+      AppLifecycleState.paused,
+    );
+    await tester.pump(const Duration(seconds: 6));
+    expect(progress(), paused);
+    tester.binding.handleAppLifecycleStateChanged(
+      AppLifecycleState.resumed,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 499));
+    expect(progress(), closeTo(.5, .001));
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect(find.text('START!'), findsOneWidget);
+    expect(progress(), 1);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('준비 중 백그라운드에서는 멈추고 복귀 시 같은 숫자와 효과음 위치에서 계속한다', (

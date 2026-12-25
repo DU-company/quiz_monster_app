@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -69,113 +72,221 @@ class CountdownContent extends ConsumerWidget {
     required this.title,
     required this.guide,
     required this.step,
+    required this.progress,
   });
 
   final String title;
   final CountdownGuide? guide;
   final int? step;
+  final ValueListenable<double> progress;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ref.watch(themeServiceProvider);
-    final white = theme.color.onPrimary;
+    final gap = theme.layout.pagePadding;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          flex: 26,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: gap),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  flex: 62,
+                  child: LayoutBuilder(
+                    builder: (context, box) => FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: SizedBox(
+                        width: box.maxWidth,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment:
+                              CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.typo.headline1.copyWith(
+                                fontSize: context.layout(
+                                  36.0,
+                                  mobile: 25.0,
+                                ),
+                                color: theme.color.onPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              guide?.settings ?? '게임이 곧 시작됩니다',
+                              style: theme.typo.subtitle1.copyWith(
+                                fontSize: context.layout(
+                                  21.0,
+                                  mobile: 16.0,
+                                ),
+                                color: theme.color.onPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: 38,
+                  child: Align(
+                    alignment: Alignment.bottomRight,
+                    child: ClipRect(
+                      child: Align(
+                        heightFactor: .87,
+                        widthFactor: 1,
+                        alignment: Alignment.topCenter,
+                        child: SvgPicture.asset(
+                          'assets/img/eyes2.svg',
+                          width: context.layout(132.0, mobile: 88.0),
+                          excludeFromSemantics: true,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          flex: 74,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: theme.color.canvas,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(28),
+              ),
+            ),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: gap),
+              child: Column(
+                children: [
+                  Expanded(
+                    flex: 8,
+                    child: LayoutBuilder(
+                      builder: (context, box) => Center(
+                        child: SizedBox.square(
+                          dimension: math.min(
+                            box.maxHeight * .8,
+                            context.layout(404.0, mobile: 270.0),
+                          ),
+                          child: _CountdownDial(
+                            step: step,
+                            progress: progress,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 2,
+                    child: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          guide?.tip ?? '',
+                          style: theme.typo.subtitle1.copyWith(
+                            fontSize: context.layout(
+                              23.0,
+                              mobile: 17.0,
+                            ),
+                            color: theme.color.subtext,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CountdownDial extends ConsumerWidget {
+  const _CountdownDial({required this.step, required this.progress});
+
+  final int? step;
+  final ValueListenable<double> progress;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = ref.watch(themeServiceProvider);
     final label = switch (step) {
       null => '준비됐나요?',
       0 => 'START!',
       _ => '$step',
     };
-    final style = switch (step) {
-      null => theme.typo.headline1.copyWith(
-        fontSize: context.layout(56.0, mobile: 38.0),
-      ),
-      0 => theme.typo.number.copyWith(
-        fontSize: context.layout(122.0, mobile: 84.0),
-      ),
-      _ => theme.typo.number.copyWith(
-        fontSize: context.layout(320.0, mobile: 232.0),
-      ),
-    };
-    return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: theme.layout.pagePadding,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            flex: 28,
-            child: LayoutBuilder(
-              builder: (context, box) => FittedBox(
-                fit: BoxFit.scaleDown,
-                child: SizedBox(
-                  width: box.maxWidth,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: theme.typo.headline1.copyWith(
-                          fontSize: context.layout(
-                            36.0,
-                            mobile: 26.0,
+    return Semantics(
+      liveRegion: true,
+      label: step == 0 ? '시작' : label,
+      excludeSemantics: true,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final diameter = box.biggest.shortestSide;
+          final style = step == null
+              ? theme.typo.headline1
+              : theme.typo.number;
+          return Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned.fill(
+                child: RepaintBoundary(
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: progress,
+                    builder: (_, value, _) =>
+                        CircularProgressIndicator(
+                          value: value,
+                          color: theme.color.primary,
+                          backgroundColor: theme.color.mutedSurface,
+                          strokeCap: StrokeCap.round,
+                          strokeWidth: (diameter * .022).clamp(
+                            4.0,
+                            8.0,
                           ),
-                          color: white,
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        guide?.settings ?? '게임이 곧 시작됩니다',
-                        textAlign: TextAlign.center,
-                        style: theme.typo.subtitle1.copyWith(
-                          color: white,
-                          fontWeight: theme.typo.semiBold,
-                        ),
-                      ),
-                    ],
                   ),
                 ),
               ),
-            ),
-          ),
-          Expanded(
-            flex: 18,
-            child: Center(
-              child: SvgPicture.asset(
-                'assets/img/eyes2.svg',
-                width: context.layout(132.0, mobile: 98.0),
-                excludeFromSemantics: true,
-              ),
-            ),
-          ),
-          Expanded(
-            flex: 36,
-            child: Semantics(
-              liveRegion: true,
-              label: step == 0 ? '시작' : label,
-              excludeSemantics: true,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  style: style.copyWith(height: 1.05, color: white),
+              FractionallySizedBox(
+                widthFactor: .82,
+                heightFactor: .82,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    style: style.copyWith(
+                      height: 1.05,
+                      color: step == 0
+                          ? theme.color.primary
+                          : theme.color.ink,
+                      fontSize:
+                          diameter *
+                          switch (step) {
+                            null => .145,
+                            0 => .245,
+                            _ => .64,
+                          },
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-          Expanded(
-            flex: 18,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                guide?.tip ?? '',
-                style: theme.typo.subtitle1.copyWith(color: white),
-              ),
-            ),
-          ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }
