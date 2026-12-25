@@ -5,13 +5,11 @@ import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/core/provider/selected_quiz_provider.dart';
 import 'package:quiz_monster/data/data_sources/quiz_statistics_data_source.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
-import 'package:quiz_monster/data/models/pagination_state.dart';
 import 'package:quiz_monster/ui/ad/adaptive_banner.dart';
 import 'package:quiz_monster/ui/ad/banner_ad_view_model.dart';
 import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
 import 'package:quiz_monster/ui/ad/monetization_settings_provider.dart';
 import 'package:quiz_monster/ui/common/layout/default_layout.dart';
-import 'package:quiz_monster/ui/quiz/base/quiz_view_model.dart';
 import 'package:quiz_monster/ui/quiz/etc/reaction/reaction_rate_screen.dart';
 import 'package:quiz_monster/ui/quiz/etc/reaction/view_model/reaction_view_model.dart';
 import 'package:quiz_monster/ui/quiz/pass/pass_result_screen.dart';
@@ -44,12 +42,6 @@ class _Start extends InterstitialAdViewModel {
       state = InterstitialStatus.showing;
     }
   }
-}
-
-class _Quizzes extends QuizViewModel {
-  @override
-  PaginationState build() =>
-      PaginationSuccess(items: [quiz(1), quiz(2)]);
 }
 
 void main() {
@@ -94,7 +86,6 @@ void main() {
         ),
         interstitialAdViewModelProvider.overrideWith(() => start),
         quizStatisticsDataSourceProvider.overrideWithValue(starts),
-        quizViewModelProvider.overrideWith(_Quizzes.new),
       ],
     );
     addTearDown(app.dispose);
@@ -150,7 +141,6 @@ void main() {
 
   List<Rect> buttons(WidgetTester tester) => [
     tester.getRect(find.widgetWithText(OutlinedButton, '다시 한 판')),
-    tester.getRect(find.widgetWithText(TextButton, '다른 퀴즈 고르기')),
     tester.getRect(find.widgetWithText(OutlinedButton, '홈으로')),
   ];
 
@@ -162,6 +152,7 @@ void main() {
         tester,
       ) async {
         await mount(tester, type, size: size);
+        expect(find.text('다른 퀴즈 고르기'), findsNothing);
         final before = buttons(tester);
         final ad = sdk.ads.single;
         final banner = find.byKey(ObjectKey(ad));
@@ -397,37 +388,6 @@ void main() {
     await mount(tester, QuizType.question, missing: true);
     expect(sdk.ads, isEmpty);
     expect(find.text('다시 한 판'), findsNothing);
-  });
-
-  testWidgets('광고 로드 전에도 다른 퀴즈 목록을 열고 닫을 수 있고 시작을 집계하지 않는다', (
-    tester,
-  ) async {
-    await mount(tester, QuizType.question);
-    final pending = sdk.ads.single;
-    await tester.tap(find.text('다른 퀴즈 고르기'));
-    await tester.pumpAndSettle();
-    expect(find.byType(BottomSheet), findsOneWidget);
-    pending.loaded();
-    await tester.pump();
-    expect(find.byKey(ObjectKey(pending)), findsNothing);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(find.byType(BottomSheet), findsNothing);
-    expect(pending.disposals, 1);
-    final current = sdk.ads.last..loaded();
-    await tester.pump();
-    expect(find.byKey(ObjectKey(current)), findsOneWidget);
-    await tester.tap(find.text('다른 퀴즈 고르기'));
-    await tester.pump();
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(current.disposals, 1);
-    current.loaded();
-    await tester.pump();
-    expect(find.byKey(ObjectKey(current)), findsNothing);
-    expect(sdk.ads, hasLength(3));
-    expect(start.decisions, [1]);
-    expect(starts.ids, [1]);
   });
 
   for (final type in [QuizType.question, QuizType.reaction]) {

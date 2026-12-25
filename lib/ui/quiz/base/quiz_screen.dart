@@ -21,7 +21,6 @@ import 'package:quiz_monster/ui/quiz/base/widgets/mini_game_shortcuts.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/quiz_app_bar.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/quiz_category_list.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/quiz_success_view.dart';
-import 'package:quiz_monster/ui/quiz/base/widgets/start_quiz_dialog.dart';
 
 // 한 판을 마치고 goNamed로 홈을 새로 열어도 탐색 위치를 복원한다.
 final _homeStorage = Provider((ref) => PageStorageBucket());
@@ -51,20 +50,14 @@ class _HomeScrollPhysics extends ScrollPhysics {
   }
 }
 
-class QuizScreen extends ConsumerStatefulWidget {
+class QuizScreen extends ConsumerWidget {
   static String get routeName => 'quiz';
 
-  const QuizScreen({super.key, this.candidate, this.shortcuts});
-  final QuizModel? candidate;
+  const QuizScreen({super.key, this.shortcuts});
   final List<MiniGameShortcut>? shortcuts;
 
-  @override
-  ConsumerState<QuizScreen> createState() => _QuizScreenState();
-}
-
-class _QuizScreenState extends ConsumerState<QuizScreen> {
-  List<MiniGameShortcut> get _shortcuts =>
-      widget.shortcuts ??
+  List<MiniGameShortcut> _shortcuts(BuildContext context) =>
+      shortcuts ??
       [
         MiniGameShortcut(
           label: '주사위',
@@ -89,19 +82,7 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
       ];
 
   @override
-  void initState() {
-    super.initState();
-    final quiz = widget.candidate;
-    if (quiz == null || quiz.type == null || quiz.id <= 0) return;
-    // 후보 선택은 기존 시작 안내까지만 연다. 취소하면 목록에 머문다.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
-      StartQuizDialog.show(context, quiz, GameEntry.recommendation);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(quizViewModelProvider);
     final theme = ref.watch(themeServiceProvider);
     final group = ref.watch(_groupProvider);
@@ -147,7 +128,7 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
             slivers: [
               QuizAppBar(items, loadFailed: state is PaginationError),
               SliverToBoxAdapter(
-                child: MiniGameShortcuts(items: _shortcuts),
+                child: MiniGameShortcuts(items: _shortcuts(context)),
               ),
               SliverToBoxAdapter(
                 child: Padding(

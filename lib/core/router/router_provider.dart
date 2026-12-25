@@ -27,15 +27,8 @@ final goRouterProvider = Provider((ref) {
       GoRoute(
         path: '/quiz',
         name: QuizScreen.routeName,
-        pageBuilder: (context, state) => buildSlidePage(
-          context,
-          state,
-          child: QuizScreen(
-            candidate: state.extra is QuizModel
-                ? state.extra as QuizModel
-                : null,
-          ),
-        ),
+        pageBuilder: (context, state) =>
+            buildSlidePage(context, state, child: const QuizScreen()),
       ),
       GoRoute(
         path: '/mini-game/dice',

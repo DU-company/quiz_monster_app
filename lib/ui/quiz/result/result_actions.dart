@@ -6,13 +6,10 @@ import 'package:quiz_monster/core/provider/page_controller_provider.dart';
 import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
-import 'package:quiz_monster/data/models/pagination_state.dart';
-import 'package:quiz_monster/data/models/quiz_model.dart';
 import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
 import 'package:quiz_monster/ui/common/widgets/dialog/base_confirm_dialog.dart';
 import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
-import 'package:quiz_monster/ui/quiz/base/quiz_view_model.dart';
 import 'package:quiz_monster/ui/quiz/detail/widgets/quiz_detail_success_view.dart';
 import 'package:quiz_monster/ui/quiz/etc/liar/liar_view_model.dart';
 import 'package:quiz_monster/ui/quiz/pass/view_model/pass_view_model.dart';
@@ -20,14 +17,10 @@ import 'package:quiz_monster/ui/quiz_settings/level/level_provider.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/set_time_view_model.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/time_count_screen.dart';
 
-void leaveResult(
-  BuildContext context,
-  WidgetRef ref, {
-  QuizModel? candidate,
-}) {
+void leaveResult(BuildContext context, WidgetRef ref) {
   ref.read(passViewModelProvider.notifier).reset();
   ref.read(quizRoundProvider.notifier).prepare(GameEntry.home);
-  context.goNamed(QuizScreen.routeName, extra: candidate);
+  context.goNamed(QuizScreen.routeName);
 }
 
 class ResultActions extends ConsumerStatefulWidget {
@@ -118,110 +111,41 @@ class _ResultActionsState extends ConsumerState<ResultActions> {
     );
   }
 
-  Future<void> _choose() async {
-    if (_pending || !_current) return;
-    final round = ref
-        .read(quizRoundProvider.notifier)
-        .resultFor(widget.roundId)
-        ?.round;
-    final list = ref.read(quizViewModelProvider);
-    final candidates = list is PaginationSuccess<QuizModel>
-        ? list.items
-              .where(
-                (q) =>
-                    q.type != null &&
-                    q.id > 0 &&
-                    q.id != round?.quizId,
-              )
-              .toList()
-        : <QuizModel>[];
-    if (round == null || candidates.isEmpty) {
-      _pending = true;
-      leaveResult(context, ref);
-      return;
-    }
-    setState(() => _pending = true);
-    final chosen = await showModalBottomSheet<QuizModel>(
-      context: context,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (sheet) => ListView(
-        shrinkWrap: true,
-        children: [
-          const ListTile(title: Text('다른 퀴즈 고르기')),
-          for (final quiz in candidates)
-            ListTile(
-              title: Text(quiz.title),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () {
-                if (ModalRoute.isCurrentOf(sheet) == true) {
-                  Navigator.of(sheet).pop(quiz);
-                }
-              },
-            ),
-        ],
-      ),
-    );
-    if (!mounted || !_current) return;
-    if (chosen == null) {
-      setState(() => _pending = false);
-    } else {
-      leaveResult(context, ref, candidate: chosen);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     // 결과에서는 다음 시작용 광고만 준비하고, 노출 판단은 시작 확정에 맡긴다.
     ref.watch(interstitialAdViewModelProvider.notifier);
-    final theme = ref.watch(themeServiceProvider);
-    final colors = theme.color;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TextButton(
-          onPressed: _pending ? null : _choose,
-          style: TextButton.styleFrom(
-            foregroundColor: widget.onReactionReplay == null
-                ? colors.subtext
-                : colors.onPrimary,
-            minimumSize: const Size(48, 48),
-            textStyle: theme.typo.body1,
+    final colors = ref.watch(themeServiceProvider).color;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 2,
+            child: PrimaryButton(
+              label: '홈으로',
+              backgroundColor: colors.mutedSurface,
+              foregroundColor: colors.ink,
+              onPressed: _pending
+                  ? null
+                  : () {
+                      if (!_pending && _current) {
+                        _pending = true;
+                        leaveResult(context, ref);
+                      }
+                    },
+            ),
           ),
-          child: const Text('다른 퀴즈 고르기'),
-        ),
-        const SizedBox(height: 4),
-        Row(
-          children: [
-            Expanded(
-              flex: 2,
-              child: PrimaryButton(
-                label: '홈으로',
-                backgroundColor: colors.mutedSurface,
-                foregroundColor: colors.ink,
-                onPressed: _pending
-                    ? null
-                    : () {
-                        if (!_pending && _current) {
-                          _pending = true;
-                          leaveResult(context, ref);
-                        }
-                      },
-              ),
+          const SizedBox(width: 10),
+          Expanded(
+            flex: 3,
+            child: PrimaryButton(
+              label: '다시 한 판',
+              onPressed: _pending ? null : _replay,
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              flex: 3,
-              child: PrimaryButton(
-                label: '다시 한 판',
-                onPressed: _pending ? null : _replay,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-      ],
+          ),
+        ],
+      ),
     );
   }
 }

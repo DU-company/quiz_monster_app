@@ -110,7 +110,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(ReactionAverageBox), findsOneWidget);
         expect(find.text('다시 한 판'), findsOneWidget);
-        expect(find.text('다른 퀴즈 고르기'), findsOneWidget);
+        expect(find.text('다른 퀴즈 고르기'), findsNothing);
         expect(find.text('홈으로'), findsOneWidget);
         expect(find.byType(CircularProgressIndicator), findsNothing);
       }

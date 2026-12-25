@@ -51,22 +51,18 @@ class _Source extends Fake implements QuizDataSource {
 }
 
 class _Home extends QuizViewModel {
-  _Home(this.hasCandidate);
-  final bool hasCandidate;
-
   @override
   PaginationState build() => PaginationSuccess(
     items: [
       quiz(1),
-      if (hasCandidate)
-        const QuizModel(
-          id: 2,
-          title: '반응속도',
-          subTitle: '',
-          desc: '',
-          type: QuizType.reaction,
-          group: QuizGroup.other,
-        ),
+      const QuizModel(
+        id: 2,
+        title: '반응속도',
+        subTitle: '',
+        desc: '',
+        type: QuizType.reaction,
+        group: QuizGroup.other,
+      ),
     ],
   );
 }
@@ -100,7 +96,6 @@ void main() {
 
   Future<void> mount(
     WidgetTester tester, {
-    bool candidate = true,
     String path = '/quiz-detail/1',
   }) async {
     final fonts = FontLoader('Roboto')
@@ -118,7 +113,7 @@ void main() {
       overrides: [
         quizDataSourceProvider.overrideWithValue(data),
         quizStatisticsDataSourceProvider.overrideWithValue(starts),
-        quizViewModelProvider.overrideWith(() => _Home(candidate)),
+        quizViewModelProvider.overrideWith(_Home.new),
         interstitialAdViewModelProvider.overrideWith(() => ad),
         countdownBeepProvider.overrideWithValue((
           play: (_) {},
@@ -240,14 +235,19 @@ void main() {
     expect(events.last['round_id'], 2);
   });
 
-  testWidgets('다른 퀴즈는 후보 선택과 실제 시작을 분리하고 첫 플레이만 직전 결과와 연결한다', (
-    tester,
-  ) async {
+  testWidgets('홈에서 다른 퀴즈를 시작해도 첫 플레이만 직전 결과와 연결한다', (tester) async {
     await mount(tester);
-    await tester.tap(find.text('다른 퀴즈 고르기'));
+    expect(find.text('다른 퀴즈 고르기'), findsNothing);
+    await tester.tap(find.text('홈으로'));
     await tester.pumpAndSettle();
-    expect(find.byType(ListTile), findsNWidgets(2));
-    expect(find.widgetWithText(ListTile, 'test'), findsNothing);
+    expect(find.byType(QuizScreen), findsOneWidget);
+    expect(find.byType(StartQuizDialog), findsNothing);
+    await tester.ensureVisible(find.text('기타 게임'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('기타 게임'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('반응속도'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('반응속도'));
     await tester.pumpAndSettle();
     expect(find.byType(StartQuizDialog), findsOneWidget);
@@ -257,7 +257,7 @@ void main() {
     await tester.pump();
     expect(ad.decisions, [1, 2]);
     expect(starts.ids, [1, 2]);
-    expect(events.last['entry'], 'recommendation');
+    expect(events.last['entry'], 'home');
     await proceed(tester);
     expect(events.last['event'], 'game_playable');
     expect(events.last['source_round_id'], 1);
@@ -287,14 +287,8 @@ void main() {
     app.dispose();
   });
 
-  testWidgets('결과에서 후보 목록과 뒤로가기를 취소해도 결과를 중복 기록하지 않는다', (
-    tester,
-  ) async {
+  testWidgets('결과에서 뒤로가기를 취소해도 결과를 중복 기록하지 않는다', (tester) async {
     await mount(tester);
-    await tester.tap(find.text('다른 퀴즈 고르기'));
-    await tester.pumpAndSettle();
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.tap(find.text('취소'));
@@ -360,16 +354,6 @@ void main() {
       events.where((e) => e['event'] == 'result_viewed'),
       hasLength(1),
     );
-    expect(starts.ids, [1]);
-    expect(ad.decisions, [1]);
-  });
-
-  testWidgets('추천 후보가 없으면 시작하지 않고 기존 목록을 연다', (tester) async {
-    await mount(tester, candidate: false);
-    await tester.tap(find.text('다른 퀴즈 고르기'));
-    await tester.pumpAndSettle();
-    expect(find.byType(QuizScreen), findsOneWidget);
-    expect(find.byType(StartQuizDialog), findsNothing);
     expect(starts.ids, [1]);
     expect(ad.decisions, [1]);
   });
