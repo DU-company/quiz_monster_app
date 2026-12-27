@@ -28,87 +28,6 @@ class DrawControls extends ConsumerWidget {
     final small = theme.typo.quizSubtitle;
     final radius = BorderRadius.circular(theme.layout.buttonRadius);
 
-    Widget bar({required Widget child, required VoidCallback onTap}) {
-      final body = Container(
-        constraints: const BoxConstraints(minHeight: 56),
-        alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 5,
-        ),
-        child: child,
-      );
-      return Material(
-        color: colors.mutedSurface,
-        borderRadius: radius,
-        child: InkWell(
-          borderRadius: radius,
-          onTap: ready ? onTap : null,
-          child: body,
-        ),
-      );
-    }
-
-    Widget arrow(String label) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Flexible(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(label, style: small, maxLines: 1),
-          ),
-        ),
-        Icon(Icons.chevron_right_rounded, color: colors.subtext),
-      ],
-    );
-
-    final entries = bar(
-      onTap: onEdit,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      wheel
-                          ? '항목 ${state.entries.length}개'
-                          : '참여자 ${state.entries.length}명',
-                      style: title,
-                      maxLines: 1,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    state.labels.entries
-                        .map((entry) {
-                          final value = wheel
-                              ? state.multipliers[entry.key]
-                              : 1;
-                          return value == 1
-                              ? entry.value
-                              : '${entry.value} ×$value';
-                        })
-                        .join(' · '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: small,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            arrow(wheel ? '편집' : '이름 편집'),
-          ],
-        ),
-      ),
-    );
-    if (wheel) return entries;
-
     Future<void> showHistory() async {
       final reset = await showModalBottomSheet<bool>(
         context: context,
@@ -122,91 +41,141 @@ class DrawControls extends ConsumerWidget {
       }
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (onHistory == null)
-          entries
-        else ...[
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '참여자 ${state.entries.length}명',
-                  style: theme.typo.headline6.copyWith(
-                    color: colors.ink,
-                  ),
-                ),
-              ),
-              TextButton(
-                onPressed: ready ? onEdit : null,
-                style: TextButton.styleFrom(
-                  foregroundColor: colors.ink,
-                ),
-                child: arrow('이름 편집'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Expanded(
-            child: SingleChildScrollView(
-              primary: false,
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final id in state.candidates)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 8,
-                        horizontal: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colors.mutedSurface,
-                        borderRadius: radius,
-                      ),
-                      child: Text(state.display(id), style: title),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ],
-        ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
+    Widget action(
+      String label,
+      IconData icon,
+      VoidCallback onPressed,
+    ) {
+      return TextButton(
+        onPressed: ready ? onPressed : null,
+        style: TextButton.styleFrom(
+          minimumSize: Size.square(theme.layout.touchTarget),
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          foregroundColor: colors.ink,
+          disabledForegroundColor: colors.inactive,
+          textStyle: small.copyWith(fontWeight: FontWeight.w600),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            mainAxisSize: MainAxisSize.min,
+            spacing: 6,
             children: [
-              Expanded(
-                child: FittedBox(
-                  alignment: Alignment.centerLeft,
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    '남은 공 ${state.candidates.length}개',
-                    style: small,
-                    maxLines: 1,
-                  ),
-                ),
-              ),
-              if (state.history.isNotEmpty)
-                Flexible(
-                  child: TextButton(
-                    onPressed: ready
-                        ? (onHistory ?? showHistory)
-                        : null,
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(0, 48),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                      ),
-                      foregroundColor: colors.ink,
-                    ),
-                    child: arrow('추첨 내역 ${state.history.length}개'),
-                  ),
-                ),
+              Icon(icon, size: 18),
+              Text(label, maxLines: 1),
             ],
           ),
         ),
+      );
+    }
+
+    final edit = action(
+      wheel ? '편집' : '이름 편집',
+      Icons.edit_outlined,
+      onEdit,
+    );
+    final summary = Text(
+      wheel
+          ? '항목 ${state.entries.length}개'
+          : '남은 공 ${state.candidates.length}개',
+      style: title,
+      maxLines: 1,
+      semanticsLabel: wheel
+          ? null
+          : '참여자 ${state.entries.length}명, 남은 공 ${state.candidates.length}개',
+    );
+    final inline = onHistory != null;
+    final status = ConstrainedBox(
+      constraints: BoxConstraints(
+        minHeight: theme.layout.touchTarget,
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Flexible(
+            flex: 3,
+            child: FittedBox(
+              alignment: Alignment.centerLeft,
+              fit: BoxFit.scaleDown,
+              child: summary,
+            ),
+          ),
+          Flexible(
+            flex: 7,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (state.history.isNotEmpty)
+                  Flexible(
+                    flex: 4,
+                    child: action(
+                      '추첨 내역 ${state.history.length}개',
+                      Icons.history_rounded,
+                      onHistory ?? showHistory,
+                    ),
+                  ),
+                if (!inline) ...[
+                  if (state.history.isNotEmpty)
+                    SizedBox(
+                      height: 14,
+                      child: VerticalDivider(
+                        width: 12,
+                        color: colors.divider,
+                      ),
+                    ),
+                  Flexible(flex: 3, child: edit),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (!inline) return status;
+
+    // 가로 태블릿의 남은 명단은 별도 패널에서만 보여 준다.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                '참여자 ${state.entries.length}명',
+                style: theme.typo.headline6.copyWith(
+                  color: colors.ink,
+                ),
+              ),
+            ),
+            edit,
+          ],
+        ),
+        const SizedBox(height: 16),
+        Expanded(
+          child: SingleChildScrollView(
+            primary: false,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final id in state.candidates)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 8,
+                      horizontal: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.mutedSurface,
+                      borderRadius: radius,
+                    ),
+                    child: Text(state.display(id), style: title),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        status,
       ],
     );
   }

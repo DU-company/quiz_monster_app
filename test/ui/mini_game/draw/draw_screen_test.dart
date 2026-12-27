@@ -117,6 +117,26 @@ Future<void> _tap(WidgetTester tester, String text) async {
 }
 
 void main() {
+  testWidgets('세로 모드에서는 명단을 반복하지 않고 수량과 편집을 한 줄에 표시한다', (
+    tester,
+  ) async {
+    final session = _Session();
+    for (final (screen, count, edit) in [
+      (const WheelScreen(), '항목 6개', '편집'),
+      (const BallDrawScreen(), '남은 공 8개', '이름 편집'),
+    ]) {
+      await session.open(tester, screen, size: const Size(320, 640));
+      expect(find.textContaining('민지'), findsNothing);
+      expect(
+        tester.getCenter(find.text(count)).dy,
+        closeTo(tester.getCenter(find.text(edit)).dy, 2),
+      );
+      await _tap(tester, edit);
+      expect(find.byType(TextField), findsOneWidget);
+      await _tap(tester, '완료');
+    }
+  });
+
   testWidgets('가로 추첨기는 키보드가 열려도 첫 입력과 연속 등록을 유지한다', (tester) async {
     final session = _Session();
     await session.open(
@@ -481,7 +501,7 @@ void main() {
       expect(find.byType(TextField), findsNothing);
       await _tap(tester, wheel ? '돌림판 돌리기' : '공 뽑기');
       expect((wheel ? session.wheel : session.balls).winnerId, 0);
-      expect(find.text('민지'), findsNWidgets(2));
+      expect(find.text('민지'), findsOneWidget);
       await session.leave(tester, game);
       await session.open(tester, screen, empty: true);
       final state = wheel ? session.wheel : session.balls;
@@ -798,7 +818,7 @@ void main() {
     await session.open(tester, const BallDrawScreen(), reduced: true);
     await _tap(tester, '이름 편집');
     await replaceList(tester, '민지', '민지');
-    expect(find.text('참여자 2명'), findsOneWidget);
+    expect(find.bySemanticsLabel('참여자 2명, 남은 공 2개'), findsOneWidget);
     expect(find.text('누가 뽑힐까요?'), findsNothing);
     expect(find.textContaining('추첨 내역'), findsNothing);
     expect(find.text('남은 공 2개'), findsOneWidget);
