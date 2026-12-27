@@ -12,6 +12,7 @@ import 'package:quiz_monster/core/router/router_provider.dart';
 import 'package:quiz_monster/core/service/quiz_icon_cache.dart';
 import 'package:quiz_monster/core/service/supabase_provider.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
+import 'package:quiz_monster/data/data_sources/quiz_statistics_data_source.dart';
 import 'package:quiz_monster/ui/ad/monetization_settings_provider.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_view_model.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/quiz_card.dart';
@@ -94,6 +95,10 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         supabaseProvider.overrideWithValue(client),
+        // 디버그 기본 차단을 유지하면서 모의 HTTP 클라이언트로 RPC를 검증한다.
+        quizStatisticsDataSourceProvider.overrideWithValue(
+          SupabaseQuizStatisticsDataSource(client),
+        ),
         quizIconCacheProvider.overrideWithValue(
           QuizIconCache(client: httpClient),
         ),

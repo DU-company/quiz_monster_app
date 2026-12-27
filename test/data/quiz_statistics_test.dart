@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:quiz_monster/core/exception/quiz_statistics_exception.dart';
 import 'package:quiz_monster/core/provider/quiz_start_statistics_provider.dart';
 import 'package:quiz_monster/core/provider/selected_quiz_provider.dart';
+import 'package:quiz_monster/core/service/supabase_provider.dart';
 import 'package:quiz_monster/data/data_sources/quiz_statistics_data_source.dart';
 import 'package:quiz_monster/data/models/mini_game_key.dart';
 import 'package:quiz_monster/data/models/quiz_model.dart';
@@ -52,6 +53,21 @@ void main() {
   void start() => container
       .read(quizStartStatisticsProvider.notifier)
       .recordSelectedQuiz();
+
+  test('디버그 기본 설정에서는 퀴즈와 미니게임 시작 시 Supabase에 접근하지 않는다', () async {
+    final isolated = ProviderContainer.test(
+      overrides: [
+        supabaseProvider.overrideWith((ref) => fail('디버그 통계 전송 시도')),
+      ],
+    );
+    final repository = isolated.read(
+      quizStatisticsRepositoryProvider,
+    );
+    await repository.recordStart(102);
+    for (final game in MiniGameKey.values) {
+      await repository.recordMiniGameStart(game);
+    }
+  });
 
   test('repository forwards quiz ID once', () async {
     await QuizStatisticsRepository(source).recordStart(80);
