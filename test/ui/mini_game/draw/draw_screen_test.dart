@@ -679,6 +679,38 @@ void main() {
     expect(session.stops, stops);
   });
 
+  testWidgets('작은 화면에서 글자를 키워도 남은 공 수와 추첨 내역이 버튼 위에 보인다', (
+    tester,
+  ) async {
+    tester.view.padding = const FakeViewPadding(top: 20);
+    final session = _Session();
+    await session.open(
+      tester,
+      const BallDrawScreen(),
+      size: const Size(320, 568),
+      scale: 1.6,
+      reduced: true,
+    );
+    session.container
+        .read(drawViewModelProvider(DrawGame.balls).notifier)
+        .setEntries(List.generate(16, (i) => '참가자${i + 1}'));
+    await tester.pumpAndSettle();
+    final draw = find.text('공 뽑기');
+    final viewport = tester.getRect(find.byType(CustomScrollView));
+    void expectVisible(String label) {
+      final bounds = tester.getRect(find.text(label));
+      expect(bounds.bottom, lessThanOrEqualTo(viewport.bottom));
+      expect(bounds.top, greaterThanOrEqualTo(viewport.top));
+    }
+
+    expectVisible('남은 공 16개');
+    await tester.tap(draw);
+    await tester.pumpAndSettle();
+    expectVisible('남은 공 15개');
+    expectVisible('추첨 내역 1개');
+    expect(find.text('추첨 내역 1개').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('두 동명이인의 배출·내역·소진·재시작과 명단 유지를 검증한다', (tester) async {
     final session = _Session();
     await session.open(tester, const BallDrawScreen(), reduced: true);

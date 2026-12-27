@@ -483,10 +483,18 @@ void main() {
     container.read(selectedQuizProvider.notifier).state = quiz(100);
     await mount(tester, const SetLevelScreen());
     final route = ModalRoute.of(tester.element(find.text('난이도 선택')));
+    await expectLater(
+      tester,
+      meetsGuideline(labeledTapTargetGuideline),
+    );
     await tester.tap(find.text('어려움'));
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('설정 2단계 중 2단계, 한 문제당 시간'));
     await tester.pumpAndSettle();
+    await expectLater(
+      tester,
+      meetsGuideline(labeledTapTargetGuideline),
+    );
     expect(
       ModalRoute.of(tester.element(find.text('한 문제당 시간'))),
       same(route),

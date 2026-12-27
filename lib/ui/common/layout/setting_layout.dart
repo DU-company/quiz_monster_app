@@ -180,18 +180,18 @@ class _StepTabs extends ConsumerWidget {
         children: [
           for (final (index, page) in pages.indexed)
             Expanded(
-              child: Semantics(
-                selected: current == index,
-                label:
-                    '설정 ${pages.length}단계 중 ${index + 1}단계, ${page.label}',
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: Size(0, theme.layout.touchTarget),
-                    shape: const RoundedRectangleBorder(),
-                    overlayColor: theme.color.primary,
-                  ),
-                  onPressed: () => onSelect(index),
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  minimumSize: Size(0, theme.layout.touchTarget),
+                  shape: const RoundedRectangleBorder(),
+                  overlayColor: theme.color.primary,
+                ),
+                onPressed: () => onSelect(index),
+                child: Semantics(
+                  selected: current == index,
+                  label:
+                      '설정 ${pages.length}단계 중 ${index + 1}단계, ${page.label}',
                   child: Container(
                     height: 4,
                     decoration: BoxDecoration(

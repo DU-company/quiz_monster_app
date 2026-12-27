@@ -51,7 +51,10 @@ class DrawControls extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Flexible(
-          child: Text(label, style: small, textAlign: TextAlign.end),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(label, style: small, maxLines: 1),
+          ),
         ),
         Icon(Icons.chevron_right_rounded, color: colors.subtext),
       ],
@@ -67,11 +70,15 @@ class DrawControls extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    wheel
-                        ? '항목 ${state.entries.length}개'
-                        : '참여자 ${state.entries.length}명',
-                    style: title,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      wheel
+                          ? '항목 ${state.entries.length}개'
+                          : '참여자 ${state.entries.length}명',
+                      style: title,
+                      maxLines: 1,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -123,9 +130,14 @@ class DrawControls extends ConsumerWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Expanded(
-                child: Text(
-                  '남은 공 ${state.candidates.length}개',
-                  style: small,
+                child: FittedBox(
+                  alignment: Alignment.centerLeft,
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '남은 공 ${state.candidates.length}개',
+                    style: small,
+                    maxLines: 1,
+                  ),
                 ),
               ),
               if (state.history.isNotEmpty)
