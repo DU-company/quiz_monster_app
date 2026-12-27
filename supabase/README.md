@@ -151,3 +151,12 @@ flutter test test/data/quiz_statistics_api_test.dart
 사용자 요청으로 운영 프로젝트 `ecgixrbdqlkshkpnelsa`에 `20261008010000_quiz_start_recording.sql`을 적용했다. 함수 생성·권한과 해당 migration 이력만 단일 트랜잭션으로 등록하고 PostgREST 스키마 캐시를 갱신했다. 기존 테이블 ACL과 데이터는 유지했다. anon 역할로 2회 증가, 잘못된 ID 거부, 직접 INSERT 차단을 검증한 뒤 테스트 트랜잭션 전체를 rollback했다. 최종 통계는 0행이며 테스트 수치는 남지 않았다. 적용·검증 기록은 Git 제외 `.local-backups/statistics-deploy-20261105/`에 있다. 실기기 시작 흐름·스토어 앱 배포는 별도 미완료다.
 
 2026-11-05 후속 확인: 사용자가 USB 연결 iPhone에서 실제 통계 집계 성공을 확인했다. 앱 시작 경로 연결·중복 방지와 관련 테스트를 함께 커밋한다. 광고 SDK 모든 분기의 실기기 확인과 스토어 배포까지 완료한 의미는 아니다.
+
+## 미니게임 실행 통계
+
+`record_mini_game_start(p_game_key text)`는 실행이 시작되면 `mini_game_start_daily_counts`의 한국 날짜(`stat_date`)와 게임 키(`game_key`)별 `start_count`를 1씩 증가시킨다. 주사위는 `dice`, 윷 던지기는 `yut`, 돌림판은 `wheel`, 추첨볼은 `balls`다. 기존 퀴즈 ID와 집계는 그대로 유지한다.
+
+- 명단 입력, 화면 진입, 진행 중 중복 입력, 초기화, 결과 확인은 제외한다. 앱은 참가자 이름, 결과, 기기 식별자를 전달하지 않는다.
+- 공개 RPC는 anon과 authenticated가 실행할 수 있다. 직접 쓰기는 차단하며 authenticated의 조회는 `is_dashboard_admin()` 정책을 따른다. 서버에서 실제 플레이 여부를 검증하지 않으며, 오프라인이나 요청 실패 시 재전송하지 않으므로 집계값은 이용 추세 확인용이다.
+- `migrations/20261227010000_mini_game_start_recording.sql`을 적용한 뒤 앱을 배포한다. `rollback/mini_game_start_recording.sql`은 RPC만 제거해 누적 데이터를 보존한다.
+- `tests/mini_game_start_recording_test.sql`은 격리된 `quiz_statistics_mini_test` DB에서만 실행한다. 테스트용 anon, authenticated 역할을 만들고 `public.is_dashboard_admin()`이 `current_setting('test.admin', true) = 'yes'`를 반환하도록 구성한다.
