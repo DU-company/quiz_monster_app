@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quiz_monster/core/exception/quiz_statistics_exception.dart';
 import 'package:quiz_monster/data/data_sources/quiz_statistics_data_source.dart';
+import 'package:quiz_monster/data/models/mini_game_key.dart';
 
 final quizStatisticsRepositoryProvider = Provider(
   (ref) => QuizStatisticsRepository(
@@ -13,13 +14,15 @@ class QuizStatisticsRepository {
 
   QuizStatisticsRepository(this.dataSource);
 
-  // 통계 API 전송
-  Future<void> recordStart(int quizId) async {
+  Future<void> recordStart(int quizId) =>
+      _record(() => dataSource.recordStart(quizId));
+
+  Future<void> recordMiniGameStart(MiniGameKey game) =>
+      _record(() => dataSource.recordMiniGameStart(game));
+
+  Future<void> _record(Future<void> Function() send) async {
     try {
-      // 통계 API 전송
-      await dataSource
-          .recordStart(quizId)
-          .timeout(const Duration(seconds: 10));
+      await send().timeout(const Duration(seconds: 10));
     } catch (_) {
       throw QuizStatisticsException();
     }

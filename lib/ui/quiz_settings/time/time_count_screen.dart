@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:quiz_monster/core/provider/monetization_recorder_provider.dart';
@@ -30,14 +32,28 @@ class TimeCountScreen extends ConsumerStatefulWidget {
 }
 
 class _TimeCountScreenState extends ConsumerState<TimeCountScreen>
-    with WidgetsBindingObserver, GameVisibility<TimeCountScreen> {
+    with
+        SingleTickerProviderStateMixin,
+        WidgetsBindingObserver,
+        GameVisibility<TimeCountScreen> {
   static const _ready = Duration(milliseconds: 1500);
+  static const _counting = Duration(seconds: 3);
   static const _end = Duration(milliseconds: 5500);
   final _clock = GameClock();
+  final _progress = ValueNotifier(0.0);
+  late final Ticker _ringTicker;
   QuizSound? _playingBeep;
   late final QuizRound? _round;
   int? _step;
   bool _leaving = false;
+
+  // 프레임 수가 아닌 게임 시계로 진행도를 계산해 소리와 숫자에 맞춘다.
+  void _syncRing() {
+    _progress.value =
+        ((_clock.elapsed - _ready).inMicroseconds /
+                _counting.inMicroseconds)
+            .clamp(0.0, 1.0);
+  }
 
   void _playBeep(Duration offset) {
     if (_playingBeep != null) return;
@@ -54,6 +70,7 @@ class _TimeCountScreenState extends ConsumerState<TimeCountScreen>
   @override
   void initState() {
     super.initState();
+    _ringTicker = createTicker((_) => _syncRing());
     final round = ref.read(quizRoundProvider);
     _round =
         round != null &&
@@ -78,6 +95,7 @@ class _TimeCountScreenState extends ConsumerState<TimeCountScreen>
     }
     final elapsed = _clock.elapsed;
     if (elapsed >= _end) {
+      _ringTicker.stop();
       _clock.stop();
       _stopBeep();
       setState(() => _leaving = true);
@@ -88,6 +106,12 @@ class _TimeCountScreenState extends ConsumerState<TimeCountScreen>
       return;
     }
     final offset = elapsed - _ready;
+    _syncRing();
+    if (offset >= _counting) {
+      _ringTicker.stop();
+    } else if (!_ringTicker.isActive) {
+      _ringTicker.start();
+    }
     _playBeep(offset);
     setState(() => _step = 3 - offset.inSeconds);
     _clock.at(
@@ -101,6 +125,7 @@ class _TimeCountScreenState extends ConsumerState<TimeCountScreen>
     if (_leaving || _round == null) return;
     _clock.setActive(active);
     if (!active) {
+      _ringTicker.stop();
       _stopBeep();
       return;
     }
@@ -116,6 +141,8 @@ class _TimeCountScreenState extends ConsumerState<TimeCountScreen>
 
   @override
   void dispose() {
+    _ringTicker.dispose();
+    _progress.dispose();
     _clock.stop();
     _stopBeep();
     super.dispose();
@@ -164,32 +191,53 @@ class _TimeCountScreenState extends ConsumerState<TimeCountScreen>
         (detail is QuizDetailLoading ||
             (count != null && (local || count > 0)));
 
-    return DefaultLayout(
-      needWillPopScope: true,
-      needPadding: false,
-      backgroundColor: theme.color.secondary,
-      child: LayoutBuilder(
-        builder: (context, box) {
-          return Stack(
-            fit: StackFit.expand,
+    // 배너가 늦게 도착해도 숫자와 팁을 옮기지 않는다.
+    final bannerHeight = largeBannerMaxHeight(context);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: DefaultLayout(
+        needWillPopScope: true,
+        needPadding: false,
+        needSafeArea: false,
+        backgroundColor: theme.color.primary,
+        child: SafeArea(
+          bottom: false,
+          child: Column(
             children: [
-              CountdownContent(
-                title: title,
-                guide: guide,
-                step: _step,
+              Expanded(
+                child: CountdownContent(
+                  title: title,
+                  guide: guide,
+                  step: _step,
+                  progress: _progress,
+                ),
               ),
-              if (showBanner)
-                Align(
-                  alignment: Alignment.bottomCenter,
-                  child: AdaptiveBanner(
-                    placement: AdPlacement.countdownBanner,
-                    width: box.maxWidth.floor(),
-                    maxHeight: box.maxHeight * 0.18,
+              ColoredBox(
+                color: theme.color.canvas,
+                child: SafeArea(
+                  top: false,
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: bannerHeight,
+                    child: showBanner
+                        ? LayoutBuilder(
+                            builder: (context, box) => Align(
+                              alignment: Alignment.bottomCenter,
+                              child: AdaptiveBanner(
+                                placement:
+                                    AdPlacement.countdownBanner,
+                                width: box.maxWidth.floor(),
+                                maxHeight: bannerHeight,
+                              ),
+                            ),
+                          )
+                        : null,
                   ),
                 ),
+              ),
             ],
-          );
-        },
+          ),
+        ),
       ),
     );
   }

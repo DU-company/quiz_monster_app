@@ -151,7 +151,7 @@ void main() {
         continue;
       }
       finish(2);
-      rounds.prepare(GameEntry.recommendation);
+      rounds.prepare(GameEntry.home);
       start(fly: true);
       rounds.playable(3);
       rounds.exit(3);

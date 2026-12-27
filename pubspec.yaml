@@ -34,6 +34,7 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
 
   # API
+  http: ^1.6.0
   supabase_flutter: ^2.8.3
   json_annotation: ^4.9.0
 
@@ -46,12 +47,14 @@ dependencies:
   cached_network_image: ^3.4.1
   fluttertoast: ^8.2.11
   flutter_svg: ^2.2.3
+  vector_graphics_compiler: ^1.1.19
+  vector_math: ^2.2.0
 
   # UX
   audioplayers: ^5.2.1
   clock: ^1.1.2
   in_app_review: ^2.0.10
-  google_mobile_ads: ^5.3.1
+  google_mobile_ads: ^9.3.0
 
   # Local DB
   shared_preferences: ^2.5.4
@@ -99,6 +102,14 @@ flutter:
 
   assets:
     - assets/img/
+    - assets/icons/quiz-default.svg
+    - assets/icons/example-arrow.svg
+    - assets/icons/mini/
+    - assets/icons/level/
+    - assets/dice_throw.mp3
+    - assets/yut_throw.mp3
+    - assets/wheel_tick.wav
+    - assets/ball_draw.mp3
     - assets/beep.mp3
     - assets/three_counts.mp3
     - .env

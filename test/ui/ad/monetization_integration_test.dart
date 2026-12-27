@@ -166,7 +166,7 @@ void main() {
         await tester.pump();
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
-        expect(find.text('Q) $number판 질문'), findsOneWidget);
+        expect(find.text('$number판 질문'), findsOneWidget);
         expect(
           tester
               .widget<TimerWidget>(find.byType(TimerWidget))
@@ -178,9 +178,9 @@ void main() {
       await checkBanner(MonetizationFeature.homeBanner);
       for (final target in [
         find.text('test'),
-        find.text('시작하기'),
-        find.byIcon(Icons.star_border).at(1),
-        find.text('NEXT'),
+        find.text('게임 설정하기'),
+        find.text('보통'),
+        find.text('다음'),
       ]) {
         await tester.tap(target);
         await tester.pumpAndSettle();
@@ -188,17 +188,17 @@ void main() {
       app
           .read(timeViewModelProvider.notifier)
           .onTimeChanged(const Duration(seconds: 12));
-      await tester.tap(find.text('START'));
+      await tester.tap(find.text('시작하기'));
       await play(1);
-      await tester.tap(find.text('정답'));
+      await tester.tap(find.text('정답 보기'));
       await tester.pump();
       await tester.tap(find.text('마치기'));
       await tester.pumpAndSettle();
       await checkBanner(MonetizationFeature.resultBanner);
       expect(ads.every((ad) => ad.shows == 0), isTrue);
 
-      await tester.tap(find.text('한 판 더'));
-      await tester.tap(find.text('한 판 더'));
+      await tester.tap(find.text('다시 한 판'));
+      await tester.tap(find.text('다시 한 판'));
       if (showAd) {
         final shown = ads.singleWhere((ad) => ad.shows == 1);
         final callback = shown.fullScreenContentCallback!;
@@ -239,10 +239,14 @@ void main() {
           .map((e) => e['placement']);
       expect(requests.length, banners.ads.length + ads.length);
       expect(requests.toSet(), {
-        for (final feature in enabled)
-          feature == MonetizationFeature.interstitial
-              ? 'startInterstitial'
-              : feature.name,
+        // 퀴즈만 진행한 경우 미니게임 배너는 활성 상태여도 요청하지 않는다.
+        if (enabled.contains(MonetizationFeature.homeBanner))
+          'homeBanner',
+        if (enabled.contains(MonetizationFeature.countdownBanner))
+          'countdownBanner',
+        if (enabled.contains(MonetizationFeature.resultBanner))
+          'resultBanner',
+        if (showAd) 'startInterstitial',
       });
       expect(
         events

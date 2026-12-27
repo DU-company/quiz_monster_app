@@ -1,88 +1,97 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
+import 'package:quiz_monster/core/const/data.dart';
 import 'package:quiz_monster/core/provider/monetization_recorder_provider.dart';
-import 'package:quiz_monster/data/entities/quiz_entity.dart';
+import 'package:quiz_monster/core/theme/responsive/layout.dart';
+import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/models/quiz_model.dart';
-import 'package:quiz_monster/ui/ad/adaptive_banner.dart';
-import 'package:quiz_monster/ui/quiz/base/widgets/quiz_app_bar.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/quiz_card.dart';
-import 'package:quiz_monster/ui/quiz/base/widgets/quiz_category_list.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/start_quiz_dialog.dart';
 import 'package:quiz_monster/ui/wishlist/wishlist_view_model.dart';
 
-final _indexProvider = StateProvider((ref) => 0);
-
-const _groups = [
-  QuizGroup.guess,
-  QuizGroup.liar,
-  QuizGroup.continuation,
-  QuizGroup.charades,
-  QuizGroup.speed,
-  QuizGroup.other,
-];
-
+/// 홈과 찜에서 같은 퀴즈 선택·찜 동작을 제공한다.
 class QuizSuccessView extends ConsumerWidget {
+  const QuizSuccessView(
+    this.items, {
+    super.key,
+    this.grid = false,
+    this.entry = GameEntry.home,
+  });
+
   final List<QuizModel> items;
-  const QuizSuccessView(this.items, {super.key});
+  final bool grid;
+  final GameEntry entry;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final layout = ref.watch(themeServiceProvider).layout;
     final wishlist = ref.watch(wishlistViewModelProvider);
-    final currentIndex = ref.watch(_indexProvider);
 
-    final group = _groups[currentIndex];
-    final pList = items
-        .where((model) => model.group == group)
-        .toList();
-    return AnchoredBannerLayout(
-      placement: AdPlacement.homeBanner,
-      enabled: pList.any((quiz) => quiz.id > 0 && quiz.type != null),
-      child: CustomScrollView(
-        physics: BouncingScrollPhysics(),
-        slivers: [
-          QuizAppBar(items),
-          QuizCategoryList(
-            onPressed: (index) {
-              ref.read(_indexProvider.notifier).state = index;
-            },
-            currentIndex: currentIndex,
+    Widget card(QuizModel model) {
+      return Semantics(
+        button: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => StartQuizDialog.show(context, model, entry),
+          child: QuizCard.fromModel(
+            key: ValueKey(model.id),
+            model: model,
+            grid: grid,
+            subtitle: entry == GameEntry.wishlist
+                ? CATEGORIES[model.group.index]
+                : null,
+            isLiked: wishlist.contains(model.id),
+            onLikePressed: () => ref
+                .read(wishlistViewModelProvider.notifier)
+                .toggleLike(model),
           ),
-          SliverPadding(
-            padding: EdgeInsets.only(right: 8, left: 8, bottom: 32),
-            sliver: SliverList.separated(
-              separatorBuilder: (_, _) => const SizedBox(height: 8),
-              itemCount: pList.length,
-              itemBuilder: (context, index) {
-                final model = pList[index];
-                final isLiked = wishlist.any((id) => id == model.id);
+        ),
+      );
+    }
 
-                return GestureDetector(
-                  onTap: () => onTapCard(context, ref, model),
-                  child: QuizCard.fromModel(
-                    isLiked: isLiked,
-                    onLikePressed: () => ref
-                        .read(wishlistViewModelProvider.notifier)
-                        .toggleLike(model),
-                    model: model,
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
+    if (!grid) {
+      return SliverPadding(
+        padding: const EdgeInsets.only(top: 2, bottom: 24),
+        sliver: SliverList.builder(
+          itemCount: items.length,
+          itemBuilder: (_, index) => card(items[index]),
+        ),
+      );
+    }
+
+    final columns =
+        context.isTabletLandscape && context.screenSize.width >= 1000
+        ? 3
+        : 2;
+    return SliverPadding(
+      padding: EdgeInsets.fromLTRB(
+        layout.pagePadding,
+        17,
+        layout.pagePadding,
+        24,
       ),
-    );
-  }
-
-  void onTapCard(
-    BuildContext context,
-    WidgetRef ref,
-    QuizModel model,
-  ) {
-    showDialog(
-      context: context,
-      builder: (context) => StartQuizDialog(model: model),
+      sliver: SliverList.separated(
+        itemCount: (items.length / columns).ceil(),
+        separatorBuilder: (_, _) => SizedBox(height: layout.gap),
+        itemBuilder: (_, row) {
+          final index = row * columns;
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < columns; i++) ...[
+                  if (i > 0) SizedBox(width: layout.gap),
+                  Expanded(
+                    child: index + i < items.length
+                        ? card(items[index + i])
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }

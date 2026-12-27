@@ -42,6 +42,7 @@ extension RoundSettings on QuizRound {
 typedef QuizResult = ({
   QuizRound round,
   String title,
+  QuizGroup group,
   int count,
   List<String> correctWords,
   List<String> passedWords,
@@ -267,12 +268,18 @@ class QuizRoundController extends Notifier<QuizRound?> {
       QuizType.fly => false,
     };
     if (!valid) return false;
+    final quiz = ref.read(selectedQuizProvider)!;
     _result = (
       round: round,
-      title: ref.read(selectedQuizProvider)!.title,
-      count: round.type == QuizType.image
-          ? displayedImageCount
-          : pass?.itemCount ?? count ?? 0,
+      title: quiz.title,
+      group: quiz.group,
+      count: switch (round.type) {
+        QuizType.image => displayedImageCount,
+        // 시간이 먼저 끝난 경우 아직 판정하지 않은 제시어는 제외한다.
+        QuizType.pass =>
+          pass!.correctWords.length + pass.passedWords.length,
+        _ => count ?? 0,
+      },
       correctWords: List<String>.unmodifiable(
         pass?.correctWords ?? const [],
       ),

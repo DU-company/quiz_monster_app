@@ -14,6 +14,13 @@ final bannerWidgetBuilderProvider =
           (ad) => AdWidget(key: ObjectKey(ad), ad: ad),
     );
 
+// SDK는 안전 영역을 제외하기 전의 화면 높이를 기준으로 크기를 결정한다.
+double largeBannerMaxHeight(BuildContext context) =>
+    (MediaQuery.sizeOf(context).height * .20).ceilToDouble().clamp(
+      50.0,
+      150.0,
+    );
+
 // 배너 응답 전부터 아래쪽 공간만 확보해 목록과 결과 버튼을 움직이지 않는다.
 class AnchoredBannerLayout extends ConsumerWidget {
   const AnchoredBannerLayout({
@@ -21,6 +28,7 @@ class AnchoredBannerLayout extends ConsumerWidget {
     required this.placement,
     required this.child,
     this.enabled = true,
+    this.bannerInset = 0,
     this.roundId,
   }) : assert(
          placement == AdPlacement.homeBanner ||
@@ -30,6 +38,7 @@ class AnchoredBannerLayout extends ConsumerWidget {
   final AdPlacement placement;
   final Widget child;
   final bool enabled;
+  final double bannerInset;
   final int? roundId;
 
   @override
@@ -43,13 +52,12 @@ class AnchoredBannerLayout extends ConsumerWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final bottom = MediaQuery.paddingOf(context).bottom;
-        final side = home ? 8.0 : 0.0;
+        final side = home ? 8.0 : bannerInset;
         final width = (box.maxWidth - side * 2).floor();
         // 실제 광고에는 SDK 크기만 쓰고, 콘텐츠를 가릴 만큼 크면 생략한다.
-        final maxHeight = math.min(
-          90.0,
-          (box.maxHeight - bottom) * 0.15,
-        );
+        final maxHeight = home
+            ? math.min(90.0, (box.maxHeight - bottom) * .15)
+            : largeBannerMaxHeight(context);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -110,6 +118,7 @@ class AdaptiveBanner extends ConsumerWidget {
     final slot = (
       placement: placement,
       width: width,
+      maxHeight: maxHeight.floor(),
       roundId: roundId,
     );
     return _BannerView(

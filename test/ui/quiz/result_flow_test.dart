@@ -23,7 +23,6 @@ import 'package:quiz_monster/ui/quiz/detail/widgets/quiz_detail_success_view.dar
 import 'package:quiz_monster/ui/quiz/detail/widgets/timer_widget.dart';
 import 'package:quiz_monster/ui/quiz/timing/quiz_sound.dart';
 import 'package:quiz_monster/ui/quiz_settings/level/level_provider.dart';
-import 'package:quiz_monster/ui/quiz_settings/time/quiz_start_button.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/time_count_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -52,22 +51,18 @@ class _Source extends Fake implements QuizDataSource {
 }
 
 class _Home extends QuizViewModel {
-  _Home(this.hasCandidate);
-  final bool hasCandidate;
-
   @override
   PaginationState build() => PaginationSuccess(
     items: [
       quiz(1),
-      if (hasCandidate)
-        const QuizModel(
-          id: 2,
-          title: '반응속도',
-          subTitle: '',
-          desc: '',
-          type: QuizType.reaction,
-          group: QuizGroup.other,
-        ),
+      const QuizModel(
+        id: 2,
+        title: '반응속도',
+        subTitle: '',
+        desc: '',
+        type: QuizType.reaction,
+        group: QuizGroup.other,
+      ),
     ],
   );
 }
@@ -101,7 +96,7 @@ void main() {
 
   Future<void> mount(
     WidgetTester tester, {
-    bool candidate = true,
+    QuizType type = QuizType.question,
     String path = '/quiz-detail/1',
   }) async {
     final fonts = FontLoader('Roboto')
@@ -119,7 +114,7 @@ void main() {
       overrides: [
         quizDataSourceProvider.overrideWithValue(data),
         quizStatisticsDataSourceProvider.overrideWithValue(starts),
-        quizViewModelProvider.overrideWith(() => _Home(candidate)),
+        quizViewModelProvider.overrideWith(_Home.new),
         interstitialAdViewModelProvider.overrideWith(() => ad),
         countdownBeepProvider.overrideWithValue((
           play: (_) {},
@@ -142,7 +137,7 @@ void main() {
       ],
     );
     addTearDown(app.dispose);
-    app.read(selectedQuizProvider.notifier).state = quiz(1);
+    app.read(selectedQuizProvider.notifier).state = quiz(1, type);
     app.read(levelProvider.notifier).state = 2;
     app
         .read(quizRoundProvider.notifier)
@@ -162,17 +157,17 @@ void main() {
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    if (path != '/quiz-detail/1') return;
-    await tester.tap(find.text('다음 ▶️'));
+    if (path != '/quiz-detail/1' || type != QuizType.question) return;
+    await tester.tap(find.byIcon(Icons.chevron_right_rounded));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 5));
     await tester.pump();
-    await tester.tap(find.text('정답'));
+    await tester.tap(find.text('정답 보기'));
     await tester.pump();
     await tester.tap(find.text('마치기'));
     await tester.pumpAndSettle();
-    expect(find.text('2문제를 풀었어요'), findsOneWidget);
-    expect(find.text(startAdNotice), findsOneWidget);
+    expect(find.bySemanticsLabel('표시한 문제 2개'), findsOneWidget);
+    expect(find.textContaining('전면 광고'), findsNothing);
     expect(starts.ids, [1]);
     expect(ad.decisions, [1]);
   }
@@ -189,14 +184,105 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   }
 
-  testWidgets('한 판 더는 이전 설정만 복원하고 광고 종료 후 같은 퀴즈를 한 번 새로 조회한다', (
+  testWidgets('파리 5문제를 연속으로 진행하고 다시하기에서만 설정을 유지해 새 판을 시작한다', (
+    tester,
+  ) async {
+    await mount(tester, type: QuizType.fly);
+    final oldRound = app.read(quizRoundProvider)!;
+    final fly = find.byKey(const ValueKey('fly-0'));
+    for (var number = 1; number <= 5; number++) {
+      expect(
+        find.bySemanticsLabel('전체 5문제 중 $number번째'),
+        findsOneWidget,
+      );
+      expect(find.text('정답 확인'), findsOneWidget);
+      expect(find.byType(TimeCountScreen), findsNothing);
+      expect(
+        tester
+            .widget<TimerWidget>(find.byType(TimerWidget))
+            .remainingSeconds,
+        12,
+      );
+      await tester.pump(Duration(seconds: number == 2 ? 12 : 2));
+      final stopped = tester.getCenter(fly);
+      await tester.tap(find.text('정답 확인'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+      expect(tester.getCenter(fly), stopped);
+      expect(
+        tester
+            .widget<TimerWidget>(find.byType(TimerWidget))
+            .remainingSeconds,
+        number == 2 ? 0 : 10,
+      );
+      expect(starts.ids, [1]);
+      expect(ad.decisions, [1]);
+      expect(app.read(quizRoundProvider)!.id, oldRound.id);
+      expect(events.map((e) => e['event']), [
+        'game_start_confirmed',
+        'game_playable',
+      ]);
+      if (number < 5) {
+        final previous = tester.element(fly);
+        expect(find.text('다시하기'), findsNothing);
+        await tester.tap(find.text('다음 문제'));
+        await tester.tap(find.text('다음 문제'));
+        await tester.pump();
+        expect(tester.element(fly), isNot(same(previous)));
+      }
+    }
+    final oldFly = tester.element(fly);
+    final position = tester.getCenter(fly);
+    expect(find.text('다음 문제'), findsNothing);
+    await tester.tap(find.text('다시하기'));
+    await tester.tap(find.text('다시하기'));
+    await tester.pump(const Duration(seconds: 8));
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.text('게임 계속하기'), findsNothing);
+    expect(tester.element(fly), same(oldFly));
+    expect(tester.getCenter(fly), position);
+    expect(find.byType(TimeCountScreen), findsNothing);
+    expect(starts.ids, [1, 1]);
+    expect(ad.decisions, [1, 2]);
+    final nextRound = app.read(quizRoundProvider)!;
+    expect(nextRound.id, isNot(oldRound.id));
+    expect(nextRound.level, oldRound.level);
+    expect(nextRound.duration, oldRound.duration);
+    await proceed(tester);
+    expect(tester.element(fly), isNot(same(oldFly)));
+    expect(
+      tester
+          .widget<TimerWidget>(find.byType(TimerWidget))
+          .remainingSeconds,
+      12,
+    );
+    expect(find.text('정답 확인'), findsOneWidget);
+    expect(find.text('다시하기'), findsNothing);
+    expect(find.bySemanticsLabel('전체 5문제 중 1번째'), findsOneWidget);
+    expect(events.map((e) => e['event']), [
+      'game_start_confirmed',
+      'game_playable',
+      'game_start_confirmed',
+      'game_playable',
+    ]);
+    expect(data.levels, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+    app.dispose();
+  });
+
+  testWidgets('다시 한 판은 이전 설정만 복원하고 광고 종료 후 같은 퀴즈를 한 번 새로 조회한다', (
     tester,
   ) async {
     await mount(tester);
     app.read(levelProvider.notifier).state = 1;
-    await tester.tap(find.text('한 판 더'));
-    await tester.tap(find.text('한 판 더'));
+    await tester.tap(find.text('다시 한 판'));
+    await tester.tap(find.text('다시 한 판'));
     await tester.pump(const Duration(seconds: 8));
+    await tester.tap(find.byTooltip('결과 닫기'));
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.text('퀴즈 결과를 닫고 홈으로 이동할까요?'), findsNothing);
     expect(ad.decisions, [1, 2]);
     expect(starts.ids, [1, 1]);
     expect(data.levels, [2]);
@@ -208,7 +294,7 @@ void main() {
     expect(app.read(currentIndexProvider), 0);
     expect(app.read(pageControllerProvider).page, 0);
     expect(app.read(showAnswerProvider), isFalse);
-    expect(find.text('Q) 2판 질문 0'), findsOneWidget);
+    expect(find.text('2판 질문 0'), findsOneWidget);
     expect(
       tester
           .widget<TimerWidget>(find.byType(TimerWidget))
@@ -228,7 +314,7 @@ void main() {
     expect(events[2]['question_number'], 2);
     expect(events.last['source_round_id'], 1);
     expect(events.last['round_id'], 2);
-    await tester.tap(find.byIcon(Icons.arrow_back_ios));
+    await tester.tap(find.byTooltip('게임 종료'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('종료하기'));
@@ -237,14 +323,19 @@ void main() {
     expect(events.last['round_id'], 2);
   });
 
-  testWidgets('다른 퀴즈는 후보 선택과 실제 시작을 분리하고 첫 플레이만 직전 결과와 연결한다', (
-    tester,
-  ) async {
+  testWidgets('홈에서 다른 퀴즈를 시작해도 첫 플레이만 직전 결과와 연결한다', (tester) async {
     await mount(tester);
-    await tester.tap(find.text('다른 퀴즈 고르기'));
+    expect(find.text('다른 퀴즈 고르기'), findsNothing);
+    await tester.tap(find.text('홈으로'));
     await tester.pumpAndSettle();
-    expect(find.byType(ListTile), findsNWidgets(2));
-    expect(find.widgetWithText(ListTile, 'test'), findsNothing);
+    expect(find.byType(QuizScreen), findsOneWidget);
+    expect(find.byType(StartQuizDialog), findsNothing);
+    await tester.ensureVisible(find.text('기타 게임'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('기타 게임'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('반응속도'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('반응속도'));
     await tester.pumpAndSettle();
     expect(find.byType(StartQuizDialog), findsOneWidget);
@@ -254,7 +345,7 @@ void main() {
     await tester.pump();
     expect(ad.decisions, [1, 2]);
     expect(starts.ids, [1, 2]);
-    expect(events.last['entry'], 'recommendation');
+    expect(events.last['entry'], 'home');
     await proceed(tester);
     expect(events.last['event'], 'game_playable');
     expect(events.last['source_round_id'], 1);
@@ -284,19 +375,13 @@ void main() {
     app.dispose();
   });
 
-  testWidgets('결과에서 후보 목록과 뒤로가기를 취소해도 결과를 중복 기록하지 않는다', (
-    tester,
-  ) async {
+  testWidgets('결과에서 뒤로가기를 취소해도 결과를 중복 기록하지 않는다', (tester) async {
     await mount(tester);
-    await tester.tap(find.text('다른 퀴즈 고르기'));
-    await tester.pumpAndSettle();
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.tap(find.text('취소'));
     await tester.pumpAndSettle();
-    expect(find.text('2문제를 풀었어요'), findsOneWidget);
+    expect(find.bySemanticsLabel('표시한 문제 2개'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, '홈으로'));
@@ -314,9 +399,15 @@ void main() {
   testWidgets('완료한 판의 오래된 주소와 유실된 설정으로는 다시 시작하지 않는다', (tester) async {
     await mount(tester);
     final router = app.read(goRouterProvider);
-    router.go('/result', extra: 99);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('퀴즈 결과를 확인할 수 없습니다'), findsOneWidget);
+    for (final extra in [99, '1']) {
+      router.go('/result', extra: extra);
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('퀴즈 결과를 확인할 수 없습니다'),
+        findsOneWidget,
+      );
+      expect(find.text('다시 한 판'), findsNothing);
+    }
     router.go('/time-count');
     await tester.pumpAndSettle();
     expect(find.text('퀴즈를 다시 선택해 주세요.'), findsOneWidget);
@@ -329,12 +420,28 @@ void main() {
     expect(data.levels, [2]);
   });
 
-  testWidgets('추천 후보가 없으면 시작하지 않고 기존 목록을 연다', (tester) async {
-    await mount(tester, candidate: false);
-    await tester.tap(find.text('다른 퀴즈 고르기'));
+  testWidgets('닫기 취소는 결과를 유지하고 설정이 사라진 경우 안내 후 홈으로 돌아간다', (
+    tester,
+  ) async {
+    await mount(tester);
+    await tester.tap(find.byTooltip('결과 닫기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    expect(find.text('보통'), findsOneWidget);
+    expect(find.text('12초'), findsOneWidget);
+
+    app.read(selectedQuizProvider.notifier).state = null;
+    await tester.tap(find.text('다시 한 판'));
+    await tester.pumpAndSettle();
+    expect(find.text('설정을 불러올 수 없습니다'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, '홈으로'));
     await tester.pumpAndSettle();
     expect(find.byType(QuizScreen), findsOneWidget);
-    expect(find.byType(StartQuizDialog), findsNothing);
+    expect(
+      events.where((e) => e['event'] == 'result_viewed'),
+      hasLength(1),
+    );
     expect(starts.ids, [1]);
     expect(ad.decisions, [1]);
   });
@@ -345,7 +452,7 @@ void main() {
     ) async {
       await mount(tester, path: path);
       expect(find.textContaining('확인할 수 없습니다'), findsOneWidget);
-      expect(find.text('한 판 더'), findsNothing);
+      expect(find.text('다시 한 판'), findsNothing);
       await tester.tap(find.text(path == '/result' ? '홈으로' : '목록으로'));
       await tester.pumpAndSettle();
       expect(find.byType(QuizScreen), findsOneWidget);

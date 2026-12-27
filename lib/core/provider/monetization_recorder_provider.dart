@@ -37,7 +37,7 @@ enum AdEvent {
   const AdEvent(this.key);
 }
 
-enum GameEntry { home, wishlist, replay, recommendation }
+enum GameEntry { home, wishlist, replay }
 
 enum ExitReason { user, back }
 
@@ -45,6 +45,7 @@ enum AdPlacement {
   countdownBanner('banner'),
   homeBanner('banner'),
   resultBanner('banner'),
+  miniGameBanner('banner'),
   startInterstitial('interstitial');
 
   final String format;

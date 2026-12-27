@@ -1,0 +1,269 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:quiz_monster/core/provider/monetization_recorder_provider.dart';
+import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
+import 'package:quiz_monster/data/data_sources/quiz_statistics_data_source.dart';
+import 'package:quiz_monster/ui/ad/adaptive_banner.dart';
+import 'package:quiz_monster/ui/ad/banner_ad_view_model.dart';
+import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
+import 'package:quiz_monster/ui/ad/monetization_settings_provider.dart';
+import 'package:quiz_monster/ui/mini_game/draw/draw_screen.dart';
+import 'package:quiz_monster/ui/mini_game/draw/draw_sound.dart';
+import 'package:quiz_monster/ui/mini_game/draw/view_model/draw_settings_provider.dart';
+import 'package:quiz_monster/ui/mini_game/draw/view_model/draw_state.dart';
+import 'package:quiz_monster/ui/mini_game/draw/widgets/ball_machine.dart';
+import 'package:quiz_monster/ui/mini_game/draw/widgets/wheel_board.dart';
+import 'package:quiz_monster/ui/mini_game/throw/throw_screen.dart';
+import 'package:quiz_monster/ui/mini_game/throw/throw_sound.dart';
+import 'package:quiz_monster/ui/mini_game/throw/widgets/throw_painter.dart';
+
+import '../../data/quiz_statistics_test.dart'
+    show FakeStatisticsSource;
+import '../ad/fake_banner.dart';
+
+void main() {
+  const phone = Size(390, 844);
+  const tablet = Size(1133, 744);
+  late ProviderContainer app;
+  late FakeBannerSdk sdk;
+  late FakeStatisticsSource stats;
+  late List<Map<String, Object>> events;
+
+  Future<void> mount(
+    WidgetTester tester,
+    Widget screen, {
+    Size size = phone,
+    bool enabled = true,
+    bool adFree = false,
+    bool available = true,
+  }) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    addTearDown(tester.view.reset);
+    sdk = FakeBannerSdk();
+    stats = FakeStatisticsSource();
+    events = [];
+    app = ProviderContainer.test(
+      overrides: [
+        interstitialAdLoaderProvider.overrideWithValue(null),
+        interstitialAdFreeProvider.overrideWithValue(adFree),
+        monetizationSettingsProvider.overrideWithValue(
+          AsyncData({
+            if (enabled) MonetizationFeature.miniGameBanner,
+          }),
+        ),
+        bannerAdSdkProvider.overrideWithValue(
+          available ? sdk.sdk : null,
+        ),
+        bannerWidgetBuilderProvider.overrideWithValue(sdk.widget),
+        quizStatisticsDataSourceProvider.overrideWithValue(stats),
+        measurementSessionProvider.overrideWithValue((
+          sessionId: 1,
+          platform: TargetPlatform.android,
+          appVersion: '1',
+          experimentGroup: 0,
+          write: (event) async => events.add(event),
+        )),
+        drawSoundProvider.overrideWith(
+          (ref, game) => (play: (_) {}, stop: () {}),
+        ),
+        throwSoundProvider.overrideWith(
+          (ref, game) => (play: (_) {}, stop: () {}),
+        ),
+      ],
+    );
+    for (final game in DrawGame.values) {
+      app.read(drawSettingsProvider(game).notifier).update((
+        entries: ['참가자A', '참가자B', '참가자C'],
+        multipliers: game == DrawGame.wheel ? [1, 1, 1] : [],
+      ));
+    }
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: app,
+        child: MaterialApp(home: screen),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Finder board(Widget screen) {
+    if (screen is WheelScreen) return find.byType(WheelBoard);
+    if (screen is BallDrawScreen) return find.byType(BallMachine);
+    return find.byWidgetPredicate(
+      (w) => w is CustomPaint && w.painter is ThrowPainter,
+    );
+  }
+
+  for (final (screen, label) in const [
+    (DiceScreen(), '굴리기'),
+    (YutScreen(), '던지기'),
+    (WheelScreen(), '돌림판 돌리기'),
+    (BallDrawScreen(), '공 뽑기'),
+  ]) {
+    testWidgets('$label 반복 시 상단 배너와 조작 위치를 유지하고 실행과 광고를 분리 집계한다', (
+      tester,
+    ) async {
+      await mount(tester, screen);
+      final action = find.text(label);
+      final button = tester.getRect(action);
+      final ad = sdk.ads.single..loaded();
+      await tester.pump();
+      final banner = find.byKey(ObjectKey(ad));
+      final rect = tester.getRect(banner);
+      expect(
+        rect.top,
+        greaterThan(tester.getRect(find.byType(AppBar)).bottom),
+      );
+      expect(
+        rect.bottom,
+        lessThan(tester.getRect(board(screen)).top),
+      );
+      expect(tester.getRect(action), button);
+      ad
+        ..impression()
+        ..paid();
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(action);
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.getRect(banner), rect);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(banner), rect);
+        expect(tester.getRect(action), button);
+      }
+      expect(sdk.largeRequests, [false]);
+      expect(sdk.ads, [ad]);
+      expect(stats.ids, isEmpty);
+      expect(stats.miniGames, hasLength(2));
+      expect(app.read(quizRoundProvider), isNull);
+      expect(events.map((e) => e['event']), [
+        'ad_load_started',
+        'ad_loaded',
+        'ad_impression',
+        'ad_paid',
+      ]);
+      for (final event in events) {
+        expect(event['placement'], 'miniGameBanner');
+        expect(event.containsKey('round_id'), isFalse);
+        expect(event.toString(), isNot(contains('참가자')));
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      expect(ad.disposals, 1);
+    });
+
+    testWidgets('$label 가로에서는 왼쪽 게임판 아래에만 배치하고 회전 시 크기를 다시 맞춘다', (
+      tester,
+    ) async {
+      await mount(tester, screen, size: tablet);
+      final ad = sdk.ads.single..loaded();
+      await tester.pump();
+      final rect = tester.getRect(find.byKey(ObjectKey(ad)));
+      expect(
+        rect.top,
+        greaterThan(tester.getRect(board(screen)).bottom),
+      );
+      expect(
+        rect.right,
+        lessThan(
+          tester
+              .getRect(find.byType(VerticalDivider).first)
+              .center
+              .dx,
+        ),
+      );
+      expect(rect.height, lessThanOrEqualTo(90));
+      tester.view.physicalSize = const Size(744, 1133);
+      await tester.pumpAndSettle();
+      expect(ad.disposals, 1);
+      expect(sdk.ads, hasLength(2));
+      final portrait = sdk.ads.last..loaded();
+      await tester.pump();
+      expect(
+        tester.getRect(find.byKey(ObjectKey(portrait))).bottom,
+        lessThan(tester.getRect(board(screen)).top),
+      );
+      expect(sdk.largeRequests, [false, false]);
+    });
+  }
+
+  for (final reason in ['작은 화면', '설정 끔', '광고 제거', 'SDK 없음']) {
+    testWidgets('$reason 상태에서는 미니게임 배너를 요청하지 않는다', (tester) async {
+      await mount(
+        tester,
+        const DiceScreen(),
+        size: reason == '작은 화면' ? const Size(320, 568) : phone,
+        enabled: reason != '설정 끔',
+        adFree: reason == '광고 제거',
+        available: reason != 'SDK 없음',
+      );
+      expect(sdk.largeRequests, isEmpty);
+      expect(find.byType(AdaptiveBanner), findsNothing);
+      expect(find.text('굴리기').hitTestable(), findsOneWidget);
+    });
+  }
+
+  testWidgets('추첨 내역을 열면 배너가 사라지고 늦은 광고 콜백은 무시한다', (tester) async {
+    await mount(tester, const BallDrawScreen());
+    final pending = sdk.ads.single;
+    await tester.tap(find.text('공 뽑기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('추첨 내역 1개'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AdaptiveBanner), findsNothing);
+    expect(pending.disposals, 1);
+    pending
+      ..loaded()
+      ..impression()
+      ..paid();
+    await tester.pump();
+    expect(events.map((event) => event['event']), [
+      'ad_load_started',
+    ]);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(AdaptiveBanner), findsOneWidget);
+    expect(find.text('추첨 내역 1개'), findsOneWidget);
+    expect(stats.ids, isEmpty);
+  });
+
+  testWidgets('광고 로드 실패와 재시도 중에도 주사위 조작 위치는 유지된다', (tester) async {
+    await mount(tester, const DiceScreen());
+    final button = find.text('굴리기');
+    final before = tester.getRect(button);
+    sdk.ads.single.fail();
+    await tester.pump();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(button), before);
+    expect(sdk.ads, hasLength(2));
+    sdk.ads.last.loaded();
+    await tester.pump();
+    expect(tester.getRect(button), before);
+    expect(stats.ids, isEmpty);
+  });
+
+  testWidgets('편집 모달과 키보드가 열린 동안에는 배너를 숨긴다', (tester) async {
+    await mount(tester, const WheelScreen());
+    sdk.ads.single.loaded();
+    await tester.pump();
+    await tester.tap(find.text('편집'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AdaptiveBanner), findsNothing);
+    await tester.tap(find.text('완료'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AdaptiveBanner), findsOneWidget);
+    tester.view.physicalSize = tablet;
+    await tester.pumpAndSettle();
+    sdk.ads.last.loaded();
+    await tester.pump();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 180);
+    await tester.pumpAndSettle();
+    expect(find.byType(AdaptiveBanner), findsNothing);
+    expect(find.byType(TextField), findsOneWidget);
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+    expect(find.byType(AdaptiveBanner), findsOneWidget);
+  });
+}

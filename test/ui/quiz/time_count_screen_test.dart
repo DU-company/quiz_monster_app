@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:quiz_monster/core/provider/monetization_recorder_provider.dart';
 import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/core/provider/selected_quiz_provider.dart';
+import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/data_sources/quiz_data_source.dart';
 import 'package:quiz_monster/data/data_sources/quiz_statistics_data_source.dart';
 import 'package:quiz_monster/data/entities/quiz_detail_entity.dart';
@@ -172,8 +174,13 @@ void main() {
           write: (event) async => events.add(event),
         )),
         bannerAdSdkProvider.overrideWithValue((
-          sizeFor: (width) async =>
-              AdSize(width: width, height: width > 600 ? 90 : 53),
+          sizeFor: (width, {required large}) async {
+            if (!large) return AdSize(width: width, height: 50);
+            return AdSize(
+              width: width,
+              height: size.height >= 750 ? 150 : 112,
+            );
+          },
           create: (size, listener) {
             if (fail) throw StateError('offline');
             final ad = _Ad(size, listener);
@@ -249,30 +256,35 @@ void main() {
   for (final (type, settings, tip) in [
     (
       QuizType.image,
-      '난이도 2단계   ·   1인 1분 5초   ·   2문제',
-      '사진을 보고 정답을 맞혀 보세요',
+      '난이도 보통   ·   문제당 1분 5초   ·   2문제',
+      '사진 보고 정답 맞히기',
     ),
     (
       QuizType.question,
-      '난이도 2단계   ·   1인 1분 5초   ·   2문제',
-      '질문을 읽고 정답을 말해 보세요',
+      '난이도 보통   ·   문제당 1분 5초   ·   2문제',
+      '질문을 읽고 정답 말하기',
     ),
     (
       QuizType.pass,
       '총 1분 5초   ·   패스 없음   ·   2문제',
-      '제한 시간 안에 최대한 많이 맞혀 보세요',
+      '시간 안에 최대한 많이 맞히기',
     ),
-    (QuizType.liar, '참가자 3명   ·   라이어 1명', '자기 차례에만 화면을 확인하세요'),
-    (QuizType.reaction, '유효 측정 5회', '초록색으로 바뀌면 누르세요'),
+    (QuizType.liar, '참가자 3명   ·   라이어 1명', '자기 차례에만 화면 확인'),
+    (QuizType.reaction, '유효 측정 5회', '초록색으로 바뀌는 순간 누르기'),
     (
       QuizType.fly,
-      '난이도 2단계   ·   제한 시간 1분 5초',
-      '화면에 나타난 파리 수를 세어 보세요',
+      '난이도 보통   ·   문제당 1분 5초   ·   5문제',
+      '화면 속 파리 수 세기',
     ),
   ]) {
     testWidgets('$type 판 설정과 팁만 표시하고 문제·정답·역할은 숨긴다', (tester) async {
       await mount(tester, type: type, title: '선택한 퀴즈');
-      expect(find.textContaining('문제'), findsNothing);
+      if (type == QuizType.fly) {
+        // 파리 세기는 서버 응답과 관계없이 한 판에 다섯 문제다.
+        expect(find.text(settings), findsOneWidget);
+      } else {
+        expect(find.textContaining(RegExp(r'\d+문제')), findsNothing);
+      }
       source.answer(2);
       await tester.pump(Duration.zero);
       expect(find.text('선택한 퀴즈'), findsOneWidget);
@@ -283,7 +295,7 @@ void main() {
     });
   }
 
-  test('난이도 무관, 분 단위 시간, 패스 최초 설정과 실제 상한을 반영한다', () {
+  test('난이도 랜덤, 분 단위 시간, 패스 최초 설정과 실제 상한을 반영한다', () {
     QuizRound round(QuizType type) => (
       type: type,
       id: 1,
@@ -297,12 +309,90 @@ void main() {
     );
     expect(
       guideFor(round(QuizType.image), null)?.settings,
-      '난이도 무관   ·   1인 3분',
+      '난이도 랜덤   ·   문제당 3분',
     );
     expect(
       guideFor(round(QuizType.pass), 31)?.settings,
       '총 3분   ·   패스 9회   ·   30문제',
     );
+  });
+
+  testWidgets('큰 글자에서도 퀴몬과 카운트다운, 팁, 배너가 겹치지 않는다', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.8;
+    addTearDown(
+      tester.platformDispatcher.clearTextScaleFactorTestValue,
+    );
+    await mount(
+      tester,
+      size: const Size(320, 568),
+      type: QuizType.question,
+      title: '여러 줄로 표시되는 긴 퀴즈 제목',
+    );
+    source.answer(12);
+    ads.single.ready();
+    await tester.pump();
+    final colors = app.read(themeServiceProvider).color;
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+      colors.primary,
+    );
+    final eyes = find.byType(SvgPicture);
+    final picture = tester.widget<SvgPicture>(eyes);
+    expect(
+      (picture.bytesLoader as SvgAssetLoader).assetName,
+      'assets/img/eyes2.svg',
+    );
+    expect(picture.excludeFromSemantics, isTrue);
+    final settings = find.textContaining('12문제');
+    final tip = find.text('질문을 읽고 정답 말하기');
+    expect(
+      tester.getBottomLeft(settings).dy,
+      lessThan(tester.getTopLeft(eyes).dy),
+    );
+    expect(
+      tester.getBottomLeft(tip).dy,
+      lessThan(tester.getTopLeft(banner).dy),
+    );
+    final dial = find.byType(CircularProgressIndicator);
+    final bounds = tester.getRect(dial);
+    expect(bounds.width, closeTo(bounds.height, .01));
+    for (final (label, progress) in [
+      ('준비됐나요?', 0.0),
+      ('3', 0.0),
+      ('2', 1 / 3),
+      ('1', 2 / 3),
+      ('START!', 1.0),
+    ]) {
+      final step = find.text(label);
+      expect(
+        tester.widget<CircularProgressIndicator>(dial).value,
+        progress,
+      );
+      expect(tester.getRect(dial), bounds);
+      expect(
+        tester.getCenter(step).dx,
+        closeTo(bounds.center.dx, .01),
+      );
+      expect(
+        tester.widget<Text>(step).style?.color,
+        label == 'START!' ? colors.primary : colors.ink,
+      );
+      expect(
+        tester.getBottomLeft(eyes).dy,
+        lessThan(tester.getTopLeft(step).dy),
+      );
+      expect(
+        tester.getBottomLeft(step).dy,
+        lessThan(tester.getTopLeft(tip).dy),
+      );
+      expect(tester.takeException(), isNull);
+      if (label != 'START!') {
+        await tester.pump(
+          Duration(milliseconds: label == '준비됐나요?' ? 1500 : 1000),
+        );
+      }
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   for (final size in [const Size(320, 568), const Size(1024, 1366)]) {
@@ -316,8 +406,12 @@ void main() {
         title: '아주 긴 제목의 퀴즈 ' * 12,
       );
       await tester.pump(const Duration(milliseconds: 1800));
+      final dial = tester.getSize(
+        find.byType(CircularProgressIndicator),
+      );
+      expect(dial.width, closeTo(dial.height, .01));
       final center = tester.getCenter(find.text('3'));
-      final tip = find.text('질문을 읽고 정답을 말해 보세요');
+      final tip = find.text('질문을 읽고 정답 말하기');
       final tipPosition = tester.getCenter(tip);
       expect(banner, findsNothing);
       source.answer(7);
@@ -330,7 +424,7 @@ void main() {
       expect(rect.left, 6);
       expect(rect.right, size.width - 8);
       expect(rect.bottom, size.height - 20);
-      expect(rect.height, size.width > 600 ? 90 : 53);
+      expect(rect.height, size.width > 600 ? 150 : 112);
       expect(rect.top, greaterThan(tester.getBottomLeft(tip).dy));
       expect(tester.takeException(), isNull);
       router.go('/closed');
@@ -355,7 +449,7 @@ void main() {
       if (mode == '즉시') ads.single.ready();
       await tester.pump(const Duration(milliseconds: 1499));
       expect(beeps, 0);
-      expect(find.text('준비'), findsOneWidget);
+      expect(find.text('준비됐나요?'), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 1));
       expect(beeps, 1);
       expect(find.text('3'), findsOneWidget);
@@ -457,7 +551,7 @@ void main() {
     source.answer(0);
     await tester.pump(Duration.zero);
     expect(banner, findsNothing);
-    expect(find.textContaining('문제'), findsNothing);
+    expect(find.textContaining(RegExp(r'\d+문제')), findsNothing);
     await tester.pump(const Duration(milliseconds: 5500));
     await tester.pumpAndSettle();
     expect(find.text('목록으로'), findsOneWidget);
@@ -465,6 +559,42 @@ void main() {
       events.where((e) => e['event'] == 'game_playable'),
       isEmpty,
     );
+  });
+
+  testWidgets('링은 숫자가 바뀌는 경계를 지나 연속으로 차고 숨겨진 시간은 제외한다', (
+    tester,
+  ) async {
+    await mount(tester);
+    double progress() => tester
+        .widget<CircularProgressIndicator>(
+          find.byType(CircularProgressIndicator),
+        )
+        .value!;
+    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(progress(), closeTo(1 / 6, .001));
+    await tester.pump(const Duration(milliseconds: 499));
+    final before = progress();
+    expect(find.text('3'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 2));
+    expect(find.text('2'), findsOneWidget);
+    expect(progress() - before, closeTo(2 / 3000, .0001));
+    final paused = progress();
+    tester.binding.handleAppLifecycleStateChanged(
+      AppLifecycleState.paused,
+    );
+    await tester.pump(const Duration(seconds: 6));
+    expect(progress(), paused);
+    tester.binding.handleAppLifecycleStateChanged(
+      AppLifecycleState.resumed,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 499));
+    expect(progress(), closeTo(.5, .001));
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect(find.text('START!'), findsOneWidget);
+    expect(progress(), 1);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('준비 중 백그라운드에서는 멈추고 복귀 시 같은 숫자와 효과음 위치에서 계속한다', (

@@ -1,17 +1,18 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:permission_handler/permission_handler.dart'
-    as permissions;
 import 'package:flutter/material.dart';
-import 'package:quiz_monster/ui/settings/notification_view_model.dart';
-import 'package:quiz_monster/ui/settings/notification_state.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:permission_handler/permission_handler.dart'
+    as permissions;
+import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/core/utils/data_utils.dart';
 import 'package:quiz_monster/ui/common/layout/default_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/dialog/base_confirm_dialog.dart';
-import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
+import 'package:quiz_monster/ui/common/widgets/section_app_bar.dart';
+import 'package:quiz_monster/ui/settings/notification_state.dart';
+import 'package:quiz_monster/ui/settings/notification_view_model.dart';
 import 'package:quiz_monster/ui/settings/settings_view_model.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -42,53 +43,44 @@ class SettingsScreen extends ConsumerWidget {
       }
     });
 
-    return DefaultLayout(
-      backgroundColor: theme.color.onPrimary,
-      appBar: AppBar(
-        backgroundColor: theme.color.onPrimary,
-        surfaceTintColor: Colors.transparent,
-        foregroundColor: theme.color.secondary,
-        title: Text(
-          '환경설정',
-          style: theme.typo.headline6.copyWith(
-            color: theme.color.secondary,
-          ),
-        ),
-        leading: BackButton(
-          onPressed: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.goNamed(QuizScreen.routeName);
-            }
-          },
-        ),
-      ),
-      child: ListView(
+    final canChange =
+        notifications.ready &&
+        (!notifications.busy || notifications.switchValue);
+    final retryStyle = TextButton.styleFrom(
+      foregroundColor: theme.color.primary,
+    );
+    final divider = Divider(height: 1, color: theme.color.divider);
+
+    final settings = ListTileTheme.merge(
+      minTileHeight: theme.layout.settingsRowHeight,
+      minLeadingWidth: 24,
+      horizontalTitleGap: 15,
+      contentPadding: EdgeInsets.zero,
+      iconColor: theme.color.ink,
+      textColor: theme.color.ink,
+      titleTextStyle: theme.typo.quizTitle.copyWith(fontSize: 17),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ListTile(
-            title: Text(
-              '알림 허용',
-              style: theme.typo.subtitle1.copyWith(
-                color: theme.color.secondary,
+          MergeSemantics(
+            child: ListTile(
+              leading: const Icon(Icons.notifications_none_rounded),
+              title: const Text('알림 허용'),
+              trailing: Switch.adaptive(
+                activeTrackColor: theme.color.primary,
+                value: notifications.switchValue,
+                onChanged: canChange
+                    ? (enabled) =>
+                          _setNotifications(context, ref, enabled)
+                    : null,
               ),
-            ),
-            trailing: Switch.adaptive(
-              activeTrackColor: theme.color.primary,
-              value: notifications.switchValue,
-              onChanged:
-                  notifications.ready &&
-                      (!notifications.busy ||
-                          notifications.switchValue)
-                  ? (enabled) =>
-                        _setNotifications(context, ref, enabled)
-                  : null,
             ),
           ),
           if (!notifications.busy &&
               (notifications.sync == NotificationSync.failed ||
                   notifications.sync == NotificationSync.pending))
             TextButton(
+              style: retryStyle,
               onPressed: () => ref
                   .read(notificationViewModelProvider.notifier)
                   .refresh(),
@@ -97,42 +89,43 @@ class SettingsScreen extends ConsumerWidget {
           if (!notifications.busy &&
               notifications.sync == NotificationSync.tokenConflict)
             TextButton(
+              style: retryStyle,
               onPressed: () => ref
                   .read(notificationViewModelProvider.notifier)
                   .renewToken(),
               child: const Text('알림 등록 다시 시도'),
             ),
-          ListTile(
-            title: Text(
-              '문의사항',
-              style: theme.typo.subtitle1.copyWith(
-                color: theme.color.secondary,
+          divider,
+          Semantics(
+            onTapHint: '문의 이메일 주소 복사',
+            child: ListTile(
+              leading: const Icon(Icons.mail_outline_rounded),
+              title: const Text('문의사항'),
+              subtitle: Text(
+                developerEmail,
+                style: theme.typo.quizSubtitle,
               ),
+              onTap: () => _copyEmail(context),
             ),
-            subtitle: Text(
-              developerEmail,
-              style: theme.typo.body1.copyWith(
-                color: theme.color.subtext,
-              ),
-            ),
-            onTap: () => _copyEmail(context),
           ),
+          divider,
           ListTile(
-            title: Text(
-              '앱 버전',
-              style: theme.typo.subtitle1.copyWith(
-                color: theme.color.secondary,
-              ),
-            ),
-            subtitle: version.when(
-              data: (value) => Text(
-                value,
-                style: theme.typo.body1.copyWith(
-                  color: theme.color.subtext,
+            leading: const Icon(Icons.info_outline_rounded),
+            title: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: theme.layout.gap,
+              children: [
+                const Text('앱 버전'),
+                Text(
+                  version.when(
+                    data: (value) => value,
+                    loading: () => '확인 중...',
+                    error: (_, _) => '버전 정보를 불러오지 못했어요.',
+                  ),
+                  style: theme.typo.quizSubtitle,
                 ),
-              ),
-              loading: () => const Text('확인 중...'),
-              error: (_, _) => const Text('버전 정보를 불러오지 못했어요.'),
+              ],
             ),
             trailing: version.hasError
                 ? IconButton(
@@ -143,7 +136,65 @@ class SettingsScreen extends ConsumerWidget {
                   )
                 : null,
           ),
+          divider,
         ],
+      ),
+    );
+
+    return DefaultLayout(
+      backgroundColor: theme.color.canvas,
+      needPadding: false,
+      appBar: sectionAppBar(context, theme, '환경설정'),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: context.isTabletLandscape
+                ? 660
+                : double.infinity,
+          ),
+          child: CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: theme.layout.pagePadding,
+                    vertical: 8,
+                  ),
+                  child: settings,
+                ),
+              ),
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Align(
+                  alignment: const Alignment(0, 0.5),
+                  child: Padding(
+                    padding: EdgeInsets.all(theme.layout.pagePadding),
+                    child: ExcludeSemantics(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SvgPicture.asset(
+                            'assets/img/eyes2.svg',
+                            width: 60,
+                          ),
+                          const SizedBox(height: 7),
+                          Text(
+                            'QUIZ MONSTER',
+                            textAlign: TextAlign.center,
+                            style: theme.typo.number.copyWith(
+                              fontSize: 14,
+                              letterSpacing: -0.6,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

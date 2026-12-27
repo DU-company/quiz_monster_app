@@ -18,12 +18,22 @@ class QuizRepository {
 
   QuizRepository(this.quizDataSource);
 
+  // 주제별 목록 아이콘과 별개로 모든 라이어 게임에서 쓰는 역할 표시용 가면.
+  String? get liarMaskUrl => quizDataSource.iconUrl(
+    'b0e56143-3129-419b-afa7-c1404b713aae.svg',
+  );
+
   Future<PaginationSuccess<QuizModel>> getQuiz() async {
     try {
       final resp = await quizDataSource.fetchQuiz();
       final items = resp
-          .map(QuizModel.fromEntity)
-          .where((quiz) => quiz.type != null)
+          .where((entity) => entity.gameType != null)
+          .map(
+            (entity) => QuizModel.fromEntity(
+              entity,
+              iconUrl: quizDataSource.iconUrl(entity.iconPath),
+            ),
+          )
           .toList();
       return PaginationSuccess(items: items);
     } catch (e) {

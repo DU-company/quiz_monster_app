@@ -6,9 +6,34 @@ part of 'quiz_entity.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
+QuizGuideEntity _$QuizGuideEntityFromJson(Map<String, dynamic> json) =>
+    QuizGuideEntity(
+      playMode: $enumDecodeNullable(_$QuizPlayModeEnumMap, json['play_mode'],
+          unknownValue: JsonKey.nullForUndefinedEnumValue),
+      minPlayers: (json['min_players'] as num?)?.toInt(),
+      instructions: (json['instructions'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const [],
+    );
+
+const _$QuizPlayModeEnumMap = {
+  QuizPlayMode.individual: 'individual',
+  QuizPlayMode.team: 'team',
+  QuizPlayMode.group: 'group',
+};
+
 QuizEntity _$QuizEntityFromJson(Map<String, dynamic> json) => QuizEntity(
       gameType: $enumDecodeNullable(_$QuizTypeEnumMap, json['game_type'],
           unknownValue: JsonKey.nullForUndefinedEnumValue),
+      iconPath: QuizEntity._readIconPath(json['icon_path']),
+      description: json['description'] as String?,
+      exampleQuestion: json['example_question'] as String?,
+      exampleAnswer: json['example_answer'] as String?,
+      guide: json['quiz_guide'] == null
+          ? null
+          : QuizGuideEntity.fromJson(
+              json['quiz_guide'] as Map<String, dynamic>),
       quizGroup: $enumDecodeNullable(_$QuizGroupEnumMap, json['quiz_group'],
               unknownValue: QuizGroup.other) ??
           QuizGroup.other,
@@ -17,16 +42,6 @@ QuizEntity _$QuizEntityFromJson(Map<String, dynamic> json) => QuizEntity(
       subTitle: json['subTitle'] as String,
       desc: json['desc'] as String,
     );
-
-Map<String, dynamic> _$QuizEntityToJson(QuizEntity instance) =>
-    <String, dynamic>{
-      'id': instance.id,
-      'title': instance.title,
-      'subTitle': instance.subTitle,
-      'desc': instance.desc,
-      'game_type': _$QuizTypeEnumMap[instance.gameType],
-      'quiz_group': _$QuizGroupEnumMap[instance.quizGroup]!,
-    };
 
 const _$QuizTypeEnumMap = {
   QuizType.image: 'image',

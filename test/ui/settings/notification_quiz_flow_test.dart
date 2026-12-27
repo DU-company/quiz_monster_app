@@ -1,5 +1,4 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -115,9 +114,9 @@ void main() {
     final banner = banners.ads.single;
     banner.loaded();
     await tester.pump();
-    await tester.tap(find.byIcon(CupertinoIcons.suit_heart));
+    await tester.tap(find.byTooltip('찜한 퀴즈'));
     await tester.pumpAndSettle();
-    expect(find.text('위시리스트'), findsOneWidget);
+    expect(find.text('찜한 퀴즈'), findsOneWidget);
     await tester.tap(find.text('test'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('시작하기'));
@@ -159,7 +158,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('1/5 회'), findsOneWidget);
     expect(events.where((e) => e['event'] == 'game_exit'), isEmpty);
-    await tester.tap(find.byIcon(Icons.arrow_back_ios));
+    await tester.tap(find.byTooltip('뒤로 가기'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('종료하기'));

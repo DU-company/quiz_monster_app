@@ -4,6 +4,7 @@ enum MonetizationFeature {
   countdownBanner,
   homeBanner,
   resultBanner,
+  miniGameBanner,
   interstitial,
 }
 
@@ -13,6 +14,7 @@ final monetizationSettingsProvider =
       (ref) => const AsyncData({
         MonetizationFeature.countdownBanner,
         MonetizationFeature.resultBanner,
+        MonetizationFeature.miniGameBanner,
         MonetizationFeature.interstitial,
       }),
     );

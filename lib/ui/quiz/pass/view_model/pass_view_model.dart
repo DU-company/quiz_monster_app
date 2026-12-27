@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:quiz_monster/ui/quiz/detail/widgets/quiz_detail_success_view.dart';
 import 'package:quiz_monster/ui/quiz/pass/view_model/pass_state.dart';
-import 'package:quiz_monster/ui/quiz_settings/time/set_time_screen.dart';
 
 final passViewModelProvider = NotifierProvider(() => PassViewModel());
 
@@ -24,18 +22,6 @@ class PassViewModel extends Notifier<PassState> {
   void setItemCount(int itemCount) {
     if (state.finished || state.itemCount == itemCount) return;
     state = state.copyWith(itemCount: itemCount);
-  }
-
-  /// 패스를 사용하지 않겠다
-  void onTapNoPass(BuildContext context) {
-    state = state.copyWith(passCount: 0);
-    onTapNext(context);
-  }
-
-  /// Setting 화면에서 다음 버튼을 눌렀을 때
-  void onTapNext(BuildContext context) {
-    resetForRound(state.passCount);
-    context.pushNamed(SetTimeScreen.routeName);
   }
 
   Future<void> onTapPass(

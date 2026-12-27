@@ -13,25 +13,35 @@ import 'package:quiz_monster/ui/wishlist/wishlist_screen.dart';
 import 'package:quiz_monster/core/router/router_provider.dart';
 import 'package:quiz_monster/ui/settings/settings_view_model.dart';
 
-class _DeniedNotifications extends NotificationViewModel {
+class _TestNotifications extends NotificationViewModel {
+  _TestNotifications({
+    this.initial = const NotificationState(
+      ready: true,
+      permission: AuthorizationStatus.denied,
+    ),
+  });
+
+  final NotificationState initial;
   final selections = <bool>[];
 
   @override
-  NotificationState build() => const NotificationState(
-    ready: true,
-    permission: AuthorizationStatus.denied,
-  );
+  NotificationState build() => initial;
 
   @override
   Future<void> setEnabled(bool enabled) async {
     selections.add(enabled);
     state = state.copyWith(enabled: enabled);
   }
+
+  @override
+  Future<void> refresh() async {
+    state = state.copyWith(sync: NotificationSync.synced);
+  }
 }
 
 void main() {
   testWidgets('거절 상태에서 취소하면 유지하고 확인해야 앱 설정을 연다', (tester) async {
-    final notifier = _DeniedNotifications();
+    final notifier = _TestNotifications();
     var opened = 0;
     const channel = MethodChannel(
       'flutter.baseflow.com/permissions/methods',
@@ -118,12 +128,79 @@ void main() {
     await tester.tap(find.byTooltip('환경설정'));
     await tester.pumpAndSettle();
     expect(find.text('문의사항'), findsOneWidget);
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.byTooltip('뒤로 가기'));
     await tester.pumpAndSettle();
     expect(find.text('QUIZ MONSTER'), findsOneWidget);
-    await tester.tap(find.byType(IconButton).first);
+    await tester.tap(find.byTooltip('찜한 퀴즈'));
     await tester.pumpAndSettle();
     expect(find.text('찜 목록: 0'), findsOneWidget);
+  });
+
+  testWidgets('허용된 알림 상태를 표시하고 실패한 설정을 재확인한 뒤 끌 수 있다', (
+    tester,
+  ) async {
+    final notifier = _TestNotifications(
+      initial: const NotificationState(
+        ready: true,
+        enabled: true,
+        permission: AuthorizationStatus.authorized,
+        sync: NotificationSync.failed,
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          notificationViewModelProvider.overrideWith(() => notifier),
+          appVersionProvider.overrideWith((ref) async => '1.0.0'),
+        ],
+        child: const MaterialApp(home: SettingsScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    await tester.tap(find.text('알림 설정 다시 확인'));
+    await tester.pumpAndSettle();
+    expect(find.text('알림 설정 다시 확인'), findsNothing);
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(notifier.selections, [false]);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+  });
+
+  testWidgets('좁은 화면에서 큰 글자로 버전 조회 오류를 읽고 재시도한다', (tester) async {
+    tester.view.physicalSize = const Size(320, 460);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var attempts = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        // 자동 재시도 없이 사용자가 직접 복구하는 경로를 검증한다.
+        retry: (_, _) => null,
+        overrides: [
+          appVersionProvider.overrideWith((ref) async {
+            if (++attempts == 1) throw Exception('조회 실패');
+            return '1.23.456';
+          }),
+        ],
+        child: const MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(2)),
+            child: SettingsScreen(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('버전 정보를 불러오지 못했어요.'), findsOneWidget);
+    final retry = find.byTooltip('버전 다시 확인');
+    await tester.ensureVisible(retry);
+    await tester.pumpAndSettle();
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(find.text('1.23.456'), findsOneWidget);
+    expect(retry, findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('환경설정 경로에서 빌드 버전과 이메일을 표시하고 복사한다', (tester) async {

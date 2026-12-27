@@ -1,4 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:quiz_monster/core/exception/quiz_exception.dart';
 import 'package:quiz_monster/data/data_sources/quiz_data_source.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
@@ -7,6 +11,7 @@ import 'package:quiz_monster/data/models/quiz_detail_model.dart';
 import 'package:quiz_monster/data/models/pagination_params.dart';
 import 'package:quiz_monster/data/models/quiz_model.dart';
 import 'package:quiz_monster/data/repositories/quiz_repository.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class FakeQuizDataSource implements QuizDataSource {
   FakeQuizDataSource(this.details, {this.quizzes = const []});
@@ -25,6 +30,9 @@ class FakeQuizDataSource implements QuizDataSource {
 
   @override
   Future<List<QuizEntity>> fetchQuiz() async => quizzes;
+
+  @override
+  String? iconUrl(String? path) => null;
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
@@ -59,6 +67,222 @@ QuizDetailEntity entity({
 });
 
 void main() {
+  group('퀴즈 안내', () {
+    const category = {
+      'id': 503,
+      'game_type': 'question',
+      'quiz_group': 'other',
+      'title': '새 게임',
+      'subTitle': '부제',
+      'desc': '기존 안내',
+    };
+
+    test('한 번의 목록 조회로 소개, 예시, 연결된 가이드를 가져온다', () async {
+      final requests = <Uri>[];
+      final client = SupabaseClient(
+        'https://quiz.example',
+        'test',
+        httpClient: MockClient((request) async {
+          requests.add(request.url);
+          return http.Response(
+            jsonEncode([
+              {
+                ...category,
+                'description': '새 소개',
+                'example_question': 'ㄱㄴ',
+                'example_answer': '강남',
+                'quiz_guide': {
+                  'play_mode': 'team',
+                  'min_players': 4,
+                  'instructions': ['먼저', ' ', '다음'],
+                },
+              },
+              {...category, 'id': 504, 'quiz_guide': null},
+            ]),
+            200,
+            headers: {
+              'content-type': 'application/json; charset=utf-8',
+            },
+            request: request,
+          );
+        }),
+      );
+      addTearDown(client.dispose);
+      final quizzes = (await QuizRepository(
+        QuizDataSource(client),
+      ).getQuiz()).items;
+      expect(
+        requests.single.queryParameters['select'],
+        '*,quiz_guide(play_mode,min_players,instructions)',
+      );
+      expect(quizzes.first.desc, '새 소개');
+      expect(quizzes.first.playMode, QuizPlayMode.team);
+      expect(quizzes.first.minPlayers, 4);
+      expect(quizzes.first.example, (question: 'ㄱㄴ', answer: '강남'));
+      expect(quizzes.first.instructions, ['먼저', '다음']);
+      expect(quizzes.last.desc, '기존 안내');
+      expect(quizzes.last.instructions, isEmpty);
+    });
+
+    test('불완전한 예시와 알 수 없는 모드는 숨기고 기존 설명을 유지한다', () {
+      final quiz = QuizModel.fromEntity(
+        QuizEntity.fromJson({
+          ...category,
+          'description': '  ',
+          'example_question': 'ㄱㄴ',
+          'example_answer': ' ',
+          'quiz_guide': {'play_mode': 'future'},
+        }),
+      );
+      expect(quiz.desc, '기존 안내');
+      expect(quiz.example, isNull);
+      expect(quiz.playMode, isNull);
+      expect(quiz.minPlayers, isNull);
+      expect(quiz.instructions, isEmpty);
+    });
+
+    test('안내 관계가 없는 이전 서버에서는 기존 목록을 한 번만 다시 요청한다', () async {
+      final requests = <Uri>[];
+      final client = SupabaseClient(
+        'https://quiz.example',
+        'test',
+        httpClient: MockClient((request) async {
+          requests.add(request.url);
+          final legacy = request.url.queryParameters['select'] == '*';
+          return http.Response(
+            jsonEncode(
+              legacy
+                  ? [category]
+                  : {
+                      'code': 'PGRST200',
+                      'message': 'missing relation',
+                    },
+            ),
+            legacy ? 200 : 400,
+            headers: {
+              'content-type': 'application/json; charset=utf-8',
+            },
+            request: request,
+          );
+        }),
+      );
+      addTearDown(client.dispose);
+      final quizzes = await QuizDataSource(client).fetchQuiz();
+      expect(requests, hasLength(2));
+      expect(quizzes.single.desc, '기존 안내');
+    });
+  });
+
+  group('카테고리 아이콘', () {
+    const path = 'a78bbf6d-f052-4fbe-8882-2fd0ff452776.svg';
+    const fields = {
+      'id': 907,
+      'title': '처음 보는 제목',
+      'subTitle': '부제',
+      'desc': '설명',
+      'game_type': 'image',
+      'quiz_group': 'guess',
+    };
+
+    test('경로가 없거나 문자열이 아니면 미지정으로 처리한다', () {
+      expect(QuizEntity.fromJson(fields).iconPath, isNull);
+      for (final invalid in [
+        null,
+        123,
+        true,
+        [],
+        {'path': path},
+      ]) {
+        final quiz = QuizEntity.fromJson({
+          ...fields,
+          'icon_path': invalid,
+        });
+        expect(quiz.iconPath, isNull);
+        expect(quiz.gameType, QuizType.image);
+      }
+    });
+
+    test('버킷 루트의 소문자 UUID v4 SVG만 공개 URL로 만든다', () {
+      final client = SupabaseClient('https://quiz.example', 'test');
+      addTearDown(client.dispose);
+      final source = QuizDataSource(client);
+      for (final invalid in [
+        null,
+        '',
+        'https://other.example/$path',
+        '../$path',
+        'quiz-icons/$path',
+        '%2e%2e%2f$path',
+        '$path?token=1',
+        '$path#fragment',
+        '$path\n',
+        path.toUpperCase(),
+        path.replaceFirst('-4fbe', '-1fbe'),
+        path.replaceFirst('-8882', '-c882'),
+        path.replaceFirst('.svg', '.png'),
+      ]) {
+        expect(source.iconUrl(invalid), isNull, reason: invalid);
+      }
+      expect(
+        source.iconUrl(path),
+        'https://quiz.example/storage/v1/object/public/quiz-icons/$path',
+      );
+    });
+
+    test('목록 한 번으로 ID·제목과 무관하게 같은 경로를 공유하고 교체를 반영한다', () async {
+      const replacement = 'a78bbf6d-f052-4fbe-8882-2fd0ff452777.svg';
+      final requests = <Uri>[];
+      final client = SupabaseClient(
+        'https://quiz.example',
+        'test',
+        httpClient: MockClient((request) async {
+          requests.add(request.url);
+          return http.Response(
+            jsonEncode([
+              {
+                ...fields,
+                'icon_path': requests.length == 1
+                    ? path
+                    : replacement,
+              },
+              {
+                ...fields,
+                'id': 908,
+                'title': '변경한 제목',
+                'icon_path': path,
+              },
+              {...fields, 'id': 909, 'icon_path': '../$path'},
+              {...fields, 'id': 910, 'icon_path': false},
+            ]),
+            200,
+            request: request,
+            headers: {
+              'content-type': 'application/json; charset=utf-8',
+            },
+          );
+        }),
+      );
+      addTearDown(client.dispose);
+      final repo = QuizRepository(QuizDataSource(client));
+      final first = (await repo.getQuiz()).items;
+      expect(requests, hasLength(1));
+      expect(requests.single.path, '/rest/v1/quiz');
+      expect(
+        requests.single.queryParameters['order'],
+        'priority.asc.nullslast,id.asc.nullslast',
+      );
+      expect(first.map((q) => q.id), [907, 908, 909, 910]);
+      expect(first[0].iconUrl, endsWith('/quiz-icons/$path'));
+      expect(first[1].iconUrl, first[0].iconUrl);
+      expect(first[2].iconUrl, isNull);
+      expect(first[3].iconUrl, isNull);
+      final next = (await repo.getQuiz()).items;
+      expect(requests, hasLength(2));
+      expect(next[0].iconUrl, endsWith('/quiz-icons/$replacement'));
+      expect(next[1].iconUrl, first[1].iconUrl);
+    });
+  });
+
   group('카테고리 형식', () {
     test('기존 카테고리 JSON과 찜 저장 ID를 유지한다', () {
       final quiz = quizFor(

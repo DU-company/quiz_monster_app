@@ -15,12 +15,33 @@ class QuizDataSource {
 
   QuizDataSource(this.supabase);
 
+  // 관리자에서 발급한 버킷 루트의 UUID v4 파일명만 허용한다.
+  static final _iconFile = RegExp(
+    r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-'
+    r'[89ab][0-9a-f]{3}-[0-9a-f]{12}\.svg$',
+  );
+
+  String? iconUrl(String? path) {
+    if (path == null || !_iconFile.hasMatch(path)) return null;
+    return supabase.storage.from('quiz-icons').getPublicUrl(path);
+  }
+
   Future<List<QuizEntity>> fetchQuiz() async {
-    final resp = await supabase
+    Future<PostgrestList> load(String columns) => supabase
         .from('quiz')
-        .select()
+        .select(columns)
         .order('priority', ascending: true)
         .order('id', ascending: true);
+    final PostgrestList resp;
+    try {
+      resp = await load(
+        '*,quiz_guide(play_mode,min_players,instructions)',
+      );
+    } on PostgrestException catch (error) {
+      // 안내 관계가 없는 이전 스키마에서도 기존 목록은 열 수 있다.
+      if (error.code != 'PGRST200' && error.code != '42703') rethrow;
+      return (await load('*')).map(QuizEntity.fromJson).toList();
+    }
     return resp.map(QuizEntity.fromJson).toList();
   }
 

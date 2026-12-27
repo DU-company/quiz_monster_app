@@ -80,43 +80,61 @@ void main() {
           child: MaterialApp.router(routerConfig: router),
         ),
       );
-      final vm = container.read(reactionViewModelProvider.notifier);
-      vm.onTapCircle();
-      vm.onTapNext();
-      vm.onTapNext();
+      final pad = find.byKey(const Key('reaction-pad'));
+      await tester.tap(pad);
+      await tester.pump();
+      expect(find.text('너무 빨리 눌렀어요'), findsOneWidget);
+      await tester.tap(find.text('다시 시도'));
+      await tester.pump();
       expect(
         container.read(reactionViewModelProvider).currentStep,
         1,
       );
       for (var i = 1; i <= 4; i++) {
         await tester.pump(const Duration(seconds: 5));
-        vm.onTapCircle();
-        vm.onTapCircle();
+        await tester.pump(Duration(milliseconds: 100 * i));
+        await tester.tap(pad);
+        await tester.tap(pad);
+        await tester.pump();
         expect(
           container.read(reactionViewModelProvider).resultList,
           hasLength(i),
         );
-        vm.onTapNext();
-        vm.onTapNext();
+        await tester.tap(find.text('다음 회차'));
         await tester.pump();
         expect(find.byType(ReactionAverageBox), findsNothing);
       }
       expect(events, ['game_start_confirmed', 'game_playable']);
       if (finish) {
         await tester.pump(const Duration(seconds: 5));
-        vm.onTapCircle();
-        vm.onTapNext();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.tap(pad);
         expect(events, isNot(contains('game_completed')));
         await tester.pumpAndSettle();
         expect(find.byType(ReactionAverageBox), findsOneWidget);
-        expect(find.text('한 판 더'), findsOneWidget);
-        expect(find.text('다른 퀴즈 고르기'), findsOneWidget);
+        expect(find.text('최고 기록'), findsOneWidget);
+        expect(find.text('100 ms'), findsOneWidget);
+        expect(
+          find.text('300 ms', findRichText: true),
+          findsOneWidget,
+        );
+        for (final value in [100, 200, 300, 400, 500]) {
+          expect(find.text('$value'), findsOneWidget);
+        }
+        expect(find.text('다시 한 판'), findsOneWidget);
+        expect(find.text('다른 퀴즈 고르기'), findsNothing);
         expect(find.text('홈으로'), findsOneWidget);
         expect(find.byType(CircularProgressIndicator), findsNothing);
       }
-      await tester.tap(find.byIcon(Icons.arrow_back_ios));
+      await tester.tap(
+        finish ? find.byTooltip('결과 닫기') : find.byTooltip('뒤로 가기'),
+      );
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.tapAt(const Offset(8, 8));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text('게임 계속하기'), findsOneWidget);
       await tester.tap(find.text('종료하기'));
       await tester.pumpAndSettle();
       expect(find.text('테스트 홈'), findsOneWidget);

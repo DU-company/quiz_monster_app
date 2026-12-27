@@ -35,6 +35,7 @@ class TimedSound {
     this._asset,
     this._window, {
     this.leadIn = Duration.zero,
+    this.preserveAttack = false,
   }) {
     _enqueue(_prepare);
   }
@@ -43,6 +44,7 @@ class TimedSound {
   final String _asset;
   final Duration _window;
   final Duration leadIn;
+  final bool preserveAttack;
   Future<void> _queue = Future.value();
   int _generation = 0;
   bool _prepared = false;
@@ -74,7 +76,11 @@ class TimedSound {
       if (!valid()) return;
       if (!_prepared) await _prepare();
       if (!valid()) return;
-      await _player.seek(leadIn + offset + delay.elapsed);
+      await _player.seek(
+        leadIn +
+            offset +
+            (preserveAttack ? Duration.zero : delay.elapsed),
+      );
       if (valid()) await _player.resume();
     });
   }

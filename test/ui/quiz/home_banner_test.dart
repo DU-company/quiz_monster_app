@@ -142,16 +142,48 @@ void main() {
         );
         expect(bounds.width, ad.size.width.toDouble());
         expect(bounds.height, ad.size.height.toDouble());
-        expect(original.bottom, lessThan(bounds.top));
+        final viewport = tester.getRect(
+          find.byType(CustomScrollView),
+        );
+        expect(viewport.bottom, lessThan(bounds.top));
         expect(tester.getRect(card), original);
         ad.loaded();
         await tester.pumpAndSettle();
         expect(tester.getRect(banner(ad)), bounds);
         expect(tester.getRect(card), original);
+        await tester.ensureVisible(card);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(card).bottom, lessThan(bounds.top));
+        expect(tester.getRect(banner(ad)), bounds);
         expect(requests, ['homeBanner']);
       },
     );
   }
+
+  testWidgets('홈 목록과 카드 보기를 전환해도 배너를 다시 요청하거나 퀴즈를 시작하지 않는다', (
+    tester,
+  ) async {
+    await mount(tester, enabled: {home, countdown});
+    await showList(tester);
+    expect(requests, ['countdownBanner', 'homeBanner']);
+    expect(sdk.largeRequests, [true, false]);
+    final shown = sdk.ads.last;
+    shown.loaded();
+    await tester.pumpAndSettle();
+    final bounds = tester.getRect(banner(shown));
+    for (final grid in [true, false]) {
+      await tester.tap(
+        find.byTooltip(grid ? '카드형으로 보기' : '목록형으로 보기'),
+      );
+      await tester.pumpAndSettle();
+      final card = find.byType(QuizCard);
+      expect(tester.widget<QuizCard>(card).grid, grid);
+      expect(tester.getRect(card).bottom, lessThan(bounds.top));
+      expect(tester.getRect(banner(shown)), bounds);
+      expect(find.byType(StartQuizDialog), findsNothing);
+      expect(requests, ['countdownBanner', 'homeBanner']);
+    }
+  });
 
   testWidgets('홈 표시와 카운트다운 사전 로드는 따로 제어하고 설정 실패 시 둘 다 해제한다', (
     tester,

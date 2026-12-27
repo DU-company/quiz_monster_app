@@ -67,6 +67,22 @@ void main() {
     expect(player.calls.skip(4), ['stop', 'dispose']);
   });
 
+  testWidgets('짧은 틱은 준비 시간이 걸려도 소리의 첫 부분을 잘라내지 않는다', (tester) async {
+    player = _Player();
+    sound = TimedSound(
+      player,
+      'wheel_tick.wav',
+      const Duration(milliseconds: 60),
+      preserveAttack: true,
+    );
+    sound.play(Duration.zero);
+    await tester.pump(const Duration(milliseconds: 9));
+    player.prepared.complete();
+    await tester.pump();
+    expect(player.calls.skip(2), [Duration.zero, 'play']);
+    await sound.dispose();
+  });
+
   testWidgets('준비 중 문제를 넘기면 이전 소리는 재생하지 않고 최신 요청만 실행한다', (
     tester,
   ) async {

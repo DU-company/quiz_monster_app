@@ -2,7 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/core/provider/selected_quiz_provider.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
+import 'package:quiz_monster/data/repositories/quiz_repository.dart';
 import 'package:quiz_monster/ui/quiz_settings/player/set_player_view_model.dart';
+
+final liarMaskUrlProvider = Provider(
+  (ref) => ref.watch(quizRepositorProvider).liarMaskUrl,
+);
 
 final liarCountProvider = NotifierProvider(LiarCountViewModel.new);
 
@@ -17,6 +22,11 @@ class LiarCountViewModel extends Notifier<int> {
     return 1;
   }
 
+  void setPlayers(int count) {
+    if (_startConfirmed) return;
+    ref.read(playerViewModelProvider.notifier).setCount(count);
+  }
+
   void setCount(int count) {
     if (_startConfirmed) return;
     state = count.clamp(1, ref.read(playerViewModelProvider) - 1);
@@ -26,7 +36,7 @@ class LiarCountViewModel extends Notifier<int> {
 
   void restoreForReplay({required int players, required int liars}) {
     _startConfirmed = true;
-    ref.read(playerViewModelProvider.notifier).restoreCount(players);
+    ref.read(playerViewModelProvider.notifier).setCount(players);
     state = liars.clamp(1, ref.read(playerViewModelProvider) - 1);
   }
 

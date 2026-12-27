@@ -3,9 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quiz_monster/data/models/pagination_state.dart';
 import 'package:quiz_monster/ui/ad/banner_ad_view_model.dart';
-import 'package:quiz_monster/ui/common/widgets/loading_widget.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_view_model.dart';
+import 'package:quiz_monster/ui/quiz/base/widgets/mini_game_shortcuts.dart';
 
 class _RetryQuizViewModel extends QuizViewModel {
   int retries = 0;
@@ -22,8 +22,9 @@ class _RetryQuizViewModel extends QuizViewModel {
 }
 
 void main() {
-  testWidgets('퀴즈 홈의 목록 오류에서 다시 시도하면 로딩 화면으로 전환한다', (tester) async {
+  testWidgets('목록 오류와 재시도 중에도 홈 헤더와 바로가기를 이용할 수 있다', (tester) async {
     final viewModel = _RetryQuizViewModel();
+    var taps = 0;
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -32,16 +33,33 @@ void main() {
             (ref) => fail('오류·로딩 화면에서 배너를 요청했습니다.'),
           ),
         ],
-        child: const MaterialApp(home: QuizScreen()),
+        child: MaterialApp(
+          home: QuizScreen(
+            shortcuts: [
+              MiniGameShortcut(
+                label: '주사위',
+                asset: 'assets/icons/mini/dice.svg',
+                onTap: () => taps++,
+              ),
+            ],
+          ),
+        ),
       ),
     );
 
     expect(find.text('목록을 불러오지 못했어요.'), findsOneWidget);
-    await tester.tap(find.text('다시시도'));
+    await tester.tap(find.text('주사위'));
+    await tester.tap(find.byTooltip('찜한 퀴즈'));
+    await tester.pump();
+    expect(find.textContaining('다시 불러온 뒤'), findsOneWidget);
+    await tester.tap(find.text('다시 시도'));
     await tester.pump();
 
     expect(viewModel.retries, 1);
-    expect(find.byType(LoadingWidget), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byTooltip('환경설정'), findsOneWidget);
+    await tester.tap(find.text('주사위'));
+    expect(taps, 2);
     expect(find.text('목록을 불러오지 못했어요.'), findsNothing);
   });
 }

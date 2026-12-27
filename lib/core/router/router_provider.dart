@@ -1,4 +1,3 @@
-import 'package:quiz_monster/ui/quiz/etc/liar/liar_count_screen.dart';
 import 'package:quiz_monster/ui/settings/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
@@ -8,6 +7,8 @@ import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/data/models/quiz_model.dart';
 import 'package:quiz_monster/ui/common/layout/default_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/error_message_widget.dart';
+import 'package:quiz_monster/ui/mini_game/draw/draw_screen.dart';
+import 'package:quiz_monster/ui/mini_game/throw/throw_screen.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
 import 'package:quiz_monster/ui/quiz_settings/player/set_player_screen.dart';
 import 'package:quiz_monster/ui/wishlist/wishlist_screen.dart';
@@ -26,14 +27,37 @@ final goRouterProvider = Provider((ref) {
       GoRoute(
         path: '/quiz',
         name: QuizScreen.routeName,
+        pageBuilder: (context, state) =>
+            buildSlidePage(context, state, child: const QuizScreen()),
+      ),
+      GoRoute(
+        path: '/mini-game/dice',
+        name: DiceScreen.routeName,
+        pageBuilder: (context, state) =>
+            buildSlidePage(context, state, child: const DiceScreen()),
+      ),
+      GoRoute(
+        path: '/mini-game/yut',
+        name: YutScreen.routeName,
+        pageBuilder: (context, state) =>
+            buildSlidePage(context, state, child: const YutScreen()),
+      ),
+      GoRoute(
+        path: '/mini-game/wheel',
+        name: WheelScreen.routeName,
         pageBuilder: (context, state) => buildSlidePage(
           context,
           state,
-          child: QuizScreen(
-            candidate: state.extra is QuizModel
-                ? state.extra as QuizModel
-                : null,
-          ),
+          child: const WheelScreen(),
+        ),
+      ),
+      GoRoute(
+        path: '/mini-game/balls',
+        name: BallDrawScreen.routeName,
+        pageBuilder: (context, state) => buildSlidePage(
+          context,
+          state,
+          child: const BallDrawScreen(),
         ),
       ),
       GoRoute(
@@ -103,20 +127,13 @@ final goRouterProvider = Provider((ref) {
         pageBuilder: (context, state) => buildSlidePage(
           context,
           state,
-          child: PlayerScreen(
-            onNext: () =>
-                context.pushNamed(LiarCountScreen.routeName),
-          ),
+          child: const PlayerScreen(),
         ),
       ),
       GoRoute(
         path: '/liar-count',
-        name: LiarCountScreen.routeName,
-        pageBuilder: (context, state) => buildSlidePage(
-          context,
-          state,
-          child: const LiarCountScreen(),
-        ),
+        redirect: (context, state) =>
+            context.namedLocation(PlayerScreen.routeName),
       ),
       GoRoute(
         path: '/time-count',

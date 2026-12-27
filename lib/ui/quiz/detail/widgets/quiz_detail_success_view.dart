@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -15,6 +13,7 @@ import 'package:quiz_monster/ui/quiz/detail/view_model/image_load_view_model.dar
 import 'package:quiz_monster/ui/quiz/detail/widgets/detail_app_bar.dart';
 import 'package:quiz_monster/ui/quiz/detail/widgets/exit_dialog.dart';
 import 'package:quiz_monster/ui/quiz/etc/fly/fly_screen.dart';
+import 'package:quiz_monster/ui/quiz/etc/fly/fly_state.dart';
 import 'package:quiz_monster/ui/quiz/no_pass/no_pass_quiz_screen.dart';
 import 'package:quiz_monster/ui/quiz/pass/pass_quiz_screen.dart';
 import 'package:quiz_monster/ui/quiz/pass/pass_result_screen.dart';
@@ -23,6 +22,7 @@ import 'package:quiz_monster/ui/quiz/timing/game_visibility.dart';
 import 'package:quiz_monster/ui/quiz/timing/quiz_sound.dart';
 import 'package:quiz_monster/ui/quiz_settings/level/level_provider.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/set_time_view_model.dart';
+import 'package:quiz_monster/ui/quiz_settings/time/time_count_screen.dart';
 
 final showAnswerProvider = StateProvider.autoDispose<bool>(
   (ref) => false,
@@ -73,6 +73,9 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
   bool _moving = false;
   bool _leaving = false;
   bool _review = false;
+  int _flyIndex = 0;
+  bool get _lastFlyQuestion => _flyIndex == flyQuestionsPerRound - 1;
+  bool _flyRevealed = false;
   int _sequence = 1;
 
   bool get _isImage => widget.quiz.type == QuizType.image;
@@ -185,27 +188,31 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
     _imageLoader?.setActive(gameActive);
     final waiting = _imageLoader != null && gameActive;
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && (ModalRoute.of(context)?.isCurrent ?? false)) {
-          onBackPressed();
-        }
-      },
-      child: Column(
+    return GameExitScope(
+      canOpen: () => !_leaving,
+      onOpen: () => setExitDialogVisible(true),
+      onCancel: () => setExitDialogVisible(false),
+      onConfirm: _leave,
+      builder: (requestExit) => Column(
         children: [
           DetailAppBar(
-            itemLength: widget.items.length,
-            currentIndex: currentIndex,
+            title: widget.quiz.title,
+            itemLength: widget.quiz.type == QuizType.fly
+                ? flyQuestionsPerRound
+                : lastNumber ?? widget.items.length,
+            currentIndex: widget.quiz.type == QuizType.fly
+                ? _flyIndex
+                : currentIndex,
             animationController: animationController,
             remainingSeconds: remainingSeconds,
-            onBackPressed: onBackPressed,
+            onBackPressed: requestExit,
           ),
           if (widget.quiz.type == QuizType.pass)
             PassQuizScreen(
               items: widget.items,
               pageController: pageController,
               remainingSeconds: remainingSeconds,
+              hasTimeLeft: () => _timer.remaining > Duration.zero,
             ),
           if (_isImage || widget.quiz.type == QuizType.question)
             NoPassQuizScreen(
@@ -220,7 +227,10 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
               onImageResult: waiting
                   ? (ok) => _imageResult(attempt, ok)
                   : null,
-              imageFailed: imageState == ImageLoadState.failed,
+              imageFailed:
+                  imageState == ImageLoadState.failed ||
+                  imageState == ImageLoadState.timedOut,
+              onRetryImage: () => _retryImage(attempt),
               canReveal:
                   !_moving &&
                   (!_isImage || imageState == ImageLoadState.visible),
@@ -236,13 +246,30 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
             ),
           if (widget.quiz.type == QuizType.fly)
             FlyScreen(
-              showAnswerPressed: showAnswerPressed,
-              onReplay: onReplay,
+              key: ValueKey((_roundId, _flyIndex)),
+              active: gameActive && !_leaving,
+              revealed: _flyRevealed,
+              showAnswerPressed: _revealFlies,
+              isLast: _lastFlyQuestion,
+              onNext: _nextFlyQuestion,
               remainingSeconds: remainingSeconds,
             ),
         ],
       ),
     );
+  }
+
+  void _retryImage(ImageAttempt attempt) {
+    if (!mounted ||
+        _moving ||
+        _leaving ||
+        !gameActive ||
+        attempt.sequence != _sequence ||
+        ref.read(quizRoundProvider)?.id != attempt.roundId) {
+      return;
+    }
+    // 같은 문항에 새 대기 한도를 주고 이전 시도의 지연 응답을 무시한다.
+    setState(() => _sequence++);
   }
 
   void _imageResult(ImageAttempt attempt, bool success) {
@@ -309,19 +336,8 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
         next >= widget.items.length) {
       return;
     }
-    setState(() {
-      _moving = true;
-      _review = direction < 0;
-      _sequence++;
-    });
-    if (_isImage || _review) {
-      _stop();
-      ref.read(showAnswerProvider.notifier).state = false;
-      _timer.resetTimer();
-      animationController.reset();
-    } else {
-      onReplay();
-    }
+    setState(() => _moving = true);
+    _prepareQuestion(review: direction < 0);
     final pages = ref.read(pageControllerProvider.notifier);
     if (_review) {
       pages.previousPage();
@@ -330,13 +346,30 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
     }
   }
 
+  void _prepareQuestion({required bool review}) {
+    _review = review;
+    _sequence++;
+    if (_isImage || _review) {
+      _stop();
+      ref.read(showAnswerProvider.notifier).state = false;
+      _timer.resetTimer();
+      animationController.reset();
+    } else {
+      _restartQuestionTimer();
+    }
+  }
+
   void _pageChanged(int index) {
     if (_leaving) return;
+    final previous = ref.read(currentIndexProvider);
+    if (previous == index) return;
+    // 접근성 이동은 버튼의 _move를 거치지 않는다. 버튼 이동은 이미 초기화했다.
+    if (!_moving) _prepareQuestion(review: index < previous);
     _moving = false;
     ref.read(currentIndexProvider.notifier).state = index;
   }
 
-  void onReplay() {
+  void _restartQuestionTimer() {
     _stop();
     ref.read(showAnswerProvider.notifier).state = false;
     _timer.restartTimer();
@@ -344,8 +377,48 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
     _warnIfNeeded();
   }
 
+  void _revealFlies() {
+    if (_leaving || !gameActive || _flyRevealed) return;
+    _stop();
+    setState(() => _flyRevealed = true);
+  }
+
+  void _nextFlyQuestion() {
+    if (_leaving || !gameActive || !_flyRevealed) return;
+    if (!_lastFlyQuestion) {
+      setState(() {
+        _flyIndex++;
+        _flyRevealed = false;
+      });
+      _restartQuestionTimer();
+      return;
+    }
+
+    final round = ref.read(quizRoundProvider);
+    final rounds = ref.read(quizRoundProvider.notifier);
+    if (round == null ||
+        round.id != _roundId ||
+        round.type != QuizType.fly ||
+        !rounds.canPlay(widget.quiz.id)) {
+      return;
+    }
+    // 다섯 번째 정답 이후 다시하기에서만 광고와 준비 카운트다운을 거친다.
+    setState(() => _leaving = true);
+    ref.read(levelProvider.notifier).state = round.level;
+    rounds.start(
+      replay: true,
+      duration: round.duration,
+      onContinue: () {
+        if (!mounted || ModalRoute.isCurrentOf(context) != true) {
+          return;
+        }
+        context.goNamed(TimeCountScreen.routeName);
+      },
+    );
+  }
+
   void showAnswerPressed() {
-    if (_moving || _leaving) return;
+    if (_moving || _leaving || !gameActive) return;
     if (_isImage) {
       final attempt = (
         roundId: _roundId,
@@ -358,7 +431,8 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
       }
     }
     _stop();
-    ref.read(showAnswerProvider.notifier).state = true;
+    final answer = ref.read(showAnswerProvider.notifier);
+    answer.state = !answer.state;
   }
 
   void _finish() {
@@ -377,23 +451,6 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
     _leaving = true;
     _stop();
     context.goNamed(ResultScreen.routeName, extra: _roundId);
-  }
-
-  void onBackPressed() {
-    if (_leaving || ModalRoute.isCurrentOf(context) != true) return;
-    unawaited(
-      withGamePaused(
-        () => showDialog<void>(
-          context: context,
-          builder: (_) => ExitDialog(
-            onTapConfirm: () {
-              context.pop();
-              _leave();
-            },
-          ),
-        ),
-      ),
-    );
   }
 
   void _leave() {

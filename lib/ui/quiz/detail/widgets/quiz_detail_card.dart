@@ -5,6 +5,7 @@ import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/models/quiz_detail_model.dart';
+import 'package:quiz_monster/ui/quiz/base/widgets/quiz_text.dart';
 
 final quizImageProvider = Provider<ImageProvider Function(String)>(
   (ref) =>
@@ -17,6 +18,7 @@ class QuizDetailCard extends ConsumerWidget {
   final int? imageAttempt;
   final ValueChanged<bool>? onImageResult;
   final String? imageFailureMessage;
+  final VoidCallback? onRetry;
 
   const QuizDetailCard({
     super.key,
@@ -25,70 +27,88 @@ class QuizDetailCard extends ConsumerWidget {
     this.imageAttempt,
     this.onImageResult,
     this.imageFailureMessage,
+    this.onRetry,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = ref.read(themeServiceProvider);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.color.onPrimary.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      margin: EdgeInsets.symmetric(vertical: 16),
-      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 32),
-      child: Column(
-        children: [
-          /// Level
-          renderStars(),
-          const SizedBox(height: 16),
-
-          /// 이미지 링크가 있으면 이미지를 보여준다
-          if (detail.imgUrl != null)
-            Expanded(
-              child: imageFailureMessage != null
-                  ? Center(
-                      child: Text(
-                        imageFailureMessage!,
-                        textAlign: TextAlign.center,
-                        style: theme.typo.subtitle1.copyWith(
-                          color: theme.color.secondary,
-                        ),
-                      ),
-                    )
-                  : _ImageBox(
-                      key: ValueKey((
-                        index,
-                        detail.id,
-                        detail.imgUrl,
-                      )),
-                      imgUrl: detail.imgUrl!,
-                      attempt: imageAttempt,
-                      onResult: onImageResult,
-                    ),
+    final theme = ref.watch(themeServiceProvider);
+    final image = detail.imgUrl;
+    final question = detail.question;
+    if (imageFailureMessage != null) {
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                imageFailureMessage!,
+                textAlign: TextAlign.center,
+                style: theme.typo.quizTitle,
+              ),
+              const SizedBox(height: 12),
+              TextButton.icon(
+                onPressed: onRetry,
+                icon: const Icon(Icons.refresh_rounded),
+                style: TextButton.styleFrom(
+                  foregroundColor: theme.color.primary,
+                ),
+                label: const Text('다시 시도'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (image != null) {
+      return Padding(
+        padding: const EdgeInsets.all(12),
+        child: LayoutBuilder(
+          // 긴 변을 맞추되, 세로 공간이 부족해도 가로 사진의 폭은 유지한다.
+          builder: (_, box) => Center(
+            child: SizedBox.square(
+              dimension: box.maxWidth.clamp(
+                0.0,
+                context.isTabletLandscape ? 820.0 : 640.0,
+              ),
+              child: _ImageBox(
+                key: ValueKey((index, detail.id, image)),
+                imgUrl: image,
+                attempt: imageAttempt,
+                onResult: onImageResult,
+              ),
             ),
-
-          /// 질문이 있다면 질문을 UI에 보여준다
-          if (detail.question != null)
-            Expanded(child: _QuestionBox(question: detail.question!)),
-        ],
+          ),
+        ),
+      );
+    }
+    if (question == null) return const SizedBox.shrink();
+    final compact = MediaQuery.sizeOf(context).height < 600;
+    final long = question.length > 24;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 12,
+        ),
+        child: Text.rich(
+          TextSpan(
+            text: keepQuizWordsTogether(question),
+            semanticsLabel: question,
+          ),
+          textAlign: TextAlign.center,
+          style: theme.typo.quizTitle.copyWith(
+            fontSize: compact
+                ? 24
+                : context.isTabletLandscape && !long
+                ? 54
+                : context.layout(44, mobile: long ? 28 : 36),
+            height: 1.3,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
       ),
-    );
-  }
-
-  ///---------------------------------------------------------------------------
-  Widget renderStars() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: List.generate(3, (index) {
-        final isEmpty = index + 1 > detail.level;
-        return Icon(
-          size: 40,
-          isEmpty ? Icons.star_border : Icons.star,
-          color: isEmpty ? Colors.white : Colors.yellow,
-        );
-      }),
     );
   }
 }
@@ -141,13 +161,39 @@ class _ImageBoxState extends ConsumerState<_ImageBox> {
       return const SizedBox.shrink();
     }
     return Image(
+      fit: BoxFit.contain,
+      // 프레임의 원본 크기를 먼저 읽고 이미지 의미 정보는 테두리와 함께 제공한다.
+      excludeFromSemantics: true,
       image: ref.watch(quizImageProvider)(widget.imgUrl),
       frameBuilder: (_, child, frame, _) {
-        if (!active) return child;
         if (frame != null) {
-          _afterFrame(true);
-          return child;
+          if (active) _afterFrame(true);
+          return Semantics(
+            image: true,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                child,
+                // 가운데 정렬된 원본 비율의 최대 사각형은 contain의 표시 영역과 같다.
+                if (child case RawImage(image: final image?))
+                  Center(
+                    child: AspectRatio(
+                      aspectRatio: image.width / image.height,
+                      child: DecoratedBox(
+                        key: const ValueKey('quiz-image-border'),
+                        decoration: BoxDecoration(
+                          border: Border.all(
+                            color: theme.color.divider,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
         }
+        if (!active) return child;
         return Center(
           child: FittedBox(
             fit: BoxFit.scaleDown,
@@ -155,14 +201,14 @@ class _ImageBoxState extends ConsumerState<_ImageBox> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 SpinKitThreeBounce(
-                  color: theme.color.secondary,
+                  color: theme.color.subtext,
                   size: 28,
                 ),
                 const SizedBox(height: 8),
                 Text(
                   '이미지를 불러오는 중이에요',
                   style: theme.typo.subtitle1.copyWith(
-                    color: theme.color.secondary,
+                    color: theme.color.subtext,
                   ),
                 ),
               ],
@@ -174,29 +220,6 @@ class _ImageBoxState extends ConsumerState<_ImageBox> {
         if (active) _afterFrame(false);
         return const SizedBox.shrink();
       },
-    );
-  }
-}
-
-class _QuestionBox extends ConsumerWidget {
-  final String question;
-  const _QuestionBox({required this.question});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = ref.read(themeServiceProvider);
-
-    return SizedBox(
-      height: 180,
-      child: Center(
-        child: Text(
-          'Q) $question',
-          textAlign: TextAlign.center,
-          style: theme.typo.headline6.copyWith(
-            fontSize: context.layout(32, mobile: 24),
-          ),
-        ),
-      ),
     );
   }
 }

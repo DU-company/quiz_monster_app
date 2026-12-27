@@ -7,7 +7,7 @@ final imageWaitLimitProvider = Provider(
 
 typedef ImageAttempt = ({int? roundId, int index, int sequence});
 
-enum ImageLoadState { waiting, visible, failed }
+enum ImageLoadState { waiting, visible, failed, timedOut }
 
 final imageLoadProvider = NotifierProvider.autoDispose.family(
   (ImageAttempt attempt) => ImageLoadViewModel(),
@@ -23,16 +23,20 @@ class ImageLoadViewModel extends Notifier<ImageLoadState> {
     _deadline.start();
     _deadline.at(
       ref.read(imageWaitLimitProvider),
-      () => resolve(false),
+      () => _finish(ImageLoadState.timedOut),
     );
     ref.onDispose(_deadline.stop);
     return ImageLoadState.waiting;
   }
 
-  bool resolve(bool success) {
+  bool resolve(bool success) => _finish(
+    success ? ImageLoadState.visible : ImageLoadState.failed,
+  );
+
+  bool _finish(ImageLoadState result) {
     if (!ref.mounted || state != ImageLoadState.waiting) return false;
     _deadline.stop();
-    state = success ? ImageLoadState.visible : ImageLoadState.failed;
+    state = result;
     return true;
   }
 }
