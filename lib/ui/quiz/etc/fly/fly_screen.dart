@@ -5,8 +5,10 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:quiz_monster/core/theme/app_theme.dart';
+import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
+import 'package:quiz_monster/ui/common/layout/split_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
 import 'package:quiz_monster/ui/quiz/detail/widgets/playable_frame.dart';
 import 'package:quiz_monster/ui/quiz/etc/fly/fly_field.dart';
@@ -97,73 +99,83 @@ class _FlyScreenState extends ConsumerState<FlyScreen>
       ),
     );
 
+    final heading = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          liveRegion: revealed || expired,
+          child: line(
+            title,
+            theme.typo.quizTitle.copyWith(
+              fontSize: titleSize,
+              color: revealed || expired
+                  ? theme.color.primary
+                  : theme.color.ink,
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        line(hint, theme.typo.quizSubtitle.copyWith(fontSize: 15)),
+      ],
+    );
+    final board = DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.color.mutedSurface,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(6),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final size = constraints.biggest;
+            if (size.isEmpty) {
+              return const SizedBox.shrink();
+            }
+            final field = question.layout(size);
+            if (expired) field.stop();
+            if (revealed) field.reveal();
+            if (widget.active) {
+              recordPlayableFrame(context, ref, QuizType.fly);
+            }
+            return _field(theme, question, field, moving);
+          },
+        ),
+      ),
+    );
+    final button = PrimaryButton(
+      label: !revealed
+          ? '정답 확인'
+          : widget.isLast
+          ? '다시하기'
+          : '다음 문제',
+      onPressed: !widget.active
+          ? null
+          : revealed
+          ? widget.onNext
+          : widget.showAnswerPressed,
+    );
+    if (context.isTabletLandscape) {
+      return Expanded(
+        child: SplitLayout.sidebar(
+          left: board,
+          right: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [heading, const SizedBox(height: 30), button],
+          ),
+        ),
+      );
+    }
     return Expanded(
       child: Padding(
         padding: EdgeInsets.fromLTRB(12, compact ? 8 : 20, 12, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Semantics(
-              liveRegion: revealed || expired,
-              child: line(
-                title,
-                theme.typo.quizTitle.copyWith(
-                  fontSize: titleSize,
-                  color: revealed || expired
-                      ? theme.color.primary
-                      : theme.color.ink,
-                ),
-              ),
-            ),
-            const SizedBox(height: 6),
-            line(
-              hint,
-              theme.typo.quizSubtitle.copyWith(fontSize: 15),
-            ),
+            heading,
             SizedBox(height: compact ? 10 : 20),
-            Expanded(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: theme.color.mutedSurface,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(6),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final size = constraints.biggest;
-                      if (size.isEmpty) {
-                        return const SizedBox.shrink();
-                      }
-                      final field = question.layout(size);
-                      if (expired) field.stop();
-                      if (revealed) field.reveal();
-                      if (widget.active) {
-                        recordPlayableFrame(
-                          context,
-                          ref,
-                          QuizType.fly,
-                        );
-                      }
-                      return _field(theme, question, field, moving);
-                    },
-                  ),
-                ),
-              ),
-            ),
+            Expanded(child: board),
             SizedBox(height: compact ? 12 : 20),
-            PrimaryButton(
-              label: !revealed
-                  ? '정답 확인'
-                  : widget.isLast
-                  ? '다시하기'
-                  : '다음 문제',
-              onPressed: !widget.active
-                  ? null
-                  : revealed
-                  ? widget.onNext
-                  : widget.showAnswerPressed,
-            ),
+            button,
           ],
         ),
       ),

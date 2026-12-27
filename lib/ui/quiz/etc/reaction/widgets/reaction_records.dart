@@ -4,7 +4,12 @@ import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/ui/quiz/etc/reaction/view_model/reaction_measurement.dart';
 
 class ReactionRecords extends ConsumerWidget {
-  const ReactionRecords(this.values, {super.key});
+  const ReactionRecords(
+    this.values, {
+    super.key,
+    this.vertical = false,
+  });
+  final bool vertical;
   final List<int> values;
 
   @override
@@ -18,51 +23,53 @@ class ReactionRecords extends ConsumerWidget {
       final latest =
           values.length < ReactionMeasurement.rounds &&
           i == values.length - 1;
-      return Expanded(
-        child: Semantics(
-          label:
-              '${i + 1}회차, ${value == null ? "기록 없음" : "$value밀리초"}',
-          excludeSemantics: true,
-          child: Container(
-            decoration: BoxDecoration(
-              color: latest ? colors.ink : colors.mutedSurface,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            padding: EdgeInsets.symmetric(
-              vertical: compact ? 6 : 10,
-              horizontal: 3,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    '${i + 1}회',
-                    style: theme.typo.body3.copyWith(
-                      color: latest ? colors.canvas : colors.subtext,
-                      fontWeight: theme.typo.regular,
-                    ),
+      final record = Semantics(
+        label: '${i + 1}회차, ${value == null ? "기록 없음" : "$value밀리초"}',
+        excludeSemantics: true,
+        child: Container(
+          decoration: BoxDecoration(
+            color: latest ? colors.ink : colors.mutedSurface,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          padding: EdgeInsets.symmetric(
+            vertical: compact ? 6 : 10,
+            horizontal: vertical ? 16 : 3,
+          ),
+          child: Flex(
+            direction: vertical ? Axis.horizontal : Axis.vertical,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            mainAxisSize: vertical
+                ? MainAxisSize.max
+                : MainAxisSize.min,
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '${i + 1}회',
+                  style: theme.typo.body3.copyWith(
+                    color: latest ? colors.canvas : colors.subtext,
+                    fontWeight: theme.typo.regular,
                   ),
                 ),
-                const SizedBox(height: 4),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    value?.toString() ?? '–',
-                    maxLines: 1,
-                    style: theme.typo.number.copyWith(
-                      fontSize: 18,
-                      height: 1.15,
-                      color: latest ? colors.canvas : colors.ink,
-                    ),
+              ),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  value?.toString() ?? '–',
+                  maxLines: 1,
+                  style: theme.typo.number.copyWith(
+                    fontSize: 18,
+                    height: 1.15,
+                    color: latest ? colors.canvas : colors.ink,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       );
+      return vertical ? record : Expanded(child: record);
     }
 
     return Column(
@@ -82,10 +89,14 @@ class ReactionRecords extends ConsumerWidget {
           ],
         ),
         SizedBox(height: compact ? 8 : 12),
-        Row(
+        Flex(
+          direction: vertical ? Axis.vertical : Axis.horizontal,
+          mainAxisSize: vertical
+              ? MainAxisSize.min
+              : MainAxisSize.max,
           children: [
             for (var i = 0; i < ReactionMeasurement.rounds; i++) ...[
-              if (i > 0) const SizedBox(width: 6),
+              if (i > 0) const SizedBox(width: 6, height: 6),
               cell(i),
             ],
           ],

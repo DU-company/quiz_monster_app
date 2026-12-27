@@ -6,12 +6,25 @@ import 'package:quiz_monster/ui/mini_game/draw/view_model/draw_state.dart';
 import 'package:quiz_monster/ui/mini_game/draw/widgets/draw_reset_dialog.dart';
 
 class DrawHistorySheet extends ConsumerWidget {
-  const DrawHistorySheet({super.key, required this.state});
+  const DrawHistorySheet({
+    super.key,
+    required this.state,
+    this.onClose,
+  });
+  final ValueChanged<bool>? onClose;
   final DrawState state;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ref.watch(themeServiceProvider);
+    void close(bool reset) {
+      if (onClose != null) {
+        onClose!(reset);
+      } else {
+        Navigator.pop(context, reset);
+      }
+    }
+
     return SafeArea(
       top: false,
       child: Padding(
@@ -35,7 +48,7 @@ class DrawHistorySheet extends ConsumerWidget {
                 ),
                 IconButton(
                   tooltip: '닫기',
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () => close(false),
                   icon: Icon(Icons.close, color: theme.color.ink),
                 ),
               ],
@@ -68,7 +81,7 @@ class DrawHistorySheet extends ConsumerWidget {
               onPressed: () async {
                 if (await confirmDrawReset(context, theme) &&
                     context.mounted) {
-                  Navigator.pop(context, true);
+                  close(true);
                 }
               },
             ),

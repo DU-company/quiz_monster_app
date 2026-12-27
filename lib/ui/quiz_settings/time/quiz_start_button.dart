@@ -18,14 +18,16 @@ class QuizStartButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(interstitialAdViewModelProvider);
+    // 광고 도중 회전하면 버튼이 옮겨지므로 설정 라우트의 생명주기를 기준으로 한다.
+    final route = ModalRoute.of(context);
+    final router = GoRouter.maybeOf(context);
     return PrimaryButton(
       label: label,
       onPressed: () => onStart(() {
-        if (!context.mounted ||
-            ModalRoute.of(context)?.isCurrent != true) {
+        if (route?.isCurrent != true) {
           return;
         }
-        context.goNamed(TimeCountScreen.routeName);
+        router?.goNamed(TimeCountScreen.routeName);
       }),
     );
   }

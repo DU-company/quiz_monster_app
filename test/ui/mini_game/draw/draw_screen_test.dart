@@ -117,6 +117,88 @@ Future<void> _tap(WidgetTester tester, String text) async {
 }
 
 void main() {
+  testWidgets('가로 추첨기는 키보드가 열려도 첫 입력과 연속 등록을 유지한다', (tester) async {
+    final session = _Session();
+    await session.open(
+      tester,
+      const BallDrawScreen(),
+      size: const Size(800, 600),
+      empty: true,
+    );
+    await tester.enterText(find.byType(TextField), '가을');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 290);
+    await tester.pumpAndSettle();
+    expect(find.text('가을'), findsOneWidget);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), '겨울');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    await _tap(tester, '완료');
+    expect(find.text('참여자 2명'), findsOneWidget);
+    expect(session.balls.entries, ['가을', '겨울']);
+    expect(find.text('공 뽑기'), findsOneWidget);
+  });
+
+  testWidgets('태블릿 가로 원판 옆에서 입력하고 회전 중 세로로 바꿔도 한 번만 당첨된다', (
+    tester,
+  ) async {
+    final session = _Session();
+    await session.open(
+      tester,
+      const WheelScreen(),
+      size: const Size(1133, 744),
+      empty: true,
+    );
+    expect(
+      tester.getRect(find.byType(WheelBoard)).right,
+      lessThan(tester.getRect(find.byType(TextField)).left),
+    );
+    for (final name in ['봄', '여름']) {
+      await tester.enterText(find.byType(TextField), name);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+    }
+    expect(session.wheel.entries, ['봄', '여름']);
+    await _tap(tester, '비중·순서');
+    expect(find.byType(ReorderableListView), findsOneWidget);
+    await tester.tap(find.text('돌림판 돌리기'));
+    await tester.pump();
+    tester.view.physicalSize = const Size(744, 1133);
+    await tester.pumpAndSettle();
+    expect(session.wheel.phase, DrawPhase.settled);
+    expect(session.wheel.runId, 1);
+    expect(session.wheel.entries, ['봄', '여름']);
+    expect(find.text('편집'), findsOneWidget);
+  });
+
+  testWidgets('추첨 중 태블릿을 돌려도 내역과 남은 공이 유지되고 가로 패널에서 내역을 확인한다', (
+    tester,
+  ) async {
+    final session = _Session();
+    await session.open(
+      tester,
+      const BallDrawScreen(),
+      size: const Size(744, 1133),
+    );
+    await tester.tap(find.text('공 뽑기'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    tester.view.physicalSize = const Size(1133, 744);
+    await tester.pumpAndSettle();
+    expect(session.balls.history, hasLength(1));
+    expect(session.balls.candidates, hasLength(7));
+    await _tap(tester, '추첨 내역 1개');
+    expect(
+      tester.getCenter(find.text('추첨 내역')).dx,
+      greaterThan(tester.getCenter(find.byType(BallMachine)).dx),
+    );
+    await tester.tap(find.byTooltip('닫기'));
+    await tester.pumpAndSettle();
+    expect(find.text('공 뽑기'), findsOneWidget);
+  });
+
   test('돌림판은 이전 각도부터 감속하며 어디서 멈춰도 당첨 칸과 일치한다', () {
     final random = Random(42);
     final durations = <Duration>{};

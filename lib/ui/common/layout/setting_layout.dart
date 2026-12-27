@@ -6,6 +6,7 @@ import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/ui/common/layout/default_layout.dart';
+import 'package:quiz_monster/ui/common/layout/split_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/error_message_widget.dart';
 import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
 import 'package:quiz_monster/ui/common/widgets/section_app_bar.dart';
@@ -44,7 +45,7 @@ class SettingLayout extends ConsumerStatefulWidget {
 }
 
 class _SettingLayoutState extends ConsumerState<SettingLayout> {
-  final _controller = PageController(keepPage: false);
+  final _controller = PageController();
   int _page = 0;
 
   @override
@@ -86,73 +87,99 @@ class _SettingLayoutState extends ConsumerState<SettingLayout> {
         ),
       );
     }
-    final canGoBack = _page > 0;
-    return PopScope(
-      canPop: !canGoBack,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && canGoBack) _select(0);
-      },
-      child: DefaultLayout(
-        needPadding: false,
-        backgroundColor: colors.canvas,
-        appBar: sectionAppBar(
-          context,
-          theme,
-          quiz.title,
-          onBack: canGoBack ? () => _select(0) : null,
-        ),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: Breakpoints.mobile,
+    return LayoutBuilder(
+      builder: (context, box) {
+        final wide = context.isTabletLandscape && box.maxWidth >= 760;
+        final canGoBack = !wide && _page > 0;
+        return PopScope(
+          canPop: !canGoBack,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && canGoBack) _select(0);
+          },
+          child: DefaultLayout(
+            needPadding: false,
+            backgroundColor: colors.canvas,
+            appBar: sectionAppBar(
+              context,
+              theme,
+              quiz.title,
+              onBack: canGoBack ? () => _select(0) : null,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (pages.length > 1)
-                  _StepTabs(
-                    pages: pages,
-                    current: _page,
-                    onSelect: _select,
-                  ),
-                Expanded(
-                  child: pages.length == 1
-                      ? widget.finalPage
-                      : PageView(
-                          controller: _controller,
-                          onPageChanged: (page) =>
-                              setState(() => _page = page),
-                          children: pages,
-                        ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: wide ? 1040 : Breakpoints.mobile,
                 ),
-                Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: theme.layout.pagePadding,
-                    vertical: theme.layout.gap,
-                  ),
-                  child: pages.length == 1
-                      ? widget.footer
-                      : AnimatedBuilder(
-                          animation: _controller,
-                          builder: (context, child) => IgnorePointer(
-                            ignoring:
-                                _controller.hasClients &&
-                                (_controller.page ?? _page) != _page,
-                            child: child,
-                          ),
-                          child: _page == 0
-                              ? PrimaryButton(
-                                  label: '다음',
-                                  onPressed: () => _select(1),
-                                )
-                              : widget.footer,
-                        ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!wide && pages.length > 1)
+                      _StepTabs(
+                        pages: pages,
+                        current: _page,
+                        onSelect: _select,
+                      ),
+                    Expanded(
+                      child: pages.length == 1
+                          ? widget.finalPage
+                          : wide
+                          ? SplitLayout(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 24,
+                              ),
+                              dividerWidth: 32,
+                              left: pages.first,
+                              right: pages.last,
+                            )
+                          : PageView(
+                              key: const PageStorageKey(
+                                'quiz-setup-steps',
+                              ),
+                              controller: _controller,
+                              onPageChanged: (page) =>
+                                  setState(() => _page = page),
+                              children: pages,
+                            ),
+                    ),
+                    Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: theme.layout.pagePadding,
+                        vertical: theme.layout.gap,
+                      ),
+                      child: wide
+                          ? Center(
+                              child: SizedBox(
+                                width: 540,
+                                child: widget.footer,
+                              ),
+                            )
+                          : pages.length == 1
+                          ? widget.footer
+                          : AnimatedBuilder(
+                              animation: _controller,
+                              builder: (context, child) =>
+                                  IgnorePointer(
+                                    ignoring:
+                                        _controller.hasClients &&
+                                        (_controller.page ?? _page) !=
+                                            _page,
+                                    child: child,
+                                  ),
+                              child: _page == 0
+                                  ? PrimaryButton(
+                                      label: '다음',
+                                      onPressed: () => _select(1),
+                                    )
+                                  : widget.footer,
+                            ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -243,6 +270,9 @@ class SettingPage extends ConsumerWidget {
                 header: true,
                 child: Text(
                   label,
+                  textAlign: context.isTabletLandscape
+                      ? TextAlign.center
+                      : TextAlign.start,
                   style: theme.typo.headline3.copyWith(
                     fontSize: compact ? 22 : 28,
                     color: theme.color.ink,

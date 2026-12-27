@@ -68,7 +68,10 @@ class QuizDetailCard extends ConsumerWidget {
           // 긴 변을 맞추되, 세로 공간이 부족해도 가로 사진의 폭은 유지한다.
           builder: (_, box) => Center(
             child: SizedBox.square(
-              dimension: box.maxWidth.clamp(0.0, 640.0),
+              dimension: box.maxWidth.clamp(
+                0.0,
+                context.isTabletLandscape ? 820.0 : 640.0,
+              ),
               child: _ImageBox(
                 key: ValueKey((index, detail.id, image)),
                 imgUrl: image,
@@ -98,6 +101,8 @@ class QuizDetailCard extends ConsumerWidget {
           style: theme.typo.quizTitle.copyWith(
             fontSize: compact
                 ? 24
+                : context.isTabletLandscape && !long
+                ? 54
                 : context.layout(44, mobile: long ? 28 : 36),
             height: 1.3,
             fontWeight: FontWeight.w700,

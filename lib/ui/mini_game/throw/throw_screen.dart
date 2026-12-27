@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/ui/common/layout/default_layout.dart';
+import 'package:quiz_monster/ui/common/layout/split_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
 import 'package:quiz_monster/ui/common/widgets/section_app_bar.dart';
 import 'package:quiz_monster/ui/mini_game/throw/throw_sound.dart';
@@ -159,76 +161,87 @@ class _ThrowScreenState extends ConsumerState<_ThrowScreen>
       );
     }
 
+    final result = ConstrainedBox(
+      constraints: BoxConstraints(
+        minHeight:
+            scaler.scale(resultSize) * 1.25 +
+            scaler.scale(15) * 1.4 +
+            4,
+      ),
+      child: state.phase == ThrowPhase.settled ? resultView() : null,
+    );
+    final board = RepaintBoundary(
+      child: CustomPaint(
+        size: const Size(390, 150),
+        painter: ThrowPainter(
+          game,
+          state,
+          _animation,
+          reduced: _reduced,
+        ),
+      ),
+    );
+    final actions = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (dice) ...[
+          DiceSettings(state: state),
+          SizedBox(height: theme.layout.gap),
+        ],
+        PrimaryButton(
+          label: dice ? '굴리기' : '던지기',
+          onPressed: rolling ? null : _roll,
+        ),
+      ],
+    );
     return DefaultLayout(
       backgroundColor: theme.color.canvas,
       needPadding: false,
       appBar: sectionAppBar(context, theme, title),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 620),
-          child: CustomScrollView(
-            slivers: [
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    vertical: theme.layout.gap,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // 결과가 나타나는 순간에도 주사위와 윷의 착지 위치는 유지한다.
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight:
-                              scaler.scale(resultSize) * 1.25 +
-                              scaler.scale(15) * 1.4 +
-                              4,
-                        ),
-                        child: state.phase == ThrowPhase.settled
-                            ? resultView()
-                            : null,
-                      ),
-                      Expanded(
-                        child: RepaintBoundary(
-                          child: CustomPaint(
-                            size: const Size(390, 150),
-                            painter: ThrowPainter(
-                              game,
-                              state,
-                              _animation,
-                              reduced: _reduced,
-                            ),
-                          ),
-                        ),
-                      ),
-                      Padding(
+      child: context.isTabletLandscape
+          ? SplitLayout.sidebar(
+              left: board,
+              right: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  result,
+                  const SizedBox(height: 32),
+                  actions,
+                ],
+              ),
+            )
+          : Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 620),
+                child: CustomScrollView(
+                  slivers: [
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Padding(
                         padding: EdgeInsets.symmetric(
-                          horizontal: theme.layout.pagePadding,
+                          vertical: theme.layout.gap,
                         ),
                         child: Column(
                           crossAxisAlignment:
                               CrossAxisAlignment.stretch,
                           children: [
-                            if (dice) ...[
-                              DiceSettings(state: state),
-                              SizedBox(height: theme.layout.gap),
-                            ],
-                            PrimaryButton(
-                              label: dice ? '굴리기' : '던지기',
-                              onPressed: rolling ? null : _roll,
+                            result,
+                            Expanded(child: board),
+                            Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: theme.layout.pagePadding,
+                              ),
+                              child: actions,
                             ),
                           ],
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
+            ),
     );
   }
 }

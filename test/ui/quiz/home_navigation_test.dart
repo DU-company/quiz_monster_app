@@ -128,6 +128,38 @@ Future<ByteData> _homePixels(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('태블릿 회전 후에도 카드 보기와 선택한 분류를 유지한다', (tester) async {
+    await _pumpHome(tester, [
+      for (var i = 1; i <= 8; i++)
+        _model(i, QuizGroup.guess, '국기 $i'),
+      _model(11, QuizGroup.values[1], '라이어 과일'),
+    ], size: const Size(1133, 744));
+    expect(
+      tester.getCenter(find.text('미니게임')).dx,
+      lessThan(tester.getCenter(find.text('퀴즈')).dx),
+    );
+    expect(
+      tester.getCenter(find.text('주사위')).dx,
+      closeTo(tester.getCenter(find.text('돌림판')).dx, 1),
+    );
+    await tester.tap(find.byTooltip('카드형으로 보기'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getCenter(find.byKey(const ValueKey(1))).dy,
+      closeTo(tester.getCenter(find.byKey(const ValueKey(3))).dy, 1),
+    );
+    await tester.tap(find.text('라이어 게임'));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(744, 1133);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey(11)), findsOneWidget);
+    expect(find.byTooltip('목록형으로 보기'), findsOneWidget);
+    expect(
+      tester.getCenter(find.text('주사위')).dy,
+      closeTo(tester.getCenter(find.text('돌림판')).dy, 1),
+    );
+  });
+
   testWidgets('카테고리와 미니게임 아이콘·라벨을 누르고 있어도 배경이 변하지 않는다', (
     tester,
   ) async {

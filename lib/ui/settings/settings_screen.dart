@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:permission_handler/permission_handler.dart'
     as permissions;
+import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/core/utils/data_utils.dart';
 import 'package:quiz_monster/ui/common/layout/default_layout.dart';
@@ -144,47 +145,56 @@ class SettingsScreen extends ConsumerWidget {
       backgroundColor: theme.color.canvas,
       needPadding: false,
       appBar: sectionAppBar(context, theme, '환경설정'),
-      child: CustomScrollView(
-        slivers: [
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: theme.layout.pagePadding,
-                vertical: 8,
-              ),
-              child: settings,
-            ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: context.isTabletLandscape
+                ? 660
+                : double.infinity,
           ),
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: Align(
-              alignment: const Alignment(0, 0.5),
-              child: Padding(
-                padding: EdgeInsets.all(theme.layout.pagePadding),
-                child: ExcludeSemantics(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SvgPicture.asset(
-                        'assets/img/eyes2.svg',
-                        width: 60,
+          child: CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: theme.layout.pagePadding,
+                    vertical: 8,
+                  ),
+                  child: settings,
+                ),
+              ),
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Align(
+                  alignment: const Alignment(0, 0.5),
+                  child: Padding(
+                    padding: EdgeInsets.all(theme.layout.pagePadding),
+                    child: ExcludeSemantics(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SvgPicture.asset(
+                            'assets/img/eyes2.svg',
+                            width: 60,
+                          ),
+                          const SizedBox(height: 7),
+                          Text(
+                            'QUIZ MONSTER',
+                            textAlign: TextAlign.center,
+                            style: theme.typo.number.copyWith(
+                              fontSize: 14,
+                              letterSpacing: -0.6,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 7),
-                      Text(
-                        'QUIZ MONSTER',
-                        textAlign: TextAlign.center,
-                        style: theme.typo.number.copyWith(
-                          fontSize: 14,
-                          letterSpacing: -0.6,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

@@ -84,6 +84,7 @@ class CountdownContent extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ref.watch(themeServiceProvider);
     final gap = theme.layout.pagePadding;
+    final wide = context.isTabletLandscape;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -91,11 +92,12 @@ class CountdownContent extends ConsumerWidget {
           flex: 26,
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: gap),
-            child: Column(
+            child: Flex(
+              direction: wide ? Axis.horizontal : Axis.vertical,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
-                  flex: 62,
+                  flex: wide ? 80 : 62,
                   child: LayoutBuilder(
                     builder: (context, box) => FittedBox(
                       fit: BoxFit.scaleDown,
@@ -137,7 +139,7 @@ class CountdownContent extends ConsumerWidget {
                   ),
                 ),
                 Expanded(
-                  flex: 38,
+                  flex: wide ? 20 : 38,
                   child: Align(
                     alignment: Alignment.bottomRight,
                     child: ClipRect(

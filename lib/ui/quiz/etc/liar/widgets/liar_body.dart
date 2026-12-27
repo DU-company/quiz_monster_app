@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/models/quiz_detail_model.dart';
 import 'package:quiz_monster/ui/common/widgets/quiz_topic_icon.dart';
@@ -202,7 +203,7 @@ class _RoleCard extends ConsumerWidget {
 
     return ConstrainedBox(
       constraints: BoxConstraints(
-        maxWidth: 310,
+        maxWidth: context.isTabletLandscape ? 430 : 310,
         minHeight: compact ? 184 : 310,
       ),
       child: Material(

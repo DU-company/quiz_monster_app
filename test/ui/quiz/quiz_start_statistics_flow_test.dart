@@ -555,7 +555,68 @@ void main() {
     expect(ad.starts, isEmpty);
   });
 
-  testWidgets('패스 0회로 총 시간을 분 단위로 선택하고 10초씩 조절한다', (tester) async {
+  testWidgets('가로에서 시작 후 전면 광고 중 세로로 돌아와도 카운트다운은 한 번만 연다', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1133, 744);
+    addTearDown(tester.view.reset);
+    ad.deferCompletion = true;
+    container.read(selectedQuizProvider.notifier).state = quiz(
+      100,
+      QuizType.pass,
+    );
+    await mount(tester, const SetPassScreen());
+    await tester.tap(find.text('시작하기'));
+    await tester.pump();
+    tester.view.physicalSize = const Size(744, 1133);
+    await tester.pumpAndSettle();
+    expect(find.text('다음'), findsOneWidget);
+    ad.continuations.single();
+    ad.continuations.single();
+    await tester.pumpAndSettle();
+    expect(find.text('countdown'), findsOneWidget);
+    expect(source.ids, [100]);
+    expect(ad.starts, hasLength(1));
+  });
+
+  testWidgets('회전 시 패스와 시간이 함께 보이고 세로로 복귀하면 시간 단계가 유지된다', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(744, 1133);
+    addTearDown(tester.view.reset);
+    container.read(selectedQuizProvider.notifier).state = quiz(
+      100,
+      QuizType.pass,
+    );
+    await mount(tester, const SetPassScreen());
+    await tester.tap(find.text('5회'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('다음'));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(1133, 744);
+    await tester.pumpAndSettle();
+    expect(find.text('다음'), findsNothing);
+    expect(
+      tester.getCenter(find.text('5회')).dx,
+      lessThan(tester.getCenter(find.text('2분')).dx),
+    );
+    await tester.tap(find.text('2분'));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(744, 1133);
+    await tester.pumpAndSettle();
+    expect(find.text('02:00'), findsOneWidget);
+    expect(find.text('시작하기'), findsOneWidget);
+    expect(container.read(passViewModelProvider).passCount, 5);
+  });
+
+  testWidgets('세로에서 패스 0회로 총 시간을 분 단위로 선택하고 10초씩 조절한다', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
     container.read(selectedQuizProvider.notifier).state = quiz(
       100,
       QuizType.pass,

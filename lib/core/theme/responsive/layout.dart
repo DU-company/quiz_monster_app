@@ -24,7 +24,18 @@ abstract class Breakpoints {
 }
 
 extension LayoutExt on BuildContext {
-  Size get screenSize => MediaQuery.of(this).size;
+  Size get screenSize => MediaQuery.sizeOf(this);
+
+  // 분할 화면에서는 전체 디스플레이가 아니라 앱에 할당된 공간으로 결정한다.
+  bool get isTabletLandscape {
+    final size = screenSize;
+    return size.shortestSide >= Breakpoints.mobile &&
+        size.width >= 800 &&
+        size.width > size.height;
+  }
+
+  double get canvasMaxWidth =>
+      isTabletLandscape ? double.infinity : Breakpoints.desktop;
 
   T layout<T>(T base, {T? mobile, T? tablet, T? desktop}) {
     if (screenSize.width < Breakpoints.mobile) {

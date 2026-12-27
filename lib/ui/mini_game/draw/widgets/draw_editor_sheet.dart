@@ -32,10 +32,13 @@ class DrawEditorSheet extends ConsumerStatefulWidget {
   const DrawEditorSheet({
     super.key,
     required this.game,
-    required this.onTabChanged,
+    this.onTabChanged,
+    this.inlineAction,
   });
   final DrawGame game;
-  final ValueChanged<bool> onTabChanged;
+  // 가로에서는 같은 편집기를 바텀시트 대신 조작 패널에 둔다.
+  final Widget? inlineAction;
+  final ValueChanged<bool>? onTabChanged;
 
   @override
   ConsumerState<DrawEditorSheet> createState() =>
@@ -71,7 +74,7 @@ class _DrawEditorSheetState extends ConsumerState<DrawEditorSheet> {
           ? List.generate(_state.entries.length, (_) => UniqueKey())
           : null;
     });
-    widget.onTabChanged(weights);
+    widget.onTabChanged?.call(weights);
   }
 
   void _adjust(List<int> values) =>
@@ -169,21 +172,24 @@ class _DrawEditorSheetState extends ConsumerState<DrawEditorSheet> {
     final keys = _rowKeys;
     final count = state.entries.length;
     final weights = keys != null;
+    final inline = widget.inlineAction != null;
     return SafeArea(
       top: false,
       child: Padding(
         padding: EdgeInsets.only(
-          bottom: weights
+          bottom: inline || weights
               ? 0
               : MediaQuery.viewInsetsOf(context).bottom,
         ),
         child: SizedBox(
-          height: drawSheetHeight(context, weights, count),
+          height: inline
+              ? null
+              : drawSheetHeight(context, weights, count),
           child: Padding(
             padding: EdgeInsets.fromLTRB(
-              theme.layout.pagePadding,
+              inline ? 0 : theme.layout.pagePadding,
               6,
-              theme.layout.pagePadding,
+              inline ? 0 : theme.layout.pagePadding,
               10,
             ),
             child: Column(
@@ -251,10 +257,12 @@ class _DrawEditorSheetState extends ConsumerState<DrawEditorSheet> {
                       const SizedBox(width: 10),
                     ],
                     Expanded(
-                      child: PrimaryButton(
-                        label: '완료',
-                        onPressed: () => Navigator.pop(context),
-                      ),
+                      child:
+                          widget.inlineAction ??
+                          PrimaryButton(
+                            label: '완료',
+                            onPressed: () => Navigator.pop(context),
+                          ),
                     ),
                   ],
                 ),
@@ -282,7 +290,9 @@ class _DrawEditorSheetState extends ConsumerState<DrawEditorSheet> {
                 child: TextField(
                   controller: _controller,
                   focusNode: _focus,
-                  autofocus: !wheel || entries.isEmpty,
+                  autofocus:
+                      widget.inlineAction == null &&
+                      (!wheel || entries.isEmpty),
                   autocorrect: false,
                   enableSuggestions: false,
                   enableIMEPersonalizedLearning: false,

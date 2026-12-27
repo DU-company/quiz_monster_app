@@ -95,9 +95,11 @@ class QuizScreen extends ConsumerWidget {
         const <QuizModel>[];
     if (items != null && items.isNotEmpty) {
       // 카운트다운과 같은 가용 너비로 미리 준비하고 홈에는 붙이지 않는다.
-      final screenWidth = MediaQuery.sizeOf(context).width;
       final width =
-          screenWidth.clamp(0, Breakpoints.desktop) -
+          context.screenSize.width.clamp(
+            0.0,
+            context.canvasMaxWidth,
+          ) -
           MediaQuery.paddingOf(context).horizontal;
       ref.watch(
         bannerAdViewModelProvider((
@@ -111,6 +113,103 @@ class QuizScreen extends ConsumerWidget {
     ref.watch(adCountProvider.notifier);
     ref.watch(interstitialAdViewModelProvider.notifier);
 
+    final wide = context.isTabletLandscape;
+    final header = QuizAppBar(
+      items,
+      loadFailed: state is PaginationError,
+    );
+    final shortcuts = MiniGameShortcuts(
+      items: _shortcuts(context),
+      sidebar: wide,
+    );
+    final catalog = <Widget>[
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            theme.layout.pagePadding,
+            13,
+            theme.layout.gap,
+            0,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '퀴즈',
+                  style: theme.typo.headline6.copyWith(
+                    color: theme.color.ink,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: grid ? '목록형으로 보기' : '카드형으로 보기',
+                icon: Icon(
+                  grid
+                      ? Icons.format_list_bulleted_rounded
+                      : Icons.grid_view_rounded,
+                ),
+                color: theme.color.ink,
+                onPressed: () =>
+                    ref.read(_gridProvider.notifier).state = !grid,
+              ),
+            ],
+          ),
+        ),
+      ),
+      QuizCategoryList(
+        currentIndex: group.index,
+        onPressed: (index) =>
+            ref.read(_groupProvider.notifier).state =
+                QuizGroup.values[index],
+      ),
+      SliverSafeArea(
+        top: false,
+        sliver: _QuizContent(
+          state: state,
+          items: visibleItems,
+          grid: grid,
+        ),
+      ),
+    ];
+    final home = CustomScrollView(
+      key: PageStorageKey(wide ? 'quiz-home-wide' : 'quiz-home'),
+      physics: const _HomeScrollPhysics(),
+      slivers: [
+        header,
+        if (wide)
+          SliverFillRemaining(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: (context.screenSize.width * .31).clamp(
+                    264.0,
+                    354.0,
+                  ),
+                  child: SingleChildScrollView(
+                    primary: false,
+                    padding: const EdgeInsets.symmetric(vertical: 18),
+                    child: shortcuts,
+                  ),
+                ),
+                VerticalDivider(width: 1, color: theme.color.divider),
+                Expanded(
+                  child: CustomScrollView(
+                    key: const PageStorageKey('landscape-catalog'),
+                    primary: false,
+                    slivers: catalog,
+                  ),
+                ),
+              ],
+            ),
+          )
+        else ...[
+          SliverToBoxAdapter(child: shortcuts),
+          ...catalog,
+        ],
+      ],
+    );
+
     return DefaultLayout(
       needWillPopScope: true,
       needPadding: false,
@@ -123,64 +222,7 @@ class QuizScreen extends ConsumerWidget {
         ),
         child: PageStorage(
           bucket: ref.watch(_homeStorage),
-          child: CustomScrollView(
-            key: const PageStorageKey('quiz-home'),
-            physics: const _HomeScrollPhysics(),
-            slivers: [
-              QuizAppBar(items, loadFailed: state is PaginationError),
-              SliverToBoxAdapter(
-                child: MiniGameShortcuts(items: _shortcuts(context)),
-              ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    theme.layout.pagePadding,
-                    13,
-                    theme.layout.gap,
-                    0,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '퀴즈',
-                          style: theme.typo.headline6.copyWith(
-                            color: theme.color.ink,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: grid ? '목록형으로 보기' : '카드형으로 보기',
-                        icon: Icon(
-                          grid
-                              ? Icons.format_list_bulleted_rounded
-                              : Icons.grid_view_rounded,
-                        ),
-                        color: theme.color.ink,
-                        onPressed: () =>
-                            ref.read(_gridProvider.notifier).state =
-                                !grid,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              QuizCategoryList(
-                currentIndex: group.index,
-                onPressed: (index) =>
-                    ref.read(_groupProvider.notifier).state =
-                        QuizGroup.values[index],
-              ),
-              SliverSafeArea(
-                top: false,
-                sliver: _QuizContent(
-                  state: state,
-                  items: visibleItems,
-                  grid: grid,
-                ),
-              ),
-            ],
-          ),
+          child: home,
         ),
       ),
     );

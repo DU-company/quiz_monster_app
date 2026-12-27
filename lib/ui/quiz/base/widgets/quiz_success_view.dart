@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quiz_monster/core/const/data.dart';
 import 'package:quiz_monster/core/provider/monetization_recorder_provider.dart';
+import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/models/quiz_model.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/quiz_card.dart';
@@ -58,7 +59,10 @@ class QuizSuccessView extends ConsumerWidget {
       );
     }
 
-    // 두 칸 중 긴 제목에 맞춰 해당 줄만 늘린다.
+    final columns =
+        context.isTabletLandscape && context.screenSize.width >= 1000
+        ? 3
+        : 2;
     return SliverPadding(
       padding: EdgeInsets.fromLTRB(
         layout.pagePadding,
@@ -67,21 +71,22 @@ class QuizSuccessView extends ConsumerWidget {
         24,
       ),
       sliver: SliverList.separated(
-        itemCount: (items.length + 1) ~/ 2,
+        itemCount: (items.length / columns).ceil(),
         separatorBuilder: (_, _) => SizedBox(height: layout.gap),
         itemBuilder: (_, row) {
-          final index = row * 2;
+          final index = row * columns;
           return IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: card(items[index])),
-                SizedBox(width: layout.gap),
-                Expanded(
-                  child: index + 1 < items.length
-                      ? card(items[index + 1])
-                      : const SizedBox.shrink(),
-                ),
+                for (var i = 0; i < columns; i++) ...[
+                  if (i > 0) SizedBox(width: layout.gap),
+                  Expanded(
+                    child: index + i < items.length
+                        ? card(items[index + i])
+                        : const SizedBox.shrink(),
+                  ),
+                ],
               ],
             ),
           );

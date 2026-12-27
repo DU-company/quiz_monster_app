@@ -2,7 +2,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
+import 'package:quiz_monster/ui/common/layout/split_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
 import 'package:quiz_monster/ui/quiz/etc/reaction/view_model/reaction_measurement.dart';
 import 'package:quiz_monster/ui/quiz/etc/reaction/view_model/reaction_state.dart';
@@ -83,70 +85,105 @@ class ReactionCircle extends ConsumerWidget {
       ),
     );
 
-    final body = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        line(
-          title,
-          theme.typo.quizTitle.copyWith(fontSize: compact ? 23 : 27),
-        ),
-        const SizedBox(height: 6),
-        line(hint, theme.typo.quizSubtitle.copyWith(fontSize: 15)),
-        SizedBox(height: spacing),
-        Expanded(
-          child: _SignalPad(
-            state: state,
-            label: label,
-            compact: compact,
-          ),
-        ),
-        SizedBox(height: spacing),
-        ReactionRecords(state.resultList),
-        SizedBox(height: compact ? 16 : 40),
-      ],
-    );
-
-    return Listener(
-      behavior: HitTestBehavior.opaque,
-      onPointerDown: (event) {
-        if (event.buttons == kPrimaryButton) onDown(event.pointer);
-      },
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              gap,
-              compact ? 4 : 20,
-              gap,
-              12,
+    return LayoutBuilder(
+      builder: (context, box) {
+        final wide = context.isTabletLandscape && box.maxWidth >= 720;
+        final heading = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            line(
+              title,
+              theme.typo.quizTitle.copyWith(
+                fontSize: compact ? 23 : 27,
+              ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, box) => SingleChildScrollView(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight: box.maxHeight,
-                        ),
-                        child: IntrinsicHeight(child: body),
+            const SizedBox(height: 6),
+            line(
+              wide && state.isGreen ? '초록색 영역을 바로 눌러 주세요.' : hint,
+              theme.typo.quizSubtitle.copyWith(fontSize: 15),
+            ),
+          ],
+        );
+        final pad = _SignalPad(
+          state: state,
+          label: label,
+          compact: compact,
+        );
+        final button = PrimaryButton(
+          label: action,
+          onPressed: recorded || state.canRetry ? onNext : null,
+        );
+        final body = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            heading,
+            SizedBox(height: spacing),
+            Expanded(child: pad),
+            SizedBox(height: spacing),
+            ReactionRecords(state.resultList),
+            SizedBox(height: compact ? 16 : 40),
+          ],
+        );
+        return Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: (event) {
+            if (event.buttons == kPrimaryButton) {
+              onDown(event.pointer);
+            }
+          },
+          child: wide
+              ? SplitLayout.sidebar(
+                  left: pad,
+                  right: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 20,
+                    children: [
+                      heading,
+                      ReactionRecords(
+                        state.resultList,
+                        vertical: true,
+                      ),
+                      button,
+                    ],
+                  ),
+                )
+              : Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 600),
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        gap,
+                        compact ? 4 : 20,
+                        gap,
+                        12,
+                      ),
+                      child: Column(
+                        crossAxisAlignment:
+                            CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: LayoutBuilder(
+                              builder: (context, box) =>
+                                  SingleChildScrollView(
+                                    child: ConstrainedBox(
+                                      constraints: BoxConstraints(
+                                        minHeight: box.maxHeight,
+                                      ),
+                                      child: IntrinsicHeight(
+                                        child: body,
+                                      ),
+                                    ),
+                                  ),
+                            ),
+                          ),
+                          button,
+                        ],
                       ),
                     ),
                   ),
                 ),
-                PrimaryButton(
-                  label: action,
-                  onPressed: recorded || state.canRetry
-                      ? onNext
-                      : null,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

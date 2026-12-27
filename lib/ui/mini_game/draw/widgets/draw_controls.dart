@@ -11,10 +11,12 @@ class DrawControls extends ConsumerWidget {
     required this.game,
     required this.state,
     required this.onEdit,
+    this.onHistory,
   });
   final DrawGame game;
   final DrawState state;
   final VoidCallback onEdit;
+  final VoidCallback? onHistory;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -123,7 +125,53 @@ class DrawControls extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        entries,
+        if (onHistory == null)
+          entries
+        else ...[
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '참여자 ${state.entries.length}명',
+                  style: theme.typo.headline6.copyWith(
+                    color: colors.ink,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: ready ? onEdit : null,
+                style: TextButton.styleFrom(
+                  foregroundColor: colors.ink,
+                ),
+                child: arrow('이름 편집'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Expanded(
+            child: SingleChildScrollView(
+              primary: false,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final id in state.candidates)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 8,
+                        horizontal: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.mutedSurface,
+                        borderRadius: radius,
+                      ),
+                      child: Text(state.display(id), style: title),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
         ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48),
           child: Row(
@@ -143,7 +191,9 @@ class DrawControls extends ConsumerWidget {
               if (state.history.isNotEmpty)
                 Flexible(
                   child: TextButton(
-                    onPressed: ready ? showHistory : null,
+                    onPressed: ready
+                        ? (onHistory ?? showHistory)
+                        : null,
                     style: TextButton.styleFrom(
                       minimumSize: const Size(0, 48),
                       padding: const EdgeInsets.symmetric(

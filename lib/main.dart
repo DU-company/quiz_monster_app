@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:quiz_monster/core/const/data.dart';
 import 'package:quiz_monster/core/router/router_provider.dart';
+import 'package:quiz_monster/core/theme/responsive/device_orientation.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/ui/settings/notification_listener.dart'
     as notifications;
@@ -20,16 +20,17 @@ void main() async {
     url: SUPABASE_URL,
     anonKey: SUPABASE_API_KEY,
   );
-  SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp, // 세로 모드만 허용
-  ]);
-  runApp(ProviderScope(child: const _App()));
+  runApp(
+    const DeviceOrientationPolicy(
+      child: ProviderScope(child: _App()),
+    ),
+  );
 }
 
 final _messengerKey = GlobalKey<ScaffoldMessengerState>();
 
 class _App extends ConsumerWidget {
-  const _App({super.key});
+  const _App();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:quiz_monster/core/provider/monetization_recorder_provider.dart';
 import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/core/provider/selected_quiz_provider.dart';
+import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/data/models/quiz_model.dart';
@@ -61,7 +62,9 @@ class _StartQuizDialogState extends ConsumerState<StartQuizDialog> {
       backgroundColor: colors.canvas,
       surfaceTintColor: Colors.transparent,
       insetPadding: EdgeInsets.all(inset),
-      constraints: const BoxConstraints(maxWidth: 404),
+      constraints: BoxConstraints(
+        maxWidth: context.isTabletLandscape ? 470 : 404,
+      ),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
       ),

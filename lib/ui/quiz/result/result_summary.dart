@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:quiz_monster/core/const/data.dart';
 import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
+import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/ui/common/widgets/section_app_bar.dart';
@@ -41,25 +42,34 @@ class ResultSummary extends ConsumerWidget {
               ),
             )
           : _Score(result: result),
-      details: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (type == QuizType.pass) ...[
-            _Words('맞힌 단어', result.correctWords),
-            Divider(height: 1, color: theme.color.divider),
-            _Words('패스한 단어', result.passedWords),
-          ] else if (type == QuizType.liar)
-            _Detail('제시어', result.word!)
-          else ...[
-            _Detail('난이도', levelLabel(result.round.level)),
-            Divider(height: 1, color: theme.color.divider),
-            _Detail(
-              '한 문제당 시간',
-              '${result.round.duration!.inSeconds}초',
+      details: context.isTabletLandscape && type == QuizType.pass
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 40,
+              children: [
+                Expanded(child: _Words('맞힌 단어', result.correctWords)),
+                Expanded(child: _Words('패스한 단어', result.passedWords)),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (type == QuizType.pass) ...[
+                  _Words('맞힌 단어', result.correctWords),
+                  Divider(height: 1, color: theme.color.divider),
+                  _Words('패스한 단어', result.passedWords),
+                ] else if (type == QuizType.liar)
+                  _Detail('제시어', result.word!)
+                else ...[
+                  _Detail('난이도', levelLabel(result.round.level)),
+                  Divider(height: 1, color: theme.color.divider),
+                  _Detail(
+                    '한 문제당 시간',
+                    '${result.round.duration!.inSeconds}초',
+                  ),
+                ],
+              ],
             ),
-          ],
-        ],
-      ),
     );
   }
 }
@@ -96,7 +106,9 @@ class ResultHeader extends ConsumerWidget {
     );
     Widget centered(Widget child) => Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 600),
+        constraints: BoxConstraints(
+          maxWidth: context.isTabletLandscape ? 860 : 600,
+        ),
         child: child,
       ),
     );

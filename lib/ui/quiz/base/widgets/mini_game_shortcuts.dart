@@ -19,7 +19,12 @@ class MiniGameShortcut {
 }
 
 class MiniGameShortcuts extends ConsumerStatefulWidget {
-  const MiniGameShortcuts({super.key, required this.items});
+  const MiniGameShortcuts({
+    super.key,
+    required this.items,
+    this.sidebar = false,
+  });
+  final bool sidebar;
 
   final List<MiniGameShortcut> items;
 
@@ -30,16 +35,20 @@ class MiniGameShortcuts extends ConsumerStatefulWidget {
 
 class _MiniGameShortcutsState
     extends ConsumerState<MiniGameShortcuts> {
-  static const _columns = 4;
+  int get _columns => widget.sidebar ? 2 : 4;
+  int get _rows =>
+      widget.sidebar ? (widget.items.length > 4 ? 3 : 2) : 1;
+  int get _capacity => _columns * _rows;
   static const _gap = 10.0;
-  static const _tileHeight = 69.0;
+  double get _tileHeight =>
+      widget.sidebar ? (_rows == 2 ? 118 : 82) : 69;
   static const _labelGap = 9.0;
 
   final _controller = PageController(keepPage: false);
   int _page = 0;
   int _dragStartPage = 0;
 
-  int get _pageCount => (widget.items.length / _columns).ceil();
+  int get _pageCount => (widget.items.length / _capacity).ceil();
 
   @override
   void didUpdateWidget(MiniGameShortcuts oldWidget) {
@@ -116,7 +125,7 @@ class _MiniGameShortcutsState
         Padding(
           padding: EdgeInsets.symmetric(horizontal: inset),
           child: _pageCount == 1
-              ? _row(0, theme, label)
+              ? _pageContent(0, theme, label)
               : LayoutBuilder(
                   builder: (context, constraints) {
                     final width =
@@ -125,9 +134,15 @@ class _MiniGameShortcutsState
                         _columns;
                     return SizedBox(
                       height:
-                          _tileHeight +
-                          _labelGap +
-                          _labelHeight(context, label, width),
+                          (_tileHeight +
+                                  _labelGap +
+                                  _labelHeight(
+                                    context,
+                                    label,
+                                    width,
+                                  )) *
+                              _rows +
+                          (_rows - 1) * _gap,
                       child: NotificationListener<ScrollNotification>(
                         onNotification: _onScroll,
                         child: PageView.builder(
@@ -138,7 +153,7 @@ class _MiniGameShortcutsState
                               setState(() => _page = i),
                           itemCount: _pageCount,
                           itemBuilder: (_, i) =>
-                              _row(i, theme, label),
+                              _pageContent(i, theme, label),
                         ),
                       ),
                     );
@@ -146,10 +161,11 @@ class _MiniGameShortcutsState
                 ),
         ),
         const SizedBox(height: 22),
-        ColoredBox(
-          color: theme.color.mutedSurface,
-          child: const SizedBox(height: 7),
-        ),
+        if (!widget.sidebar)
+          ColoredBox(
+            color: theme.color.mutedSurface,
+            child: const SizedBox(height: 7),
+          ),
       ],
     );
   }
@@ -211,6 +227,19 @@ class _MiniGameShortcutsState
     );
   }
 
+  Widget _pageContent(int page, AppTheme theme, TextStyle label) {
+    if (!widget.sidebar) return _row(page, theme, label);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: _gap,
+      children: [
+        for (int i = 0; i < _rows; i++)
+          if ((page * _rows + i) * _columns < widget.items.length)
+            _row(page * _rows + i, theme, label),
+      ],
+    );
+  }
+
   Widget _row(int page, AppTheme theme, TextStyle label) {
     return Row(
       spacing: _gap,
@@ -230,7 +259,9 @@ class _MiniGameShortcutsState
     AppTheme theme,
     TextStyle label,
   ) {
-    final size = theme.layout.shortcutIconSize;
+    final size = widget.sidebar
+        ? 44.0
+        : theme.layout.shortcutIconSize;
     return Semantics(
       button: true,
       child: InkWell(

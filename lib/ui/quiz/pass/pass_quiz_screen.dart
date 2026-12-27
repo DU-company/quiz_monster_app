@@ -105,6 +105,7 @@ class _PassQuizScreenState extends ConsumerState<PassQuizScreen> {
         currentIndex >= itemCount;
 
     return QuizDetailLayout(
+      limitFooter: isGameOver,
       body: isGameOver && !state.exhausted
           ? const _Prompt('게임 종료')
           : PageView.builder(
@@ -157,7 +158,11 @@ class _Prompt extends ConsumerWidget {
           textAlign: TextAlign.center,
           style: theme.typo.quizTitle.copyWith(
             fontSize: compact || text.contains(' ')
-                ? context.layout(48.0, mobile: 32.0)
+                ? context.isTabletLandscape
+                      ? 56.0
+                      : context.layout(48.0, mobile: 32.0)
+                : context.isTabletLandscape
+                ? 92.0
                 : context.layout(64.0, mobile: 50.0),
             fontWeight: FontWeight.w800,
             letterSpacing: -1.5,
@@ -208,7 +213,7 @@ class _PassFooter extends ConsumerWidget {
         Row(
           children: [
             Expanded(
-              flex: 2,
+              flex: context.isTabletLandscape ? 3 : 2,
               child: PrimaryButton(
                 foregroundColor: theme.color.ink,
                 backgroundColor: theme.color.mutedSurface,
@@ -218,7 +223,10 @@ class _PassFooter extends ConsumerWidget {
                     : onPass,
               ),
             ),
-            const SizedBox(width: 10),
+            if (context.isTabletLandscape)
+              const Spacer(flex: 6)
+            else
+              const SizedBox(width: 10),
             Expanded(
               flex: 3,
               child: PrimaryButton(

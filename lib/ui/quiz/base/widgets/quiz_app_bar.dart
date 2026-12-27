@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
+import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/models/quiz_model.dart';
 import 'package:quiz_monster/ui/settings/settings_screen.dart';
@@ -21,7 +22,7 @@ class QuizAppBar extends ConsumerWidget {
     final colors = theme.color;
 
     const toolbar = 48.0;
-    const slogan = 92.0;
+    final slogan = context.isTabletLandscape ? 104.0 : 92.0;
     const radius = 24.0;
 
     return SliverAppBar(
@@ -70,12 +71,12 @@ class QuizAppBar extends ConsumerWidget {
           top: MediaQuery.paddingOf(context).top + toolbar,
           bottom: radius,
         ),
-        child: const ClipRect(
+        child: ClipRect(
           child: OverflowBox(
             alignment: Alignment.topCenter,
             minHeight: slogan,
             maxHeight: slogan,
-            child: QuizSlogan(),
+            child: const QuizSlogan(),
           ),
         ),
       ),
@@ -135,7 +136,7 @@ class QuizSlogan extends ConsumerWidget {
                 child: Text(
                   "WHO'S DRUNK?\nLET'S PLAY!",
                   style: theme.typo.number.copyWith(
-                    fontSize: 26,
+                    fontSize: context.isTabletLandscape ? 32 : 26,
                     fontWeight: FontWeight.w500,
                     height: 1.12,
                     color: theme.color.onPrimary,
@@ -146,7 +147,7 @@ class QuizSlogan extends ConsumerWidget {
             SizedBox(width: theme.layout.gap),
             SvgPicture.asset(
               'assets/img/eyes2.svg',
-              width: 80,
+              width: context.isTabletLandscape ? 100 : 80,
               excludeFromSemantics: true,
             ),
           ],

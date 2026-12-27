@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/ui/common/layout/default_layout.dart';
+import 'package:quiz_monster/ui/common/layout/split_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
 import 'package:quiz_monster/ui/common/widgets/section_app_bar.dart';
 import 'package:quiz_monster/ui/mini_game/draw/draw_sound.dart';
@@ -11,6 +13,7 @@ import 'package:quiz_monster/ui/mini_game/draw/widgets/ball_machine.dart';
 import 'package:quiz_monster/ui/mini_game/draw/widgets/ball_physics.dart';
 import 'package:quiz_monster/ui/mini_game/draw/widgets/draw_controls.dart';
 import 'package:quiz_monster/ui/mini_game/draw/widgets/draw_editor_sheet.dart';
+import 'package:quiz_monster/ui/mini_game/draw/widgets/draw_side_panel.dart';
 import 'package:quiz_monster/ui/mini_game/draw/widgets/wheel_board.dart';
 import 'package:quiz_monster/ui/mini_game/draw/widgets/wheel_motion.dart';
 import 'package:quiz_monster/ui/quiz/timing/game_visibility.dart';
@@ -53,6 +56,7 @@ class _DrawScreenState extends ConsumerState<_DrawScreen>
   int? _runId;
   WheelSpin? _spin;
   bool _reduced = false;
+  final _machineKey = GlobalKey();
   bool _editing = false;
   bool _weights = false;
 
@@ -90,6 +94,7 @@ class _DrawScreenState extends ConsumerState<_DrawScreen>
 
   void _start() {
     if (!gameActive) return;
+    FocusScope.of(context).unfocus();
     // 큰 글자로 설정을 스크롤했어도 추첨 결과가 화면에 보이게 한다.
     if (_scroll.hasClients && _scroll.offset != 0) _scroll.jumpTo(0);
     final provider = drawViewModelProvider(widget.game);
@@ -213,6 +218,7 @@ class _DrawScreenState extends ConsumerState<_DrawScreen>
             reduced: _reduced,
           )
         : BallMachine(
+            key: _machineKey,
             labels: state.labels,
             candidates: state.candidates,
             winnerId: state.winnerId,
@@ -221,6 +227,21 @@ class _DrawScreenState extends ConsumerState<_DrawScreen>
             reduced: _reduced,
             runId: state.runId,
           );
+    final action = PrimaryButton(
+      label: empty
+          ? (wheel ? '항목 입력' : '이름 입력')
+          : wheel
+          ? '돌림판 돌리기'
+          : state.exhausted
+          ? '처음부터 다시 뽑기'
+          : '공 뽑기',
+      onPressed: running
+          ? null
+          : empty
+          ? _edit
+          : _start,
+    );
+    final wide = context.isTabletLandscape && !_editing;
     return DefaultLayout(
       needPadding: false,
       backgroundColor: theme.color.canvas,
@@ -231,7 +252,23 @@ class _DrawScreenState extends ConsumerState<_DrawScreen>
                   450
           ? null
           : sectionAppBar(context, theme, wheel ? '돌림판' : '추첨볼'),
-      child: _editing
+      child: wide
+          ? SplitLayout.sidebar(
+              left: Column(
+                children: [
+                  if (!empty) result,
+                  Expanded(child: RepaintBoundary(child: machine)),
+                ],
+              ),
+              scrollRight: false,
+              right: DrawSidePanel(
+                game: game,
+                state: state,
+                onStart: _start,
+                action: action,
+              ),
+            )
+          : _editing
           ? Padding(
               padding: EdgeInsets.fromLTRB(
                 12,
@@ -301,20 +338,7 @@ class _DrawScreenState extends ConsumerState<_DrawScreen>
                         padding: EdgeInsets.symmetric(
                           vertical: theme.layout.gap,
                         ),
-                        child: PrimaryButton(
-                          label: empty
-                              ? (wheel ? '항목 입력' : '이름 입력')
-                              : wheel
-                              ? '돌림판 돌리기'
-                              : state.exhausted
-                              ? '처음부터 다시 뽑기'
-                              : '공 뽑기',
-                          onPressed: running
-                              ? null
-                              : empty
-                              ? _edit
-                              : _start,
-                        ),
+                        child: action,
                       ),
                     ],
                   ),
