@@ -204,6 +204,48 @@ void main() {
   }
 
   for (final type in [QuizType.question, QuizType.image]) {
+    testWidgets('$type 접근성 이동도 정답을 숨기고 새 문항의 표시 시점부터 시간을 잰다', (
+      tester,
+    ) async {
+      await mount(tester, type: type);
+      if (type == QuizType.image) await display(tester, 0);
+
+      Future<void> showPage(int index) async {
+        final card = find.byWidgetPredicate(
+          (w) => w is QuizDetailCard && w.index == index,
+          skipOffstage: false,
+        );
+        tester.renderObject(card).showOnScreen();
+        await tester.pump();
+        await tester.pump();
+        expect(app.read(currentIndexProvider), index);
+        expect(app.read(showAnswerProvider), isFalse);
+        expect(find.text('정답 $index'), findsNothing);
+      }
+
+      await tester.pump(second);
+      await tester.tap(find.text('정답 보기'));
+      await tester.pump();
+      expect(find.text('정답 0'), findsOneWidget);
+      await showPage(1);
+      if (type == QuizType.image) {
+        await tester.pump(const Duration(seconds: 2));
+        expect(clock(tester).remainingSeconds, 5);
+        expect(shown(), 1);
+        await display(tester, 1);
+        expect(shown(), 2);
+      }
+      await tester.pump(second);
+      expect(clock(tester).remainingSeconds, 4);
+      await tester.tap(find.text('정답 보기'));
+      await tester.pump();
+      expect(find.text('정답 1'), findsOneWidget);
+      await showPage(0);
+      await tester.pump(const Duration(seconds: 6));
+      expect(clock(tester).remainingSeconds, 5);
+      expect(find.text(failed), findsNothing);
+    });
+
     for (final count in [0, 1, 29, 30]) {
       testWidgets('$type $count문제에서 마지막 도달과 완료를 구분한다', (
         tester,

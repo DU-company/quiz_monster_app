@@ -336,19 +336,8 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
         next >= widget.items.length) {
       return;
     }
-    setState(() {
-      _moving = true;
-      _review = direction < 0;
-      _sequence++;
-    });
-    if (_isImage || _review) {
-      _stop();
-      ref.read(showAnswerProvider.notifier).state = false;
-      _timer.resetTimer();
-      animationController.reset();
-    } else {
-      _restartQuestionTimer();
-    }
+    setState(() => _moving = true);
+    _prepareQuestion(review: direction < 0);
     final pages = ref.read(pageControllerProvider.notifier);
     if (_review) {
       pages.previousPage();
@@ -357,8 +346,25 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
     }
   }
 
+  void _prepareQuestion({required bool review}) {
+    _review = review;
+    _sequence++;
+    if (_isImage || _review) {
+      _stop();
+      ref.read(showAnswerProvider.notifier).state = false;
+      _timer.resetTimer();
+      animationController.reset();
+    } else {
+      _restartQuestionTimer();
+    }
+  }
+
   void _pageChanged(int index) {
     if (_leaving) return;
+    final previous = ref.read(currentIndexProvider);
+    if (previous == index) return;
+    // 접근성 이동은 버튼의 _move를 거치지 않는다. 버튼 이동은 이미 초기화했다.
+    if (!_moving) _prepareQuestion(review: index < previous);
     _moving = false;
     ref.read(currentIndexProvider.notifier).state = index;
   }
