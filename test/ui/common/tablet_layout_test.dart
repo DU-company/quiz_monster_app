@@ -119,10 +119,28 @@ void main() {
     final center = tester.getCenter(find.byType(PageView));
     expect(tester.getCenter(left).dy, closeTo(center.dy, 1));
     expect(tester.getCenter(right).dy, closeTo(center.dy, 1));
+    final toggle = tester.getCenter(find.text('정답 보기'));
     await tester.tap(find.text('정답 보기'));
     await tester.pumpAndSettle();
     expect(tester.getCenter(find.byType(PageView)), center);
-    expect(find.text('태평양1'), findsOneWidget);
+    final answer = find.text('태평양1');
+    expect(answer, findsOneWidget);
+    expect(find.text('정답'), findsNothing);
+    final bounds = tester.getRect(answer);
+    expect(
+      bounds.top,
+      greaterThan(tester.getRect(find.byType(PageView)).bottom),
+    );
+    expect(bounds.center.dx, closeTo(center.dx, 1));
+    expect(bounds.bottom, lessThan(toggle.dy));
+    expect(tester.getCenter(find.text('정답 숨기기')), toggle);
+    expect(
+      find.ancestor(
+        of: answer,
+        matching: find.byType(OutlinedButton),
+      ),
+      findsNothing,
+    );
     tester.view.physicalSize = const Size(1024, 1366);
     await tester.pumpAndSettle();
     expect(controller.page, 1);

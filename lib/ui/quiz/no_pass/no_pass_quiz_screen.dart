@@ -182,17 +182,20 @@ class NoPassQuizScreen extends ConsumerWidget {
             ? Center(
                 child: SizedBox(
                   width: 680,
-                  height: 96,
-                  child: Row(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (answer != null) ...[
-                        Expanded(child: answer),
-                        const SizedBox(width: 16),
-                      ],
-                      if (!imageFailed)
-                        Expanded(
-                          child: SizedBox(height: 72, child: toggle),
-                        ),
+                      // 정답을 공개해도 문제와 조작 버튼의 위치는 그대로 둔다.
+                      SizedBox(
+                        height: 60,
+                        child: Center(child: answer),
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: 340,
+                        height: theme.layout.buttonHeight,
+                        child: imageFailed ? null : toggle,
+                      ),
                     ],
                   ),
                 ),
@@ -246,33 +249,16 @@ class _AnswerBox extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ref.watch(themeServiceProvider);
     if (context.isTabletLandscape) {
-      return Container(
-        height: 72,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        decoration: BoxDecoration(
-          color: theme.color.mutedSurface,
-          borderRadius: BorderRadius.circular(
-            theme.layout.buttonRadius,
+      return SingleChildScrollView(
+        child: Text(
+          answer,
+          textAlign: TextAlign.center,
+          style: theme.typo.quizTitle.copyWith(
+            fontSize: 30,
+            height: 1.25,
+            fontWeight: FontWeight.w700,
+            color: theme.color.ink,
           ),
-        ),
-        child: Row(
-          spacing: 16,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text('정답', style: theme.typo.quizSubtitle),
-            Flexible(
-              child: SingleChildScrollView(
-                child: Text(
-                  answer,
-                  textAlign: TextAlign.center,
-                  style: theme.typo.quizTitle.copyWith(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-          ],
         ),
       );
     }
