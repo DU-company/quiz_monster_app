@@ -54,6 +54,33 @@ Future<void> _signal(WidgetTester tester) async {
 }
 
 void main() {
+  for (final size in [const Size(390, 844), const Size(1133, 744)]) {
+    testWidgets('패드 밖 터치는 기록이나 부정 출발로 처리하지 않는다 $size', (
+      tester,
+    ) async {
+      final app = await _mount(tester, size: size);
+      await tester.tap(find.text('초록색이 되면 누르세요'));
+      await tester.pump();
+      expect(app.read(_provider).phase, ReactionPhase.waiting);
+      await _signal(tester);
+      await tester.pump(const Duration(milliseconds: 218));
+      final outside = tester.getCenter(find.text('지금 누르세요!'));
+      expect(tester.getRect(_pad).contains(outside), isFalse);
+      final hand = await tester.startGesture(outside);
+      expect(app.read(_provider).resultList, isEmpty);
+      expect(
+        app.read(_provider).phase,
+        ReactionPhase.waitingForRelease,
+      );
+      await tester.tap(_pad);
+      await hand.up();
+      await _signal(tester);
+      await tester.pump(const Duration(milliseconds: 120));
+      await tester.tap(_pad);
+      expect(app.read(_provider).resultList, [120]);
+    });
+  }
+
   testWidgets('신호 프레임 218ms 뒤 접촉을 즉시 기록하고 누른 손과 추가 터치는 다시 세지 않는다', (
     tester,
   ) async {

@@ -104,10 +104,17 @@ class ReactionCircle extends ConsumerWidget {
             ),
           ],
         );
-        final pad = _SignalPad(
-          state: state,
-          label: label,
-          compact: compact,
+        final pad = Listener(
+          onPointerDown: (event) {
+            if (event.buttons == kPrimaryButton) {
+              onDown(event.pointer);
+            }
+          },
+          child: _SignalPad(
+            state: state,
+            label: label,
+            compact: compact,
+          ),
         );
         final button = PrimaryButton(
           label: action,
@@ -124,65 +131,53 @@ class ReactionCircle extends ConsumerWidget {
             SizedBox(height: compact ? 16 : 40),
           ],
         );
-        return Listener(
-          behavior: HitTestBehavior.opaque,
-          onPointerDown: (event) {
-            if (event.buttons == kPrimaryButton) {
-              onDown(event.pointer);
-            }
-          },
-          child: wide
-              ? SplitLayout.sidebar(
-                  left: pad,
-                  right: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 20,
-                    children: [
-                      heading,
-                      ReactionRecords(
-                        state.resultList,
-                        vertical: true,
-                      ),
-                      button,
-                    ],
-                  ),
-                )
-              : Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 600),
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        gap,
-                        compact ? 4 : 20,
-                        gap,
-                        12,
-                      ),
-                      child: Column(
-                        crossAxisAlignment:
-                            CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(
-                            child: LayoutBuilder(
-                              builder: (context, box) =>
-                                  SingleChildScrollView(
-                                    child: ConstrainedBox(
-                                      constraints: BoxConstraints(
-                                        minHeight: box.maxHeight,
-                                      ),
-                                      child: IntrinsicHeight(
-                                        child: body,
-                                      ),
+        return wide
+            ? SplitLayout.sidebar(
+                left: pad,
+                right: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 20,
+                  children: [
+                    heading,
+                    ReactionRecords(state.resultList, vertical: true),
+                    button,
+                  ],
+                ),
+              )
+            : Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 600),
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      gap,
+                      compact ? 4 : 20,
+                      gap,
+                      12,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: LayoutBuilder(
+                            builder: (context, box) =>
+                                SingleChildScrollView(
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      minHeight: box.maxHeight,
+                                    ),
+                                    child: IntrinsicHeight(
+                                      child: body,
                                     ),
                                   ),
-                            ),
+                                ),
                           ),
-                          button,
-                        ],
-                      ),
+                        ),
+                        button,
+                      ],
                     ),
                   ),
                 ),
-        );
+              );
       },
     );
   }
