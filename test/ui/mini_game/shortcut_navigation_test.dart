@@ -108,6 +108,7 @@ void main() {
           .toList();
       expect(x, orderedEquals([...x]..sort()));
       expect(find.byTooltip('다음 미니게임'), findsNothing);
+      final plays = <String>[];
       for (final (name, screen, action, game) in [
         ('주사위', DiceScreen, '굴리기', ThrowGame.dice),
         ('윷 던지기', YutScreen, '던지기', ThrowGame.yut),
@@ -132,8 +133,11 @@ void main() {
           await tester.tap(find.text('완료'));
           await _transition(tester);
         }
+        expect(stats.miniGames.map((game) => game.name), plays);
         await tester.tap(find.text(action));
         await tester.pump();
+        plays.add(game.name);
+        expect(stats.miniGames.map((game) => game.name), plays);
         if (game is ThrowGame) {
           expect(
             container.read(throwViewModelProvider(game)).phase,
@@ -203,6 +207,12 @@ void main() {
         await tester.tap(find.byTooltip('뒤로 가기'));
         await _transition(tester);
       }
+      expect(stats.miniGames.map((game) => game.name), [
+        'dice',
+        'yut',
+        'wheel',
+        'balls',
+      ]);
       expect(stats.ids, isEmpty);
       expect(ad.starts, 0);
       expect(container.read(adCountProvider), 0);

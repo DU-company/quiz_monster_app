@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:quiz_monster/core/provider/quiz_start_statistics_provider.dart';
+import 'package:quiz_monster/data/models/mini_game_key.dart';
 import 'package:quiz_monster/ui/mini_game/draw/view_model/draw_settings_provider.dart';
 import 'package:quiz_monster/ui/mini_game/draw/view_model/draw_state.dart';
 import 'package:quiz_monster/ui/mini_game/draw/view_model/wheel_weights.dart';
@@ -84,6 +86,12 @@ class DrawViewModel extends Notifier<DrawState> {
       runId: state.runId + 1,
       winnerId: candidates[index],
     );
+    ref
+        .read(quizStartStatisticsProvider.notifier)
+        .recordMiniGameStart(switch (game) {
+          DrawGame.wheel => MiniGameKey.wheel,
+          DrawGame.balls => MiniGameKey.balls,
+        });
     return true;
   }
 

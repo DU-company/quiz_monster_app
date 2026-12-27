@@ -1,6 +1,8 @@
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:quiz_monster/core/provider/quiz_start_statistics_provider.dart';
+import 'package:quiz_monster/data/models/mini_game_key.dart';
 import 'package:quiz_monster/ui/mini_game/throw/view_model/throw_state.dart';
 
 final throwRandomProvider = Provider<Random>((ref) => Random());
@@ -54,6 +56,12 @@ class ThrowViewModel extends Notifier<ThrowState> {
       previousFaces: state.faces,
       rollId: state.rollId + 1,
     );
+    ref
+        .read(quizStartStatisticsProvider.notifier)
+        .recordMiniGameStart(switch (game) {
+          ThrowGame.dice => MiniGameKey.dice,
+          ThrowGame.yut => MiniGameKey.yut,
+        });
     return true;
   }
 

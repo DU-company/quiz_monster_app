@@ -5,12 +5,20 @@ import 'package:quiz_monster/core/exception/quiz_statistics_exception.dart';
 import 'package:quiz_monster/core/provider/quiz_start_statistics_provider.dart';
 import 'package:quiz_monster/core/provider/selected_quiz_provider.dart';
 import 'package:quiz_monster/data/data_sources/quiz_statistics_data_source.dart';
+import 'package:quiz_monster/data/models/mini_game_key.dart';
 import 'package:quiz_monster/data/models/quiz_model.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/data/repositories/quiz_statistics_repository.dart';
 
 class FakeStatisticsSource implements QuizStatisticsDataSource {
   final ids = <int>[];
+  final miniGames = <MiniGameKey>[];
+  @override
+  Future<void> recordMiniGameStart(MiniGameKey game) {
+    miniGames.add(game);
+    return response?.call() ?? Future.value();
+  }
+
   Future<void> Function()? response;
   @override
   Future<void> recordStart(int quizId) {
