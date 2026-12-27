@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
+import 'package:quiz_monster/ui/ad/mini_game_banner_layout.dart';
 import 'package:quiz_monster/ui/common/layout/default_layout.dart';
 import 'package:quiz_monster/ui/common/layout/split_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
@@ -194,13 +195,18 @@ class _ThrowScreenState extends ConsumerState<_ThrowScreen>
         ),
       ],
     );
+    final bannerEnabled =
+        gameActive && MediaQuery.viewInsetsOf(context).bottom == 0;
+    Widget withBanner(Widget child) =>
+        MiniGameBannerLayout(enabled: bannerEnabled, child: child);
+
     return DefaultLayout(
       backgroundColor: theme.color.canvas,
       needPadding: false,
       appBar: sectionAppBar(context, theme, title),
       child: context.isTabletLandscape
           ? SplitLayout.sidebar(
-              left: board,
+              left: withBanner(board),
               right: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -214,31 +220,34 @@ class _ThrowScreenState extends ConsumerState<_ThrowScreen>
           : Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 620),
-                child: CustomScrollView(
-                  slivers: [
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          vertical: theme.layout.gap,
-                        ),
-                        child: Column(
-                          crossAxisAlignment:
-                              CrossAxisAlignment.stretch,
-                          children: [
-                            result,
-                            Expanded(child: board),
-                            Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: theme.layout.pagePadding,
+                child: withBanner(
+                  CustomScrollView(
+                    slivers: [
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            vertical: theme.layout.gap,
+                          ),
+                          child: Column(
+                            crossAxisAlignment:
+                                CrossAxisAlignment.stretch,
+                            children: [
+                              result,
+                              Expanded(child: board),
+                              Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal:
+                                      theme.layout.pagePadding,
+                                ),
+                                child: actions,
                               ),
-                              child: actions,
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

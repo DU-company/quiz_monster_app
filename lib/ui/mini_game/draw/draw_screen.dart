@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
+import 'package:quiz_monster/ui/ad/mini_game_banner_layout.dart';
 import 'package:quiz_monster/ui/common/layout/default_layout.dart';
 import 'package:quiz_monster/ui/common/layout/split_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
@@ -242,6 +243,11 @@ class _DrawScreenState extends ConsumerState<_DrawScreen>
           : _start,
     );
     final wide = context.isTabletLandscape && !_editing;
+    final bannerEnabled =
+        gameActive && MediaQuery.viewInsetsOf(context).bottom == 0;
+    Widget withBanner(Widget child) =>
+        MiniGameBannerLayout(enabled: bannerEnabled, child: child);
+
     return DefaultLayout(
       needPadding: false,
       backgroundColor: theme.color.canvas,
@@ -254,11 +260,13 @@ class _DrawScreenState extends ConsumerState<_DrawScreen>
           : sectionAppBar(context, theme, wheel ? '돌림판' : '추첨볼'),
       child: wide
           ? SplitLayout.sidebar(
-              left: Column(
-                children: [
-                  if (!empty) result,
-                  Expanded(child: RepaintBoundary(child: machine)),
-                ],
+              left: withBanner(
+                Column(
+                  children: [
+                    if (!empty) result,
+                    Expanded(child: RepaintBoundary(child: machine)),
+                  ],
+                ),
               ),
               scrollRight: false,
               right: DrawSidePanel(
@@ -291,56 +299,58 @@ class _DrawScreenState extends ConsumerState<_DrawScreen>
           : Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 560),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: theme.layout.pagePadding,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: CustomScrollView(
-                          controller: _scroll,
-                          slivers: [
-                            SliverFillRemaining(
-                              hasScrollBody: false,
-                              child: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.stretch,
-                                children: [
-                                  if (!empty) result,
-                                  Expanded(
-                                    child: Padding(
-                                      padding: EdgeInsets.symmetric(
-                                        vertical: compact ? 6 : 16,
-                                      ),
-                                      child: SizedBox(
-                                        height: compact ? 176 : 225,
-                                        child: RepaintBoundary(
-                                          child: machine,
+                child: withBanner(
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: theme.layout.pagePadding,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: CustomScrollView(
+                            controller: _scroll,
+                            slivers: [
+                              SliverFillRemaining(
+                                hasScrollBody: false,
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    if (!empty) result,
+                                    Expanded(
+                                      child: Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          vertical: compact ? 6 : 16,
+                                        ),
+                                        child: SizedBox(
+                                          height: compact ? 176 : 225,
+                                          child: RepaintBoundary(
+                                            child: machine,
+                                          ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                                  if (!empty)
-                                    DrawControls(
-                                      game: game,
-                                      state: state,
-                                      onEdit: _edit,
-                                    ),
-                                ],
+                                    if (!empty)
+                                      DrawControls(
+                                        game: game,
+                                        state: state,
+                                        onEdit: _edit,
+                                      ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                      Padding(
-                        padding: EdgeInsets.symmetric(
-                          vertical: theme.layout.gap,
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                            vertical: theme.layout.gap,
+                          ),
+                          child: action,
                         ),
-                        child: action,
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

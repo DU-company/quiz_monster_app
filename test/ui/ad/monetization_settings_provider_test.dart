@@ -13,19 +13,20 @@ Set<MonetizationFeature> enabledFeatures(
 }
 
 void main() {
-  test('기본 설정은 시작 전 전면 광고와 카운트다운·결과 배너를 허용하고 홈 배너만 끈다', () {
+  test('기본 설정은 시작 전 전면 광고와 카운트다운·결과·미니게임 배너를 허용하고 홈 배너만 끈다', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     expect(enabledFeatures(container), {
       MonetizationFeature.countdownBanner,
       MonetizationFeature.resultBanner,
+      MonetizationFeature.miniGameBanner,
       MonetizationFeature.interstitial,
     });
   });
 
-  test('네 배치는 16개 조합에서 독립적으로 전환된다', () {
+  test('다섯 배치는 32개 조합에서 독립적으로 전환된다', () {
     final features = MonetizationFeature.values;
-    expect(features, hasLength(4));
+    expect(features, hasLength(5));
     for (var mask = 0; mask < (1 << features.length); mask++) {
       final enabled = {
         for (final feature in features)

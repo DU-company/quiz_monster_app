@@ -45,6 +45,7 @@ enum AdPlacement {
   countdownBanner('banner'),
   homeBanner('banner'),
   resultBanner('banner'),
+  miniGameBanner('banner'),
   startInterstitial('interstitial');
 
   final String format;

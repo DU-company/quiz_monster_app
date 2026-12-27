@@ -19,7 +19,7 @@ final bannerAdSdkProvider = Provider<BannerAdSdk?>((ref) {
   return (
     sizeFor: (width, {required large}) => large
         ? AdSize.getLargeAnchoredAdaptiveBannerAdSize(width)
-        // 홈 배너가 켜진 경우에만 기존 표준 크기를 유지한다.
+        // 홈과 미니게임은 표준 적응형 크기를 사용한다.
         // ignore: deprecated_member_use
         : AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(
             width,
@@ -41,6 +41,8 @@ final enabledBannerSdkProvider = Provider.autoDispose
           MonetizationFeature.countdownBanner,
         AdPlacement.homeBanner => MonetizationFeature.homeBanner,
         AdPlacement.resultBanner => MonetizationFeature.resultBanner,
+        AdPlacement.miniGameBanner =>
+          MonetizationFeature.miniGameBanner,
         AdPlacement.startInterstitial => null,
       };
       if (feature == null ||

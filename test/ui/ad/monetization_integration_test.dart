@@ -239,10 +239,14 @@ void main() {
           .map((e) => e['placement']);
       expect(requests.length, banners.ads.length + ads.length);
       expect(requests.toSet(), {
-        for (final feature in enabled)
-          feature == MonetizationFeature.interstitial
-              ? 'startInterstitial'
-              : feature.name,
+        // 퀴즈만 진행한 경우 미니게임 배너는 활성 상태여도 요청하지 않는다.
+        if (enabled.contains(MonetizationFeature.homeBanner))
+          'homeBanner',
+        if (enabled.contains(MonetizationFeature.countdownBanner))
+          'countdownBanner',
+        if (enabled.contains(MonetizationFeature.resultBanner))
+          'resultBanner',
+        if (showAd) 'startInterstitial',
       });
       expect(
         events
