@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/ui/mini_game/draw/view_model/draw_state.dart';
-import 'package:quiz_monster/ui/mini_game/draw/view_model/draw_view_model.dart';
 import 'package:quiz_monster/ui/mini_game/draw/widgets/draw_history_sheet.dart';
 
 class DrawControls extends ConsumerWidget {
@@ -28,17 +27,14 @@ class DrawControls extends ConsumerWidget {
     final small = theme.typo.quizSubtitle;
     final radius = BorderRadius.circular(theme.layout.buttonRadius);
 
-    Future<void> showHistory() async {
-      final reset = await showModalBottomSheet<bool>(
+    void showHistory() {
+      showModalBottomSheet<void>(
         context: context,
         useSafeArea: true,
         isScrollControlled: true,
         backgroundColor: colors.canvas,
         builder: (_) => DrawHistorySheet(state: state),
       );
-      if (context.mounted && reset == true) {
-        ref.read(drawViewModelProvider(game).notifier).reset();
-      }
     }
 
     Widget action(

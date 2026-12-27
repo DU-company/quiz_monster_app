@@ -219,6 +219,40 @@ void main() {
     expect(find.text('공 뽑기'), findsOneWidget);
   });
 
+  for (final confirm in [true, false]) {
+    testWidgets('추첨 내역 확인창에서 가로에서 세로로 회전해도 초기화 선택을 반영한다 ($confirm)', (
+      tester,
+    ) async {
+      final session = _Session();
+      await session.open(
+        tester,
+        const BallDrawScreen(),
+        size: const Size(744, 1133),
+        reduced: true,
+      );
+      await _tap(tester, '공 뽑기');
+      final before = session.balls;
+      expect(before.history, hasLength(1));
+      tester.view.physicalSize = const Size(1133, 744);
+      await tester.pumpAndSettle();
+      await _tap(tester, '추첨 내역 1개');
+      await _tap(tester, '내역 초기화');
+      tester.view.physicalSize = const Size(744, 1133);
+      await tester.pumpAndSettle();
+      await _tap(tester, confirm ? '초기화' : '취소');
+      expect(session.balls.entries, before.entries);
+      expect(
+        session.balls.history,
+        confirm ? isEmpty : before.history,
+      );
+      expect(session.balls.candidates, hasLength(confirm ? 8 : 7));
+      expect(
+        find.text(confirm ? '남은 공 8개' : '남은 공 7개'),
+        findsOneWidget,
+      );
+    });
+  }
+
   test('돌림판은 이전 각도부터 감속하며 어디서 멈춰도 당첨 칸과 일치한다', () {
     final random = Random(42);
     final durations = <Duration>{};

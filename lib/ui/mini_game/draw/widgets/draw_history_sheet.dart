@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
 import 'package:quiz_monster/ui/mini_game/draw/view_model/draw_state.dart';
+import 'package:quiz_monster/ui/mini_game/draw/view_model/draw_view_model.dart';
 import 'package:quiz_monster/ui/mini_game/draw/widgets/draw_reset_dialog.dart';
 
 class DrawHistorySheet extends ConsumerWidget {
@@ -11,19 +12,13 @@ class DrawHistorySheet extends ConsumerWidget {
     required this.state,
     this.onClose,
   });
-  final ValueChanged<bool>? onClose;
+  final VoidCallback? onClose;
   final DrawState state;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ref.watch(themeServiceProvider);
-    void close(bool reset) {
-      if (onClose != null) {
-        onClose!(reset);
-      } else {
-        Navigator.pop(context, reset);
-      }
-    }
+    final close = onClose ?? () => Navigator.pop(context);
 
     return SafeArea(
       top: false,
@@ -48,7 +43,7 @@ class DrawHistorySheet extends ConsumerWidget {
                 ),
                 IconButton(
                   tooltip: '닫기',
-                  onPressed: () => close(false),
+                  onPressed: close,
                   icon: Icon(Icons.close, color: theme.color.ink),
                 ),
               ],
@@ -79,10 +74,13 @@ class DrawHistorySheet extends ConsumerWidget {
               label: '내역 초기화',
               backgroundColor: theme.color.ink,
               onPressed: () async {
-                if (await confirmDrawReset(context, theme) &&
-                    context.mounted) {
-                  close(true);
-                }
+                // 회전하면 내역 패널은 사라질 수 있지만 게임의 ViewModel은 유지된다.
+                final model = ref.read(
+                  drawViewModelProvider(DrawGame.balls).notifier,
+                );
+                if (!await confirmDrawReset(context, theme)) return;
+                model.reset();
+                if (context.mounted) close();
               },
             ),
           ],

@@ -1,15 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
 import 'package:quiz_monster/ui/mini_game/draw/view_model/draw_state.dart';
-import 'package:quiz_monster/ui/mini_game/draw/view_model/draw_view_model.dart';
 import 'package:quiz_monster/ui/mini_game/draw/widgets/draw_controls.dart';
 import 'package:quiz_monster/ui/mini_game/draw/widgets/draw_editor_sheet.dart';
 import 'package:quiz_monster/ui/mini_game/draw/widgets/draw_history_sheet.dart';
 
 enum _Panel { entries, edit, history }
 
-class DrawSidePanel extends ConsumerStatefulWidget {
+class DrawSidePanel extends StatefulWidget {
   const DrawSidePanel({
     super.key,
     required this.game,
@@ -23,10 +21,10 @@ class DrawSidePanel extends ConsumerStatefulWidget {
   final Widget action;
 
   @override
-  ConsumerState<DrawSidePanel> createState() => _DrawSidePanelState();
+  State<DrawSidePanel> createState() => _DrawSidePanelState();
 }
 
-class _DrawSidePanelState extends ConsumerState<DrawSidePanel> {
+class _DrawSidePanelState extends State<DrawSidePanel> {
   late _Panel _panel = widget.state.entries.isEmpty
       ? _Panel.edit
       : _Panel.entries;
@@ -53,12 +51,7 @@ class _DrawSidePanelState extends ConsumerState<DrawSidePanel> {
     if (_panel == _Panel.history) {
       return DrawHistorySheet(
         state: state,
-        onClose: (reset) {
-          if (reset) {
-            ref.read(drawViewModelProvider(game).notifier).reset();
-          }
-          setState(() => _panel = _Panel.entries);
-        },
+        onClose: () => setState(() => _panel = _Panel.entries),
       );
     }
     if (wheel || _panel == _Panel.edit) {
