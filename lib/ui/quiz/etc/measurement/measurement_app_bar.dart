@@ -2,17 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/ui/common/widgets/section_app_bar.dart';
-import 'package:quiz_monster/ui/quiz/etc/reaction/view_model/reaction_measurement.dart';
 
-class ReactionAppBar extends ConsumerWidget {
+class MeasurementAppBar extends ConsumerWidget {
   final String title;
   final VoidCallback onTapBack;
   final int step;
-  const ReactionAppBar({
+  final int rounds;
+  const MeasurementAppBar({
     super.key,
     required this.title,
     required this.onTapBack,
     required this.step,
+    this.rounds = 5,
   });
 
   @override
@@ -28,9 +29,8 @@ class ReactionAppBar extends ConsumerWidget {
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            '$step/${ReactionMeasurement.rounds} 회',
-            semanticsLabel:
-                '총 ${ReactionMeasurement.rounds}회 중 $step회차',
+            '$step/$rounds 회',
+            semanticsLabel: '총 $rounds회 중 $step회차',
             style: theme.typo.quizSubtitle,
           ),
         ),

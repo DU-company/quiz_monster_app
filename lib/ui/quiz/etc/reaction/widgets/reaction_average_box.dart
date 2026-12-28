@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/ui/quiz/etc/reaction/view_model/reaction_state.dart';
-import 'package:quiz_monster/ui/quiz/etc/reaction/widgets/reaction_records.dart';
+import 'package:quiz_monster/ui/quiz/etc/measurement/measurement_records.dart';
 import 'package:quiz_monster/ui/quiz/result/result_summary.dart';
 
 class ReactionAverageBox extends ConsumerWidget {
@@ -73,7 +73,12 @@ class ReactionAverageBox extends ConsumerWidget {
             ],
           ),
           Divider(height: 36, color: theme.color.divider),
-          ReactionRecords(state.resultList),
+          MeasurementRecords(
+            state.resultList
+                .map((value) => value.toString())
+                .toList(),
+            unit: 'ms',
+          ),
           const SizedBox(height: 16),
         ],
       ),

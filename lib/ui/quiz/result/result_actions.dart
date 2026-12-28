@@ -27,11 +27,11 @@ class ResultActions extends ConsumerStatefulWidget {
   const ResultActions({
     super.key,
     required this.roundId,
-    this.onReactionReplay,
+    this.onMeasurementReplay,
   });
 
   final int? roundId;
-  final VoidCallback? onReactionReplay;
+  final VoidCallback? onMeasurementReplay;
 
   @override
   ConsumerState<ResultActions> createState() => _ResultActionsState();
@@ -58,8 +58,8 @@ class _ResultActionsState extends ConsumerState<ResultActions> {
     final rounds = ref.read(quizRoundProvider.notifier);
     final round = rounds.resultFor(widget.roundId)?.round;
     if (round == null ||
-        (round.type == QuizType.reaction &&
-            widget.onReactionReplay == null)) {
+        (round.type.isMeasurement &&
+            widget.onMeasurementReplay == null)) {
       showDialog<void>(
         context: context,
         builder: (dialog) => BaseConfirmDialog(
@@ -85,8 +85,8 @@ class _ResultActionsState extends ConsumerState<ResultActions> {
       liars: round.liars,
       onContinue: () {
         if (!_current) return;
-        if (round.type == QuizType.reaction) {
-          widget.onReactionReplay!();
+        if (round.type.isMeasurement) {
+          widget.onMeasurementReplay!();
           return;
         }
         ref.read(currentIndexProvider.notifier).state = 0;

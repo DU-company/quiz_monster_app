@@ -160,3 +160,7 @@ flutter test test/data/quiz_statistics_api_test.dart
 - 공개 RPC는 anon과 authenticated가 실행할 수 있다. 직접 쓰기는 차단하며 authenticated의 조회는 `is_dashboard_admin()` 정책을 따른다. 서버에서 실제 플레이 여부를 검증하지 않으며, 오프라인이나 요청 실패 시 재전송하지 않으므로 집계값은 이용 추세 확인용이다.
 - `migrations/20261227010000_mini_game_start_recording.sql`과 `migrations/20261228010000_wake_start_recording.sql`을 차례로 적용한 뒤 앱을 배포한다. `rollback/mini_game_start_recording.sql`은 RPC만 제거해 누적 데이터를 보존한다.
 - `tests/mini_game_start_recording_test.sql`은 격리된 `quiz_statistics_mini_test` DB에서만 실행한다. 테스트용 anon, authenticated 역할을 만들고 `public.is_dashboard_admin()`이 `current_setting('test.admin', true) = 'yes'`를 반환하도록 구성한다.
+
+## 감각 타이머
+
+`migrations/20261228020000_sense_timer.sql`은 기타 게임에 쓸 `sense_timer` 유형을 허용하고 대시보드의 문항 등록 대상에서 제외한다. `quiz-icons/b15988ae-ef98-4d4a-9550-cad1e63e98bf.svg`를 같은 이름으로 공개 `quiz-icons` 버킷에 업로드한 후 `scripts/register-sense-timer.sql`로 아이콘, 안내, 카테고리를 함께 등록한다. ID는 DB에서 발급한다. 문항 없이 앱에서 5회 측정하며 기존 퀴즈 시작 통계를 사용한다.

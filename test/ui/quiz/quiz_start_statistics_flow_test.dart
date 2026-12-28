@@ -105,6 +105,7 @@ void main() {
     (2, QuizType.question),
     (21, QuizType.pass),
     (80, QuizType.fly),
+    (777, QuizType.senseTimer),
   ]) {
     testWidgets(
       'time quiz $id counts valid start once, skips invalid time',
@@ -122,6 +123,11 @@ void main() {
         vm.onTimeChanged(const Duration(seconds: 2));
         vm.onTapStart(proceed);
         expect(source.ids, isEmpty);
+        if (type == QuizType.senseTimer) {
+          vm.onTimeChanged(const Duration(seconds: 31));
+          vm.onTapStart(proceed);
+          expect(source.ids, isEmpty);
+        }
         vm.onTimeChanged(const Duration(seconds: 3));
         vm.onTapStart(proceed);
         vm.onTapStart(proceed);
@@ -722,6 +728,15 @@ void main() {
           if (type == QuizType.liar) {
             expect(find.text('참여 인원'), findsOneWidget);
             expect(find.text('라이어'), findsOneWidget);
+          } else if (type == QuizType.senseTimer) {
+            expect(find.text('목표 시간'), findsOneWidget);
+            expect(find.text('랜덤'), findsNothing);
+            expect(find.text('다음'), findsNothing);
+            expect(find.text('00:05'), findsOneWidget);
+            await tap('3초');
+            expect(find.text('00:03'), findsOneWidget);
+            await tap('10초');
+            expect(find.text('00:10'), findsOneWidget);
           } else {
             if (type == QuizType.pass) {
               expect(

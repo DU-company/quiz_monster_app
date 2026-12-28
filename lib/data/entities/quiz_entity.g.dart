@@ -50,6 +50,7 @@ const _$QuizTypeEnumMap = {
   QuizType.liar: 'liar',
   QuizType.fly: 'fly',
   QuizType.reaction: 'reaction',
+  QuizType.senseTimer: 'sense_timer',
 };
 
 const _$QuizGroupEnumMap = {

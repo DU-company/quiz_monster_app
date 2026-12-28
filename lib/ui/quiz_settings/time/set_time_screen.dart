@@ -18,16 +18,20 @@ class SetTimeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final selectedQuiz = ref.watch(selectedQuizProvider);
-    final isPassQuiz = selectedQuiz?.type == QuizType.pass;
+    final mode = switch (selectedQuiz?.type) {
+      QuizType.pass => TimeMode.total,
+      QuizType.senseTimer => TimeMode.target,
+      _ => TimeMode.perQuestion,
+    };
     final timeState = ref.watch(timeViewModelProvider);
     final viewModel = ref.read(timeViewModelProvider.notifier);
     return SettingLayout(
       firstPage: firstPage,
       finalPage: SettingPage(
         step: SettingStep.time,
-        label: isPassQuiz ? '전체 시간' : '한 문제당 시간',
+        label: mode.title,
         body: TimePicker(
-          total: isPassQuiz,
+          mode: mode,
           duration: timeState,
           onChanged: viewModel.onTimeChanged,
         ),

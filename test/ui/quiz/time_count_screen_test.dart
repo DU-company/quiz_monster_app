@@ -207,7 +207,9 @@ void main() {
       app
           .read(quizRoundProvider.notifier)
           .start(
-            duration: const Duration(seconds: 65),
+            duration: Duration(
+              seconds: type == QuizType.senseTimer ? 5 : 65,
+            ),
             passes: 0,
             players: 3,
             liars: 1,
@@ -270,6 +272,7 @@ void main() {
       '시간 안에 최대한 많이 맞히기',
     ),
     (QuizType.liar, '참가자 3명   ·   라이어 1명', '자기 차례에만 화면 확인'),
+    (QuizType.senseTimer, '목표 5초   ·   측정 5회', '첫 1초를 보고 목표 시간에 멈추기'),
     (QuizType.reaction, '유효 측정 5회', '초록색으로 바뀌는 순간 누르기'),
     (
       QuizType.fly,
@@ -529,6 +532,28 @@ void main() {
     await tester.pump(Duration.zero);
     expect(first.disposed, 1);
     expect(ads, hasLength(2));
+    expect(banner, findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('감각 타이머는 문항 요청 없이 카운트다운에서 설정한 목표로 진입한다', (
+    tester,
+  ) async {
+    await mount(tester, type: QuizType.senseTimer, title: '감각 타이머');
+    ads.single.ready();
+    await tester.pump(const Duration(milliseconds: 1500));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    await tester.pumpAndSettle();
+    expect(transitions, 1);
+    expect(source.calls, 0);
+    expect(find.text('5초에 멈추기'), findsOneWidget);
+    expect(find.byKey(const Key('sense-timer-pad')), findsOneWidget);
+    expect(
+      events.where((e) => e['event'] == 'game_playable'),
+      hasLength(1),
+    );
     expect(banner, findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });

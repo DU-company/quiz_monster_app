@@ -2,7 +2,20 @@ import 'package:json_annotation/json_annotation.dart';
 
 part 'quiz_entity.g.dart';
 
-enum QuizType { image, question, pass, liar, fly, reaction }
+enum QuizType {
+  image,
+  question,
+  pass,
+  liar,
+  fly,
+  reaction,
+  @JsonValue('sense_timer')
+  senseTimer;
+
+  bool get isMeasurement => this == reaction || this == senseTimer;
+
+  bool get usesLocalContent => this == fly || isMeasurement;
+}
 
 enum QuizGroup { guess, liar, continuation, charades, speed, other }
 

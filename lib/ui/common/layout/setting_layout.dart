@@ -22,6 +22,7 @@ enum SettingStep {
     QuizType.image ||
     QuizType.question ||
     QuizType.fly => this == level || this == time,
+    QuizType.senseTimer => this == time,
     QuizType.pass => this == pass || this == time,
     QuizType.liar => this == players,
     QuizType.reaction || null => false,

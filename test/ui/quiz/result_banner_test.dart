@@ -13,6 +13,7 @@ import 'package:quiz_monster/ui/ad/monetization_settings_provider.dart';
 import 'package:quiz_monster/ui/common/layout/default_layout.dart';
 import 'package:quiz_monster/ui/quiz/etc/reaction/reaction_rate_screen.dart';
 import 'package:quiz_monster/ui/quiz/etc/reaction/view_model/reaction_view_model.dart';
+import 'package:quiz_monster/ui/quiz/etc/sense_timer/sense_timer_screen.dart';
 import 'package:quiz_monster/ui/quiz/pass/pass_result_screen.dart';
 import 'package:quiz_monster/ui/quiz/pass/view_model/pass_state.dart';
 
@@ -100,7 +101,7 @@ void main() {
       onContinue: () {},
     );
     final id = app.read(quizRoundProvider)!.id;
-    if (type != QuizType.reaction) {
+    if (!type.isMeasurement) {
       rounds.playable(id);
       if (type == QuizType.image) rounds.imageDisplayed(id, 0);
       if (type == QuizType.question) rounds.lastQuestion(id, 1);
@@ -119,15 +120,27 @@ void main() {
       UncontrolledProviderScope(
         container: app,
         child: MaterialApp(
-          home: type == QuizType.reaction
-              ? const DefaultLayout(
+          home: type.isMeasurement
+              ? DefaultLayout(
                   needPadding: false,
-                  child: ReactionRateScreen(),
+                  child: type == QuizType.reaction
+                      ? const ReactionRateScreen()
+                      : const SenseTimerScreen(),
                 )
               : ResultScreen(roundId: missing ? null : id),
         ),
       ),
     );
+    if (type == QuizType.senseTimer) {
+      for (var i = 0; i < 5; i++) {
+        await tester.tap(find.text(i == 0 ? '시작' : '다음 회차'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 10));
+        expect(sdk.ads, isEmpty);
+        await tester.tap(find.byKey(const Key('sense-timer-pad')));
+        await tester.pump();
+      }
+    }
     if (type == QuizType.reaction) {
       for (var i = 1; i <= 5; i++) {
         await tester.pump(const Duration(seconds: 5));
@@ -233,9 +246,8 @@ void main() {
       final banner = find.byKey(ObjectKey(ad));
       final element = tester.element(banner);
       final before = buttons(tester);
-      final reaction = type == QuizType.reaction;
       expect(banner.hitTestable(), findsOneWidget);
-      final cancel = find.text(reaction ? '게임 계속하기' : '취소');
+      final cancel = find.text(type.isMeasurement ? '게임 계속하기' : '취소');
       final close = find.byTooltip('결과 닫기');
       await tester.tap(close);
       await tester.pumpAndSettle();

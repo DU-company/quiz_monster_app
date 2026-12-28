@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/core/provider/selected_quiz_provider.dart';
-import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/data/repositories/quiz_repository.dart';
 import 'package:quiz_monster/ui/quiz/detail/view_model/quiz_detail_state.dart';
 import 'package:quiz_monster/ui/quiz_settings/level/level_provider.dart';
@@ -22,10 +21,7 @@ class QuizDetailViewModel extends Notifier<QuizDetailState> {
     ref.watch(
       quizRoundProvider.select((round) {
         if (round == null || round.quizId != qid) return null;
-        return switch (round.type) {
-          QuizType.reaction || QuizType.fly => null,
-          _ => round.id,
-        };
+        return round.type.usesLocalContent ? null : round.id;
       }),
     );
     final requestId = ++_requestId;

@@ -1,18 +1,47 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/ui/quiz_settings/widgets/setting_stepper.dart';
+
+enum TimeMode {
+  perQuestion('한 문제당 시간', '제한 시간', {5: '5초', 10: '10초', 15: '15초'}),
+  total('전체 시간', '게임 시간', {
+    120: '2분',
+    180: '3분',
+    300: '5분',
+  }, step: 10),
+  target('목표 시간', '목표 시간', {
+    3: '3초',
+    5: '5초',
+    10: '10초',
+  }, maximum: senseTimerMaxSeconds);
+
+  const TimeMode(
+    this.title,
+    this.label,
+    this.options, {
+    this.step = 1,
+    this.maximum = 3599,
+  });
+
+  final String title;
+  final String label;
+  final Map<int, String> options;
+  final int step;
+  final int maximum;
+}
 
 class TimePicker extends ConsumerWidget {
   const TimePicker({
     super.key,
     required this.duration,
-    required this.total,
+    required this.mode,
     required this.onChanged,
   });
 
   final Duration duration;
-  final bool total;
+  final TimeMode mode;
   final ValueChanged<Duration> onChanged;
 
   @override
@@ -29,7 +58,7 @@ class TimePicker extends ConsumerWidget {
           height: MediaQuery.sizeOf(context).height < 680 ? 8 : 70,
         ),
         SettingStepper(
-          label: total ? '게임 시간' : '제한 시간',
+          label: mode.label,
           semanticValue:
               '${minutes == 0 ? "" : "$minutes분 "}$seconds초',
           display: Text(
@@ -41,15 +70,13 @@ class TimePicker extends ConsumerWidget {
           ),
           value: duration.inSeconds,
           minimum: 3,
-          maximum: 3599,
-          step: total ? 10 : 1,
+          maximum: mode.maximum,
+          step: mode.step,
           onChanged: select,
         ),
         const SizedBox(height: 32),
         PresetSelector(
-          options: total
-              ? const {120: '2분', 180: '3분', 300: '5분'}
-              : const {5: '5초', 10: '10초', 15: '15초'},
+          options: mode.options,
           value: duration.inSeconds,
           onChanged: select,
         ),

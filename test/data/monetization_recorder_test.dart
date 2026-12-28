@@ -57,7 +57,7 @@ void main() {
     expect(clockReads, 0);
   });
 
-  test('6종의 시작은 판당 한 번만 기록하고 허용한 필드만 전달한다', () {
+  test('모든 게임의 시작은 판당 한 번만 기록하고 허용한 필드만 전달한다', () {
     final log = recorder();
     for (final type in QuizType.values) {
       for (var tap = 0; tap < 2; tap++) {
@@ -69,7 +69,7 @@ void main() {
         );
       }
     }
-    expect(events, hasLength(6));
+    expect(events, hasLength(QuizType.values.length));
     for (final type in QuizType.values) {
       expect(events[type.index], {
         'event': 'game_start_confirmed',

@@ -1,16 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
-import 'package:quiz_monster/ui/quiz/etc/reaction/view_model/reaction_measurement.dart';
 
-class ReactionRecords extends ConsumerWidget {
-  const ReactionRecords(
+class MeasurementRecords extends ConsumerWidget {
+  const MeasurementRecords(
     this.values, {
     super.key,
+    required this.unit,
     this.vertical = false,
+    this.rounds = 5,
+    this.highlightIndex,
   });
   final bool vertical;
-  final List<int> values;
+  final List<String> values;
+  final String unit;
+  final int rounds;
+  final int? highlightIndex;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -20,11 +25,11 @@ class ReactionRecords extends ConsumerWidget {
 
     Widget cell(int i) {
       final value = i < values.length ? values[i] : null;
-      final latest =
-          values.length < ReactionMeasurement.rounds &&
-          i == values.length - 1;
+      final latest = i == highlightIndex && value != null;
+      final spokenUnit = unit == 'ms' ? '밀리초' : unit;
       final record = Semantics(
-        label: '${i + 1}회차, ${value == null ? "기록 없음" : "$value밀리초"}',
+        label:
+            '${i + 1}회차, ${value == null ? "기록 없음" : "$value$spokenUnit"}',
         excludeSemantics: true,
         child: Container(
           decoration: BoxDecoration(
@@ -56,7 +61,7 @@ class ReactionRecords extends ConsumerWidget {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  value?.toString() ?? '–',
+                  value ?? '–',
                   maxLines: 1,
                   style: theme.typo.number.copyWith(
                     fontSize: 18,
@@ -85,7 +90,7 @@ class ReactionRecords extends ConsumerWidget {
               '측정 기록',
               style: theme.typo.quizTitle.copyWith(fontSize: 16),
             ),
-            Text('단위 ms', style: theme.typo.quizSubtitle),
+            Text('단위 $unit', style: theme.typo.quizSubtitle),
           ],
         ),
         SizedBox(height: compact ? 8 : 12),
@@ -95,7 +100,7 @@ class ReactionRecords extends ConsumerWidget {
               ? MainAxisSize.min
               : MainAxisSize.max,
           children: [
-            for (var i = 0; i < ReactionMeasurement.rounds; i++) ...[
+            for (var i = 0; i < rounds; i++) ...[
               if (i > 0) const SizedBox(width: 6, height: 6),
               cell(i),
             ],

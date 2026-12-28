@@ -19,6 +19,7 @@ import 'package:quiz_monster/ui/quiz_settings/level/level_provider.dart';
 import 'package:quiz_monster/ui/quiz_settings/level/set_level_screen.dart';
 import 'package:quiz_monster/ui/quiz_settings/pass/set_pass_screen.dart';
 import 'package:quiz_monster/ui/quiz_settings/player/set_player_screen.dart';
+import 'package:quiz_monster/ui/quiz_settings/time/set_time_screen.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/set_time_view_model.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/time_count_screen.dart';
 
@@ -177,6 +178,11 @@ class _StartQuizDialogState extends ConsumerState<StartQuizDialog> {
       return;
     }
     ref.invalidate(timeViewModelProvider);
+    if (model.type == QuizType.senseTimer) {
+      context.pop();
+      context.pushNamed(SetTimeScreen.routeName);
+      return;
+    }
     final pass = model.type == QuizType.pass;
     if (pass) ref.read(passViewModelProvider.notifier).reset();
     context.pop();
