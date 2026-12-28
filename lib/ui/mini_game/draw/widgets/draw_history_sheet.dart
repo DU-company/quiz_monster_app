@@ -18,15 +18,18 @@ class DrawHistorySheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ref.watch(themeServiceProvider);
+    final inline = onClose != null;
     final close = onClose ?? () => Navigator.pop(context);
 
     return SafeArea(
       top: false,
       child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: theme.layout.pagePadding,
-          vertical: 12,
-        ),
+        padding: inline
+            ? EdgeInsets.zero
+            : EdgeInsets.symmetric(
+                horizontal: theme.layout.pagePadding,
+                vertical: 12,
+              ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -49,12 +52,15 @@ class DrawHistorySheet extends ConsumerWidget {
               ],
             ),
             Flexible(
+              fit: inline ? FlexFit.tight : FlexFit.loose,
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(context).height * .48,
+                  maxHeight: inline
+                      ? double.infinity
+                      : MediaQuery.sizeOf(context).height * .48,
                 ),
                 child: ListView.builder(
-                  shrinkWrap: true,
+                  shrinkWrap: !inline,
                   itemCount: state.history.length,
                   itemBuilder: (context, i) => ListTile(
                     contentPadding: EdgeInsets.zero,
@@ -70,6 +76,7 @@ class DrawHistorySheet extends ConsumerWidget {
                 ),
               ),
             ),
+            if (inline) SizedBox(height: theme.layout.gap),
             PrimaryButton(
               label: '내역 초기화',
               backgroundColor: theme.color.ink,

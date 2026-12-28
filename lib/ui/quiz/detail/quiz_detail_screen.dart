@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
+import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/ui/common/layout/default_layout.dart';
@@ -43,8 +44,12 @@ class QuizDetailScreen extends ConsumerWidget {
         backgroundColor: useCanvas
             ? ref.watch(themeServiceProvider).color.canvas
             : null,
-        needPadding:
-            type != QuizType.liar && type != QuizType.reaction,
+        needPadding: switch (type) {
+          QuizType.liar || QuizType.reaction => false,
+          // 가로 파리 세기는 SplitLayout에서 양쪽 패널의 여백을 함께 적용한다.
+          QuizType.fly => !context.isTabletLandscape,
+          _ => true,
+        },
         child: _body(detailState, context, ref),
       ),
     );

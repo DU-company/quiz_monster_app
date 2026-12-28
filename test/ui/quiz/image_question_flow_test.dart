@@ -8,12 +8,14 @@ import 'package:go_router/go_router.dart';
 import 'package:quiz_monster/core/provider/monetization_recorder_provider.dart';
 import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/core/provider/selected_quiz_provider.dart';
+import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/data_sources/quiz_data_source.dart';
 import 'package:quiz_monster/data/data_sources/quiz_statistics_data_source.dart';
 import 'package:quiz_monster/data/entities/quiz_detail_entity.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/data/models/pagination_params.dart';
 import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
+import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
 import 'package:quiz_monster/ui/quiz/detail/quiz_detail_screen.dart';
 import 'package:quiz_monster/ui/quiz/detail/view_model/detail_timer_view_model.dart';
@@ -1097,4 +1099,25 @@ void main() {
     expect(clock(tester).remainingSeconds, 3);
     expect(warnings, 2);
   });
+
+  for (final type in [QuizType.fly, QuizType.reaction]) {
+    testWidgets('$type 가로 전환 시 오른쪽 버튼의 바깥 여백은 한 번만 적용한다', (
+      tester,
+    ) async {
+      await mount(tester, type: type, count: 0);
+      const size = Size(1133, 744);
+      const insets = FakeViewPadding(top: 24, bottom: 20);
+      tester.view.physicalSize = size;
+      tester.view.padding = insets;
+      tester.view.viewPadding = insets;
+      await tester.pump();
+      final gap = app.read(themeServiceProvider).layout.pagePadding;
+      final rect = tester.getRect(find.byType(PrimaryButton));
+      expect(rect.right, closeTo(size.width - gap, .5));
+      expect(
+        rect.bottom,
+        closeTo(size.height - insets.bottom - gap, .5),
+      );
+    });
+  }
 }

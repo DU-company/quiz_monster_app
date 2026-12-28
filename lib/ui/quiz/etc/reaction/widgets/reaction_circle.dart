@@ -88,18 +88,23 @@ class ReactionCircle extends ConsumerWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final wide = context.isTabletLandscape && box.maxWidth >= 720;
+        final summary = wide && recorded;
         final heading = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             line(
-              title,
+              summary ? '${state.currentStep}회차 완료' : title,
               theme.typo.quizTitle.copyWith(
                 fontSize: compact ? 23 : 27,
               ),
             ),
             const SizedBox(height: 6),
             line(
-              wide && state.isGreen ? '초록색 영역을 바로 눌러 주세요.' : hint,
+              summary
+                  ? '남은 측정 ${ReactionMeasurement.rounds - state.currentStep}회'
+                  : wide && state.isGreen
+                  ? '초록색 영역을 바로 눌러 주세요.'
+                  : hint,
               theme.typo.quizSubtitle.copyWith(fontSize: 15),
             ),
           ],
@@ -140,9 +145,9 @@ class ReactionCircle extends ConsumerWidget {
                   children: [
                     heading,
                     ReactionRecords(state.resultList, vertical: true),
-                    button,
                   ],
                 ),
+                rightFooter: button,
               )
             : Center(
                 child: ConstrainedBox(

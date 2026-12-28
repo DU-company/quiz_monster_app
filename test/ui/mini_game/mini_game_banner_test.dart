@@ -8,6 +8,7 @@ import 'package:quiz_monster/ui/ad/adaptive_banner.dart';
 import 'package:quiz_monster/ui/ad/banner_ad_view_model.dart';
 import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
 import 'package:quiz_monster/ui/ad/monetization_settings_provider.dart';
+import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
 import 'package:quiz_monster/ui/mini_game/draw/draw_screen.dart';
 import 'package:quiz_monster/ui/mini_game/draw/draw_sound.dart';
 import 'package:quiz_monster/ui/mini_game/draw/view_model/draw_settings_provider.dart';
@@ -184,6 +185,47 @@ void main() {
       expect(sdk.ads, [ad]);
       expect(ad.loads, 1);
       expect(ad.disposals, 0);
+    });
+
+    testWidgets('$label 가로 진행 중 왼쪽 배너와 오른쪽 하단 버튼을 고정한다', (
+      tester,
+    ) async {
+      const safeArea = FakeViewPadding(top: 24, bottom: 20);
+      tester.view.padding = safeArea;
+      tester.view.viewPadding = safeArea;
+      await mount(tester, screen, size: tablet);
+      final divider = tester.getRect(
+        find.byType(VerticalDivider).first,
+      );
+      final ad = sdk.ads.single..loaded();
+      await tester.pump();
+      final banner = find.byKey(ObjectKey(ad));
+      final bounds = tester.getRect(banner);
+
+      void checkPanel(String action) {
+        final button = find.widgetWithText(PrimaryButton, action);
+        final rect = tester.getRect(button);
+        expect(rect.left, greaterThan(divider.center.dx));
+        expect(rect.bottom, closeTo(divider.bottom, .5));
+        expect(tester.getRect(banner), bounds);
+        expect(sdk.ads, [ad]);
+        expect(ad.disposals, 0);
+      }
+
+      checkPanel(label);
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      checkPanel(label);
+      if (screen is BallDrawScreen) {
+        await tester.tap(find.text('추첨 내역 1개'));
+        await tester.pumpAndSettle();
+        checkPanel('내역 초기화');
+        await tester.tap(find.byTooltip('닫기'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('이름 편집'));
+        await tester.pumpAndSettle();
+        checkPanel('완료');
+      }
     });
 
     testWidgets('$label 가로에서는 왼쪽 게임판 아래에만 배치하고 회전 시 크기를 다시 맞춘다', (
@@ -369,6 +411,15 @@ void main() {
                 ),
               );
               expect(preview.height, greaterThan(0));
+            } else {
+              final button = find.widgetWithText(
+                PrimaryButton,
+                screen is WheelScreen ? '돌림판 돌리기' : '완료',
+              );
+              expect(
+                tester.getRect(button).bottom,
+                lessThanOrEqualTo(size.height - bottom),
+              );
             }
           }
           if (size == phone || screen is BallDrawScreen) {

@@ -85,19 +85,27 @@ void main() {
     }
   });
 
-  testWidgets('오른쪽 패널을 스크롤해도 왼쪽 게임판은 고정된다', (tester) async {
+  testWidgets('오른쪽 본문만 스크롤하고 왼쪽 게임판과 하단 조작부를 고정한다', (tester) async {
+    const footer = SizedBox(key: Key('footer'), height: 58);
+    final action = find.byKey(footer.key!);
     await mount(
       tester,
       const SplitLayout.sidebar(
         left: left,
         right: SizedBox(height: 1000, child: right),
+        rightFooter: footer,
       ),
     );
     final board = tester.getRect(leftPane);
+    final button = tester.getRect(action);
     final top = tester.getTopLeft(rightPane).dy;
+    expect(button.bottom, board.bottom);
+    expect(button.width, tester.getSize(rightPane).width);
+    expect(top, board.top);
     await tester.drag(find.byType(Scrollable), const Offset(0, -180));
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(rightPane).dy, lessThan(top));
     expect(tester.getRect(leftPane), board);
+    expect(tester.getRect(action), button);
   });
 }

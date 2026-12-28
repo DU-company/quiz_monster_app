@@ -105,6 +105,7 @@ class _ThrowScreenState extends ConsumerState<_ThrowScreen>
     final game = widget.game;
     _sound = ref.watch(throwSoundProvider(game));
     final dice = game == ThrowGame.dice;
+    final wide = context.isTabletLandscape;
     final state = ref.watch(throwViewModelProvider(game));
     final compact = MediaQuery.sizeOf(context).height < 640;
     final rolling = state.phase == ThrowPhase.rolling;
@@ -128,7 +129,15 @@ class _ThrowScreenState extends ConsumerState<_ThrowScreen>
             ? details.single
             : [result, ...details].join(', '),
         child: Column(
+          crossAxisAlignment: wide
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.center,
           children: [
+            if (wide)
+              Text(
+                dice ? '합계' : '던진 결과',
+                style: theme.typo.quizTitle,
+              ),
             Text(
               result,
               style: (dice ? theme.typo.number : theme.typo.headline1)
@@ -141,13 +150,17 @@ class _ThrowScreenState extends ConsumerState<_ThrowScreen>
             if (details.isNotEmpty) ...[
               const SizedBox(height: 4),
               Wrap(
-                alignment: WrapAlignment.center,
+                alignment: wide
+                    ? WrapAlignment.start
+                    : WrapAlignment.center,
                 spacing: 12,
                 children: [
                   for (final text in details)
                     Text(
                       text,
-                      textAlign: TextAlign.center,
+                      textAlign: wide
+                          ? TextAlign.start
+                          : TextAlign.center,
                       style: theme.typo.quizSubtitle.copyWith(
                         fontSize: 15,
                         height: 1.4,
@@ -182,6 +195,7 @@ class _ThrowScreenState extends ConsumerState<_ThrowScreen>
       ),
     );
     final actions = Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (dice) ...[
@@ -196,18 +210,11 @@ class _ThrowScreenState extends ConsumerState<_ThrowScreen>
     );
     return MiniGameLayout(
       title: title,
-      child: context.isTabletLandscape
+      child: wide
           ? SplitLayout.sidebar(
               left: MiniGameBannerLayout(child: board),
-              right: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  result,
-                  const SizedBox(height: 32),
-                  actions,
-                ],
-              ),
+              right: result,
+              rightFooter: actions,
             )
           : Center(
               child: ConstrainedBox(

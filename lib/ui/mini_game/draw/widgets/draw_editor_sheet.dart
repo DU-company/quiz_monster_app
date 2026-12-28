@@ -8,6 +8,8 @@ import 'package:quiz_monster/ui/mini_game/draw/view_model/draw_state.dart';
 import 'package:quiz_monster/ui/mini_game/draw/view_model/draw_view_model.dart';
 import 'package:quiz_monster/ui/mini_game/draw/widgets/wheel_weight_editor.dart';
 
+const drawEditorMinHeight = 198.0;
+
 // 키보드 위에서 시트와 원판·추첨기가 같은 높이를 기준으로 공간을 나눈다.
 double drawSheetHeight(
   BuildContext context,
@@ -29,7 +31,7 @@ double drawSheetHeight(
       : visible * .55;
   return math.min(
     count <= 2 ? 250.0 : 328.0,
-    math.max(198.0, available),
+    math.max(drawEditorMinHeight, available),
   );
 }
 
@@ -195,7 +197,7 @@ class _DrawEditorSheetState extends ConsumerState<DrawEditorSheet> {
               inline ? 0 : theme.layout.pagePadding,
               6,
               inline ? 0 : theme.layout.pagePadding,
-              10,
+              inline ? 0 : 10,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

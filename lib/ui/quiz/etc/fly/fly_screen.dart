@@ -158,10 +158,8 @@ class _FlyScreenState extends ConsumerState<FlyScreen>
       return Expanded(
         child: SplitLayout.sidebar(
           left: board,
-          right: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [heading, const SizedBox(height: 30), button],
-          ),
+          right: heading,
+          rightFooter: button,
         ),
       );
     }

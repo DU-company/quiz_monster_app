@@ -81,6 +81,29 @@ void main() {
     });
   }
 
+  testWidgets('가로에서 긴 측정 기록을 스크롤해도 패드와 회차 버튼은 고정된다', (tester) async {
+    await _mount(tester, size: const Size(800, 600), scale: 2);
+    final pad = tester.getRect(_pad);
+    final button = tester.getRect(find.byType(OutlinedButton));
+    expect(button.bottom, pad.bottom);
+    await _signal(tester);
+    await tester.pump(const Duration(milliseconds: 218));
+    await tester.tap(_pad);
+    await tester.pump();
+    expect(find.text('1회차 완료'), findsOneWidget);
+    expect(find.text('남은 측정 4회'), findsOneWidget);
+    final initialTop = tester.getTopLeft(find.text('측정 기록')).dy;
+    await tester.ensureVisible(find.text('5회'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.text('측정 기록')).dy,
+      lessThan(initialTop),
+    );
+    expect(tester.getRect(_pad), pad);
+    expect(tester.getRect(find.byType(OutlinedButton)), button);
+    expect(find.text('다음 회차').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('신호 프레임 218ms 뒤 접촉을 즉시 기록하고 누른 손과 추가 터치는 다시 세지 않는다', (
     tester,
   ) async {

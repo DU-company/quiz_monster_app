@@ -31,12 +31,16 @@ class _DrawSidePanelState extends State<DrawSidePanel> {
 
   @override
   Widget build(BuildContext context) {
+    // 글자를 키우면 입력 힌트와 하단 버튼이 두 줄로 바뀔 공간을 확보한다.
+    final minHeight = MediaQuery.textScalerOf(context).scale(16) > 16
+        ? 310.0
+        : drawEditorMinHeight;
     // 키보드가 올라와도 입력 위젯과 포커스를 유지하고 공간이 부족할 때만 스크롤한다.
     return LayoutBuilder(
       builder: (_, box) => SingleChildScrollView(
         primary: false,
         child: SizedBox(
-          height: box.maxHeight.clamp(310.0, double.infinity),
+          height: box.maxHeight.clamp(minHeight, double.infinity),
           child: _content(),
         ),
       ),

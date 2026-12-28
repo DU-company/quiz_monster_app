@@ -12,13 +12,15 @@ class SplitLayout extends ConsumerWidget {
     this.dividerWidth,
     this.rightWidth,
     this.scrollRight = false,
-  }) : assert(dividerWidth == null || dividerWidth >= 0);
+  }) : rightFooter = null,
+       assert(dividerWidth == null || dividerWidth >= 0);
 
-  /// 왼쪽은 고정하고 오른쪽 패널만 스크롤한다.
+  /// 왼쪽 게임판과 [rightFooter]를 고정하고 오른쪽 본문만 스크롤한다.
   const SplitLayout.sidebar({
     super.key,
     required this.left,
     required this.right,
+    this.rightFooter,
     this.padding,
     this.dividerWidth,
     this.scrollRight = true,
@@ -27,6 +29,7 @@ class SplitLayout extends ConsumerWidget {
 
   final Widget left;
   final Widget right;
+  final Widget? rightFooter;
   final EdgeInsetsGeometry? padding;
 
   /// 구분선 양쪽의 여백을 포함한 폭. 0이면 구분선도 생략한다.
@@ -43,14 +46,22 @@ class SplitLayout extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ref.watch(themeServiceProvider);
     final gap = theme.layout.pagePadding;
-    final panel = scrollRight
-        ? Center(
-            child: SingleChildScrollView(
-              primary: false,
-              child: SizedBox(width: double.infinity, child: right),
-            ),
+    final content = scrollRight
+        ? SingleChildScrollView(
+            primary: false,
+            child: SizedBox(width: double.infinity, child: right),
           )
         : right;
+    final panel = rightFooter == null
+        ? content
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: content),
+              SizedBox(height: theme.layout.gap),
+              rightFooter!,
+            ],
+          );
 
     return Padding(
       padding: padding ?? EdgeInsets.all(gap),

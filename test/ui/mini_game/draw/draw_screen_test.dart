@@ -149,6 +149,13 @@ void main() {
     tester.view.viewInsets = const FakeViewPadding(bottom: 290);
     await tester.pumpAndSettle();
     expect(find.text('가을'), findsOneWidget);
+    expect(find.text('완료').hitTestable(), findsOneWidget);
+    expect(
+      tester
+          .getBottomLeft(find.widgetWithText(OutlinedButton, '완료'))
+          .dy,
+      tester.getBottomLeft(find.byType(VerticalDivider)).dy - 290,
+    );
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     await tester.enterText(find.byType(TextField), '겨울');
@@ -160,6 +167,43 @@ void main() {
     expect(session.balls.entries, ['가을', '겨울']);
     expect(find.text('공 뽑기'), findsOneWidget);
   });
+
+  for (final screen in [
+    const WheelScreen(),
+    const BallDrawScreen(),
+  ]) {
+    testWidgets(
+      '가로 ${screen.runtimeType} 편집에서 큰 글자·키보드 사용 시에도 입력과 하단 조작이 가능하다',
+      (tester) async {
+        final session = _Session();
+        await session.open(
+          tester,
+          screen,
+          size: const Size(800, 600),
+          scale: 2,
+          empty: true,
+        );
+        final field = find.byType(TextField);
+        await tester.enterText(field, '겨울');
+        tester.view.viewInsets = const FakeViewPadding(bottom: 290);
+        await tester.pumpAndSettle();
+        await tester.testTextInput.receiveAction(
+          TextInputAction.done,
+        );
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(field);
+        await tester.pumpAndSettle();
+        expect(field.hitTestable(), findsOneWidget);
+        final button = find.text(
+          screen is WheelScreen ? '돌림판 돌리기' : '완료',
+        );
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        expect(button.hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets('태블릿 가로 원판 옆에서 입력하고 회전 중 세로로 바꿔도 한 번만 당첨된다', (
     tester,

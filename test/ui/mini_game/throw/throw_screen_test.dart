@@ -72,6 +72,33 @@ void main() {
   final dice = throwViewModelProvider(ThrowGame.dice);
 
   for (final screen in [const DiceScreen(), const YutScreen()]) {
+    testWidgets(
+      '${screen.runtimeType} 가로 결과 제목은 던진 후에만 오른쪽 상단에 표시한다',
+      (tester) async {
+        final isDice = screen is DiceScreen;
+        await _mount(tester, screen, _Random([0, 1, 0, 0]));
+        tester.view.physicalSize = const Size(1133, 744);
+        await tester.pump();
+        final divider = tester.getRect(find.byType(VerticalDivider));
+        final label = find.text(isDice ? '합계' : '던진 결과');
+        final button = find.text(isDice ? '굴리기' : '던지기');
+        final position = tester.getRect(button);
+        expect(label, findsNothing);
+        await tester.tap(button);
+        await tester.pump();
+        expect(label, findsNothing);
+        await tester.pumpAndSettle();
+        expect(tester.getTopLeft(label).dy, divider.top);
+        expect(tester.getRect(button), position);
+        if (isDice) {
+          expect(
+            tester.getCenter(find.text('주사위 개수')).dy,
+            greaterThan(divider.center.dy),
+          );
+        }
+      },
+    );
+
     testWidgets('${screen.runtimeType} 실행 전·중 안내 없이 정착한 결과만 표시한다', (
       tester,
     ) async {

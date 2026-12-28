@@ -200,6 +200,32 @@ void main() {
     verifyNumbers(tester);
   });
 
+  testWidgets('가로에서 정답을 공개해도 결과는 위에, 버튼은 게임판 아래쪽에 유지한다', (
+    tester,
+  ) async {
+    await show(
+      tester,
+      size: const Size(800, 600),
+      scale: 2,
+      reduced: true,
+    );
+    final divider = tester.getRect(find.byType(VerticalDivider));
+    final button = tester.getRect(find.byType(OutlinedButton));
+    expect(button.bottom, divider.bottom);
+    expect(
+      tester.getCenter(find.text('파리를 세어 보세요')).dy,
+      lessThan(divider.center.dy),
+    );
+    await tester.tap(find.text('정답 확인'));
+    await tester.pump(_frame);
+    expect(tester.getRect(find.byType(OutlinedButton)), button);
+    expect(
+      tester.getCenter(find.text('총 18마리')).dy,
+      lessThan(divider.center.dy),
+    );
+    expect(find.text('다음 문제').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('작은 화면·큰 글자·태블릿에서 같은 개체를 유지하고 번호와 버튼을 가리지 않는다', (
     tester,
   ) async {
