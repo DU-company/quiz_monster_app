@@ -84,7 +84,7 @@ class QuizScreen extends ConsumerWidget {
         ),
         MiniGameShortcut(
           label: '퀴몬 깨우기',
-          asset: 'assets/icons/mini/wake.svg',
+          asset: 'assets/icons/mini/wake_zz.svg',
           onTap: () => context.pushNamed(WakeScreen.routeName),
         ),
         MiniGameShortcut(
