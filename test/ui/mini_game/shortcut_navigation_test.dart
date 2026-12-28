@@ -247,9 +247,13 @@ void main() {
         }
         expect(stats.miniGames.last.rpcKey, key);
         expect(container.read(quizRoundProvider), isNull);
-        await tester.tap(find.byTooltip('뒤로 가기'));
+        if (catalog is PaginationLoading) {
+          await tester.binding.handlePopRoute();
+        } else {
+          await tester.tap(find.byTooltip('뒤로 가기'));
+        }
         await tester.pump();
-        await tester.tap(find.text('종료하기'));
+        expect(find.text('종료하기'), findsNothing);
         await _transition(tester);
         expect(find.text(label).hitTestable(), findsOneWidget);
         expect(container.read(selectedQuizProvider), same(selected));

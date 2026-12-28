@@ -121,9 +121,13 @@ void main() {
     expect(state().step, 2);
     await tester.tap(find.text('다시 시도'));
     await tester.pump();
-    await tester.tap(find.byTooltip('뒤로 가기'));
+    final context = tester.element(pad);
+    showDialog<void>(
+      context: context,
+      builder: (_) => const AlertDialog(title: Text('가림')),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('게임 계속하기'));
+    Navigator.pop(context);
     await tester.pumpAndSettle();
     expect(state().phase, SenseTimerPhase.interrupted);
     expect(state().step, 2);

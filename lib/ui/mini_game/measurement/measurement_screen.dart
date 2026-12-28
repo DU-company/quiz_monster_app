@@ -5,7 +5,6 @@ import 'package:flutter/scheduler.dart';
 import 'package:quiz_monster/ui/common/widgets/section_app_bar.dart';
 import 'package:quiz_monster/ui/mini_game/measurement/measurement_app_bar.dart';
 import 'package:quiz_monster/ui/mini_game/mini_game_layout.dart';
-import 'package:quiz_monster/ui/quiz/detail/widgets/exit_dialog.dart';
 import 'package:quiz_monster/ui/quiz/timing/game_visibility.dart';
 
 /// 측정 게임은 별도 경로를 열지 않고 같은 화면에서 결과와 재시작을 처리한다.
@@ -76,27 +75,22 @@ class _MeasurementScreenState extends State<MeasurementScreen>
     return MiniGameLayout(
       title: widget.title,
       hideAppBar: true,
-      child: GameExitScope(
-        onOpen: () => setExitDialogVisible(true),
-        onCancel: () => setExitDialogVisible(false),
-        onConfirm: () => returnToQuizHome(context),
-        builder: (requestExit) => Listener(
-          behavior: HitTestBehavior.opaque,
-          onPointerDown: (event) => widget.onHold(event.pointer),
-          onPointerUp: (event) => widget.onRelease(event.pointer),
-          onPointerCancel: (event) => widget.onRelease(event.pointer),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              MeasurementAppBar(
-                title: widget.title,
-                onTapBack: requestExit,
-                step: widget.step,
-                rounds: widget.rounds,
-              ),
-              Expanded(child: widget.child),
-            ],
-          ),
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (event) => widget.onHold(event.pointer),
+        onPointerUp: (event) => widget.onRelease(event.pointer),
+        onPointerCancel: (event) => widget.onRelease(event.pointer),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            MeasurementAppBar(
+              title: widget.title,
+              onTapBack: () => returnToQuizHome(context),
+              step: widget.step,
+              rounds: widget.rounds,
+            ),
+            Expanded(child: widget.child),
+          ],
         ),
       ),
     );

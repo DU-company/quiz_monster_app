@@ -108,14 +108,8 @@ void main() {
         ]);
       }
       await tester.tap(find.byTooltip('뒤로 가기'));
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 2));
-      await tester.tapAt(const Offset(8, 8));
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 2));
-      expect(find.text('게임 계속하기'), findsOneWidget);
-      await tester.tap(find.text('종료하기'));
       await tester.pumpAndSettle();
+      expect(find.text('종료하기'), findsNothing);
       expect(find.text('테스트 홈'), findsOneWidget);
       expect(source.ids, isEmpty);
     });

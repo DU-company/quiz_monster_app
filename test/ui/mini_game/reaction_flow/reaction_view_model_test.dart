@@ -151,12 +151,6 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('다음 회차'));
     await _signal(tester);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(app.read(_provider).phase, ReactionPhase.paused);
-    await tester.tap(find.text('게임 계속하기'));
-    await tester.pump();
-    expect(app.read(_provider).phase, ReactionPhase.waiting);
     tester.binding.handleAppLifecycleStateChanged(
       AppLifecycleState.inactive,
     );
