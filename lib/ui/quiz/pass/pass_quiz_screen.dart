@@ -206,7 +206,10 @@ class _PassFooter extends ConsumerWidget {
                 foregroundColor: theme.color.subtext,
                 textStyle: theme.typo.quizSubtitle,
               ),
-              child: const Text('한 잔 마시고 패스 추가'),
+              child: const Text(
+                '한 잔 마시고 패스 추가 🍺',
+                semanticsLabel: '한 잔 마시고 패스 추가',
+              ),
             ),
           ),
         const SizedBox(height: 8),

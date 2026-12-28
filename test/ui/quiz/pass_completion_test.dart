@@ -158,8 +158,13 @@ void main() {
     await tester.tap(find.text('패스 0'));
     await tester.pump();
     expect(app.read(passViewModelProvider).passedWords, isEmpty);
-    await tester.tap(find.text('한 잔 마시고 패스 추가'));
+    final addPass = find.text('한 잔 마시고 패스 추가 🍺');
+    expect(find.bySemanticsLabel('한 잔 마시고 패스 추가'), findsOneWidget);
+    await tester.tap(addPass);
+    await tester.tap(addPass);
     await tester.pump();
+    expect(addPass, findsNothing);
+    expect(app.read(passViewModelProvider).passCount, 1);
     await tester.tap(find.text('패스 1'));
     await tester.tap(find.text('맞혔어요'));
     await tester.pump(duration);
@@ -209,7 +214,7 @@ void main() {
     final state = container.read(passViewModelProvider);
     await tester.tap(find.text('패스 3'));
     await tester.tap(find.text('맞혔어요'));
-    await tester.tap(find.text('한 잔 마시고 패스 추가'));
+    await tester.tap(find.text('한 잔 마시고 패스 추가 🍺'));
     await tester.pump();
     expect(container.read(passViewModelProvider), same(state));
   });
