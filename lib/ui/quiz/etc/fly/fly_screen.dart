@@ -72,41 +72,25 @@ class _FlyScreenState extends ConsumerState<FlyScreen>
 
     final compact = MediaQuery.sizeOf(context).height < 640;
     final title = revealed
-        ? '총 ${question.flyCount}마리'
+        ? '${question.flyCount} 마리'
         : expired
         ? '시간 종료'
-        : '파리를 세어 보세요';
-    final hint = revealed
-        ? '위에서 아래 순서'
-        : expired
-        ? '정답을 확인해 보세요.'
-        : '몇 마리인지 말한 뒤 정답을 확인하세요.';
+        : '몇 마리?';
     final scaler = MediaQuery.textScalerOf(context);
     final titleSize = compact ? 23.0 : 27.0;
 
     // 공개 전후 글자 폭이 달라져도 놀이 영역의 높이와 원점은 같다.
-    Widget line(String text, TextStyle style) => SizedBox(
-      height:
-          math.min(
-            scaler.scale(style.fontSize!),
-            style.fontSize! * 1.6,
-          ) *
-          1.35,
-      child: FittedBox(
-        alignment: Alignment.centerLeft,
-        fit: BoxFit.scaleDown,
-        child: Text(text, style: style),
-      ),
-    );
-
-    final heading = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          liveRegion: revealed || expired,
-          child: line(
+    final heading = Semantics(
+      liveRegion: revealed || expired,
+      child: SizedBox(
+        height:
+            math.min(scaler.scale(titleSize), titleSize * 1.6) * 1.35,
+        child: FittedBox(
+          alignment: Alignment.centerLeft,
+          fit: BoxFit.scaleDown,
+          child: Text(
             title,
-            theme.typo.quizTitle.copyWith(
+            style: theme.typo.quizTitle.copyWith(
               fontSize: titleSize,
               color: revealed || expired
                   ? theme.color.primary
@@ -114,9 +98,7 @@ class _FlyScreenState extends ConsumerState<FlyScreen>
             ),
           ),
         ),
-        const SizedBox(height: 6),
-        line(hint, theme.typo.quizSubtitle.copyWith(fontSize: 15)),
-      ],
+      ),
     );
     final board = DecoratedBox(
       decoration: BoxDecoration(
