@@ -6,6 +6,7 @@ import 'package:quiz_monster/data/models/public_good.dart';
 import 'package:quiz_monster/ui/common/layout/setting_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/quiz_topic_icon.dart';
 import 'package:quiz_monster/ui/quiz_settings/player/widgets/count_selector.dart';
+import 'package:quiz_monster/ui/quiz_settings/player/widgets/public_good_examples_sheet.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/quiz_start_button.dart';
 
 class PublicGoodSettingsScreen extends ConsumerStatefulWidget {
@@ -63,6 +64,27 @@ class _PublicGoodSettingsScreenState
         .start(publicGood: settings, onContinue: onContinue);
   }
 
+  Future<void> _showExamples() async {
+    if (_starting || ModalRoute.isCurrentOf(context) != true) return;
+    FocusScope.of(context).unfocus();
+    final example = await showModalBottomSheet<PublicGoodSettings>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      backgroundColor: ref.read(themeServiceProvider).color.canvas,
+      builder: (_) =>
+          PublicGoodExamplesSheet(topic: _topic.text.trim()),
+    );
+    if (!mounted || example == null || _starting) return;
+    setState(() {
+      _topic.text = example.topic;
+      _common.text = example.common;
+      _personal.text = example.personal;
+      _penalty.text = example.penalty;
+      _submitted = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = ref.watch(themeServiceProvider);
@@ -90,6 +112,18 @@ class _PublicGoodSettingsScreenState
             runSpacing: 4,
             children: [
               Text(label, style: theme.typo.quizTitle),
+              if (controller == _topic)
+                TextButton(
+                  onPressed: _showExamples,
+                  style: TextButton.styleFrom(
+                    foregroundColor: colors.primary,
+                    textStyle: theme.typo.quizTitle.copyWith(
+                      fontSize: 14,
+                    ),
+                    padding: EdgeInsets.zero,
+                  ),
+                  child: const Text('예시 보기'),
+                ),
               if (condition != null)
                 Text(
                   condition,
@@ -99,7 +133,7 @@ class _PublicGoodSettingsScreenState
                 ),
             ],
           ),
-          const SizedBox(height: 8),
+          if (controller != _topic) const SizedBox(height: 8),
           TextField(
             controller: controller,
             maxLength: controller == _topic ? 32 : 48,

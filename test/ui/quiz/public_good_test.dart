@@ -250,6 +250,48 @@ void main() {
       expect(find.text('결과와 무관하게 개인 선택자만 적용'), findsOneWidget);
       expect(find.text('기부금 면제'), findsOneWidget);
       expect(find.text('술 한 잔'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, '내 주제');
+      await tap('예시 보기');
+      expect(find.text('주제 예시'), findsOneWidget);
+      expect(find.text('단체 사진'), findsNothing);
+      for (final (topic, penalty) in [
+        ('야식비', '포장해 오거나 배달 받으러 나가기'),
+        ('아이스크림', '남은 아이스크림 중에서 고르기'),
+        ('바비큐', '상차림'),
+        ('노래방', '댄스 담당'),
+      ]) {
+        await tap(topic);
+        expect(find.text(penalty), findsOneWidget);
+      }
+      await tap('뒷정리');
+      expect(find.text('함께 청소하고 설거지하기'), findsOneWidget);
+      await tester.tap(find.byTooltip('닫기'));
+      await tester.pumpAndSettle();
+      expect(find.text('내 주제'), findsOneWidget);
+      expect(find.text('술 한 잔'), findsOneWidget);
+
+      await tap('예시 보기');
+      await tap('뒷정리');
+      await tap('이 예시 사용');
+      expect(
+        tester
+            .widgetList<TextField>(find.byType(TextField))
+            .map((field) => field.controller!.text),
+        ['뒷정리', '함께 청소하고 설거지하기', '청소 및 설거지 면제', '쓰레기 버리고 오기(음쓰 포함)'],
+      );
+      if (wide) {
+        expect(find.text('4'), findsOneWidget);
+        expect(
+          tester.widget<Switch>(find.byType(Switch)).value,
+          isFalse,
+        );
+      }
+      await tap('예시 보기');
+      expect(find.text('함께 청소하고 설거지하기'), findsNWidgets(2));
+      await tap('편의점빵');
+      await tap('이 예시 사용');
+      expect(find.text('편의점빵'), findsOneWidget);
+      expect(stats.ids, isEmpty);
       await tester.enterText(
         find.byType(TextField).last,
         wide ? '    ' : '  뒷정리  ',
