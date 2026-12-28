@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quiz_monster/data/models/pagination_state.dart';
@@ -23,6 +24,16 @@ class _RetryQuizViewModel extends QuizViewModel {
 
 void main() {
   testWidgets('목록 오류와 재시도 중에도 홈 헤더와 바로가기를 이용할 수 있다', (tester) async {
+    const toast = MethodChannel('PonnamKarthik/fluttertoast');
+    final messages = <String>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(toast, (call) async {
+      messages.add((call.arguments as Map)['msg'] as String);
+      return true;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(toast, null),
+    );
     final viewModel = _RetryQuizViewModel();
     var taps = 0;
     await tester.pumpWidget(
@@ -51,11 +62,17 @@ void main() {
     await tester.tap(find.text('주사위'));
     await tester.tap(find.byTooltip('찜한 퀴즈'));
     await tester.pump();
-    expect(find.textContaining('다시 불러온 뒤'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(messages.single, contains('연결을 확인'));
     await tester.tap(find.text('다시 시도'));
     await tester.pump();
 
     expect(viewModel.retries, 1);
+    await tester.tap(find.byTooltip('찜한 퀴즈'));
+    await tester.pump();
+    expect(messages, hasLength(2));
+    expect(messages.last, contains('불러오는 중'));
+    expect(find.byType(SnackBar), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(find.byTooltip('환경설정'), findsOneWidget);
     await tester.tap(find.text('주사위'));

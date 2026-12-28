@@ -6,6 +6,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
+import 'package:quiz_monster/core/utils/data_utils.dart';
 import 'package:quiz_monster/data/models/quiz_model.dart';
 import 'package:quiz_monster/ui/settings/settings_screen.dart';
 import 'package:quiz_monster/ui/wishlist/wishlist_screen.dart';
@@ -98,17 +99,11 @@ class QuizAppBar extends ConsumerWidget {
 
   void _openWishlist(BuildContext context) {
     if (items == null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              loadFailed
-                  ? '퀴즈 목록을 다시 불러온 뒤 찜을 확인해 주세요.'
-                  : '퀴즈 목록을 불러오고 있어요.',
-            ),
-          ),
-        );
+      DataUtils.showToast(
+        msg: loadFailed
+            ? '퀴즈 목록을 불러오지 못했습니다. 연결을 확인해 주세요.'
+            : '퀴즈 목록을 불러오는 중입니다.',
+      );
       return;
     }
     context.pushNamed(WishlistScreen.routeName, extra: items);
