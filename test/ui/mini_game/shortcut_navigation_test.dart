@@ -136,7 +136,8 @@ void main() {
             );
             await tester.pump();
           }
-          await tester.tap(find.text('완료'));
+          expect(find.text('완료'), findsNothing);
+          await tester.binding.handlePopRoute();
           await _transition(tester);
         }
         expect(stats.miniGames.map((game) => game.name), plays);

@@ -422,7 +422,12 @@ void main() {
               );
             }
           }
-          if (size == phone || screen is BallDrawScreen) {
+          if (size == phone) {
+            expect(find.text('완료'), findsNothing);
+            await tester.tapAt(tester.getCenter(board(screen)));
+            await check();
+            expect(find.byType(BottomSheet), findsNothing);
+          } else if (screen is BallDrawScreen) {
             await tester.tap(find.text('완료'));
             await check();
           }

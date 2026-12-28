@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
-import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
 import 'package:quiz_monster/ui/mini_game/draw/view_model/draw_state.dart';
 import 'package:quiz_monster/ui/mini_game/draw/view_model/draw_view_model.dart';
 import 'package:quiz_monster/ui/mini_game/draw/widgets/wheel_weight_editor.dart';
@@ -20,7 +19,7 @@ double drawSheetHeight(
   if (weights) {
     return math.min(
       height * .58,
-      math.max(238.0, 140.0 + 52 * count),
+      math.max(214.0, 124.0 + 52 * count),
     );
   }
   final keyboard = MediaQuery.viewInsetsOf(context).bottom;
@@ -30,7 +29,11 @@ double drawSheetHeight(
       ? math.min(visible * .55, visible - 320)
       : visible * .55;
   return math.min(
-    count <= 2 ? 250.0 : 328.0,
+    count == 0
+        ? drawEditorMinHeight
+        : count <= 2
+        ? 234.0
+        : 312.0,
     math.max(drawEditorMinHeight, available),
   );
 }
@@ -179,7 +182,30 @@ class _DrawEditorSheetState extends ConsumerState<DrawEditorSheet> {
     final keys = _rowKeys;
     final count = state.entries.length;
     final weights = keys != null;
-    final inline = widget.inlineAction != null;
+    final action = widget.inlineAction;
+    final inline = action != null;
+    final reset = TextButton(
+      style: TextButton.styleFrom(
+        foregroundColor: inline ? colors.ink : colors.subtext,
+        disabledForegroundColor: colors.inactive,
+        backgroundColor: inline ? colors.mutedSurface : null,
+        minimumSize: Size(0, inline ? theme.layout.buttonHeight : 44),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(
+            theme.layout.buttonRadius,
+          ),
+        ),
+        textStyle: theme.typo.quizTitle.copyWith(
+          fontSize: inline ? 15 : 14,
+        ),
+      ),
+      onPressed: !weights
+          ? () => _remove(null)
+          : state.multipliers.any((v) => v != 1)
+          ? () => _adjust(List.filled(count, 1))
+          : null,
+      child: Text(weights ? '모두 ×1' : '전체 지우기'),
+    );
     return SafeArea(
       top: false,
       child: Padding(
@@ -202,6 +228,18 @@ class _DrawEditorSheetState extends ConsumerState<DrawEditorSheet> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (!inline)
+                  Center(
+                    child: Container(
+                      width: 32,
+                      height: 4,
+                      margin: const EdgeInsets.symmetric(vertical: 4),
+                      decoration: BoxDecoration(
+                        color: colors.divider,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
                 if (widget.game == DrawGame.wheel)
                   _EditorTabs(
                     weights: weights,
@@ -230,49 +268,22 @@ class _DrawEditorSheetState extends ConsumerState<DrawEditorSheet> {
                         )
                       : _input(state.entries),
                 ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    if (count > 0) ...[
-                      Expanded(
-                        child: TextButton(
-                          style: TextButton.styleFrom(
-                            foregroundColor: colors.ink,
-                            disabledForegroundColor: colors.inactive,
-                            backgroundColor: colors.mutedSurface,
-                            minimumSize: Size(
-                              0,
-                              theme.layout.buttonHeight,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(
-                                theme.layout.buttonRadius,
-                              ),
-                            ),
-                            textStyle: theme.typo.quizTitle.copyWith(
-                              fontSize: 15,
-                            ),
-                          ),
-                          onPressed: !weights
-                              ? () => _remove(null)
-                              : state.multipliers.any((v) => v != 1)
-                              ? () => _adjust(List.filled(count, 1))
-                              : null,
-                          child: Text(weights ? '모두 ×1' : '전체 지우기'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
+                if (action != null) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      if (count > 0) ...[
+                        Expanded(child: reset),
+                        const SizedBox(width: 10),
+                      ],
+                      Expanded(child: action),
                     ],
-                    Expanded(
-                      child:
-                          widget.inlineAction ??
-                          PrimaryButton(
-                            label: '완료',
-                            onPressed: () => Navigator.pop(context),
-                          ),
-                    ),
-                  ],
-                ),
+                  ),
+                ] else if (count > 0)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: reset,
+                  ),
               ],
             ),
           ),
