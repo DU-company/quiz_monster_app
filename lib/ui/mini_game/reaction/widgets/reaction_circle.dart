@@ -4,9 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
-import 'package:quiz_monster/ui/quiz/etc/measurement/measurement_layout.dart';
-import 'package:quiz_monster/ui/quiz/etc/reaction/view_model/reaction_measurement.dart';
-import 'package:quiz_monster/ui/quiz/etc/reaction/view_model/reaction_state.dart';
+import 'package:quiz_monster/ui/mini_game/measurement/measurement_layout.dart';
+import 'package:quiz_monster/ui/mini_game/reaction/view_model/reaction_measurement.dart';
+import 'package:quiz_monster/ui/mini_game/reaction/view_model/reaction_state.dart';
 
 class ReactionCircle extends StatelessWidget {
   const ReactionCircle({
@@ -14,14 +14,30 @@ class ReactionCircle extends StatelessWidget {
     required this.state,
     required this.onDown,
     required this.onNext,
+    required this.onReplay,
   });
 
   final ReactionState state;
   final ValueChanged<int> onDown;
   final VoidCallback onNext;
+  final VoidCallback onReplay;
 
   @override
   Widget build(BuildContext context) {
+    final values = state.resultList
+        .map((value) => value.toString())
+        .toList();
+    if (state.isComplete) {
+      return MeasurementLayout.result(
+        title: '평균 반응속도',
+        hint: '최고 기록 ${state.bestMs} ms',
+        score: '${state.averageMs}',
+        values: values,
+        unit: 'ms',
+        bestIndex: state.resultList.indexOf(state.bestMs!),
+        onReplay: onReplay,
+      );
+    }
     final phase = state.phase;
     final recorded = phase == ReactionPhase.recorded;
     final (title, hint, label, action) = switch (phase) {
@@ -91,9 +107,7 @@ class ReactionCircle extends StatelessWidget {
         label: action,
         onPressed: recorded || state.canRetry ? onNext : null,
       ),
-      values: state.resultList
-          .map((value) => value.toString())
-          .toList(),
+      values: values,
       unit: 'ms',
       rounds: ReactionMeasurement.rounds,
     );

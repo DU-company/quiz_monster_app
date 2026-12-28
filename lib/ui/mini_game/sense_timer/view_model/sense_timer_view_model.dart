@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
-import 'package:quiz_monster/ui/quiz/etc/sense_timer/view_model/sense_timer_state.dart';
+import 'package:quiz_monster/core/provider/quiz_start_statistics_provider.dart';
+import 'package:quiz_monster/data/models/mini_game_key.dart';
+import 'package:quiz_monster/ui/mini_game/sense_timer/view_model/sense_timer_state.dart';
 import 'package:quiz_monster/ui/quiz/timing/game_clock.dart';
 
 final senseTimerViewModelProvider = NotifierProvider.autoDispose(
@@ -16,14 +17,17 @@ class SenseTimerViewModel extends Notifier<SenseTimerState> {
   @override
   SenseTimerState build() {
     ref.onDispose(_watch.stop);
-    return _initial();
+    return const SenseTimerState(target: Duration(seconds: 5));
   }
 
-  SenseTimerState _initial() => SenseTimerState(
-    target:
-        ref.read(quizRoundProvider)?.duration ??
-        const Duration(seconds: 5),
-  );
+  void setTarget(Duration target) {
+    if (state.phase != SenseTimerPhase.ready ||
+        target < const Duration(seconds: 3) ||
+        target > const Duration(seconds: 30)) {
+      return;
+    }
+    state = SenseTimerState(target: target);
+  }
 
   Duration get elapsed => _watch.elapsed;
 
@@ -70,6 +74,11 @@ class SenseTimerViewModel extends Notifier<SenseTimerState> {
         records: state.records,
         phase: SenseTimerPhase.measuring,
       );
+      if (displayed.phase == SenseTimerPhase.ready) {
+        ref
+            .read(quizStartStatisticsProvider.notifier)
+            .recordMiniGameStart(MiniGameKey.senseTimer);
+      }
       return;
     }
 
@@ -93,6 +102,8 @@ class SenseTimerViewModel extends Notifier<SenseTimerState> {
   }
 
   void resetScreen() {
-    if (state.isComplete) state = _initial();
+    if (state.isComplete) {
+      state = SenseTimerState(target: state.target);
+    }
   }
 }

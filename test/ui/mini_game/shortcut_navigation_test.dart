@@ -64,7 +64,7 @@ void main() {
     ('실패', PaginationError(message: '목록 오류')),
     ('성공', PaginationSuccess(items: [quiz(1)])),
   ]) {
-    testWidgets('목록 $label 중에도 다섯 게임을 바로 실행하고 퀴즈·광고 시작 없이 복귀한다', (
+    testWidgets('목록 $label 중에도 일곱 게임을 바로 실행하고 퀴즈·광고 시작 없이 복귀한다', (
       tester,
     ) async {
       tester.view.devicePixelRatio = 1;
@@ -233,6 +233,27 @@ void main() {
         'balls',
         'wake',
       ]);
+      for (final (label, key) in [
+        ('반응속도', 'reaction'),
+        ('감각 타이머', 'sense_timer'),
+      ]) {
+        await tester.tap(find.text(label));
+        await _transition(tester);
+        expect(find.text('1/5 회'), findsOneWidget);
+        if (key == 'sense_timer') {
+          expect(stats.miniGames.last.rpcKey, 'reaction');
+          await tester.tap(find.text('시작'));
+          await tester.pump();
+        }
+        expect(stats.miniGames.last.rpcKey, key);
+        expect(container.read(quizRoundProvider), isNull);
+        await tester.tap(find.byTooltip('뒤로 가기'));
+        await tester.pump();
+        await tester.tap(find.text('종료하기'));
+        await _transition(tester);
+        expect(find.text(label).hitTestable(), findsOneWidget);
+        expect(container.read(selectedQuizProvider), same(selected));
+      }
       expect(stats.ids, isEmpty);
       expect(ad.starts, 0);
       expect(container.read(adCountProvider), 0);

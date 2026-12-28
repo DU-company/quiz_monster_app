@@ -1,4 +1,4 @@
-import 'package:quiz_monster/ui/quiz/etc/reaction/view_model/reaction_measurement.dart';
+import 'package:quiz_monster/ui/mini_game/reaction/view_model/reaction_measurement.dart';
 
 /// 화면에는 반올림한 값만 전달하고 원본 기록은 측정기가 보관한다.
 class ReactionState {

@@ -32,7 +32,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
   @override
   Widget build(BuildContext context) {
     final result = _snapshot;
-    final missing = result == null || result.round.type.isMeasurement;
+    final missing = result == null;
     final theme = ref.watch(themeServiceProvider);
     return GameExitScope.result(
       canOpen: _canClose,

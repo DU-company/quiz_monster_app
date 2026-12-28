@@ -54,14 +54,6 @@ CountdownGuide? guideFor(QuizRound round, int? itemCount) {
         settings: '참가자 $players명   ·   라이어 $liars명',
         tip: '자기 차례에만 화면 확인',
       );
-    case QuizType.senseTimer:
-      if (time.isEmpty) return null;
-      return (
-        settings: '목표 $time   ·   측정 5회',
-        tip: '첫 1초를 보고 목표 시간에 멈추기',
-      );
-    case QuizType.reaction:
-      return (settings: '유효 측정 5회', tip: '초록색으로 바뀌는 순간 누르기');
     case QuizType.fly:
       if (time.isEmpty) return null;
       return (

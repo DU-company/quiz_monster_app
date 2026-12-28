@@ -15,8 +15,6 @@ import 'package:quiz_monster/ui/quiz/detail/view_model/quiz_detail_view_model.da
 import 'package:quiz_monster/ui/quiz/detail/widgets/playable_frame.dart';
 import 'package:quiz_monster/ui/quiz/detail/widgets/quiz_detail_success_view.dart';
 import 'package:quiz_monster/ui/quiz/etc/liar/liar_screen.dart';
-import 'package:quiz_monster/ui/quiz/etc/reaction/reaction_rate_screen.dart';
-import 'package:quiz_monster/ui/quiz/etc/sense_timer/sense_timer_screen.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/set_time_view_model.dart';
 
 class QuizDetailScreen extends ConsumerWidget {
@@ -45,9 +43,7 @@ class QuizDetailScreen extends ConsumerWidget {
             ? ref.watch(themeServiceProvider).color.canvas
             : null,
         needPadding: switch (type) {
-          QuizType.liar ||
-          QuizType.reaction ||
-          QuizType.senseTimer => false,
+          QuizType.liar => false,
           // 가로 파리 세기는 SplitLayout에서 양쪽 패널의 여백을 함께 적용한다.
           QuizType.fly => !context.isTabletLandscape,
           _ => true,
@@ -98,13 +94,6 @@ class QuizDetailScreen extends ConsumerWidget {
       );
     }
 
-    // 반응속도 게임은 별도의 앱바가 필요 & 다른 게임들과 화면 분리가 필요
-    if (state.quiz.type == QuizType.reaction) {
-      return ReactionRateScreen();
-    }
-    if (type == QuizType.senseTimer) {
-      return const SenseTimerScreen();
-    }
     return QuizDetailSuccessView(
       key: type == QuizType.image
           ? ValueKey((

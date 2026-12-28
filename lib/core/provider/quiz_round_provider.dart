@@ -19,8 +19,6 @@ typedef QuizRound = ({
   int? liars,
 });
 
-const senseTimerMaxSeconds = 30;
-
 extension RoundSettings on QuizRound {
   bool get hasSettings {
     final timed = (duration?.inSeconds ?? 0) >= 3;
@@ -36,11 +34,6 @@ extension RoundSettings on QuizRound {
             liars != null &&
             liars! >= 1 &&
             liars! < players!,
-      QuizType.reaction => true,
-      QuizType.senseTimer =>
-        timed &&
-            duration! <=
-                const Duration(seconds: senseTimerMaxSeconds),
     };
   }
 }
@@ -270,7 +263,6 @@ class QuizRoundController extends Notifier<QuizRound?> {
         pass != null && pass.finished && pass.itemCount > 0,
       QuizType.liar =>
         liarIndices?.length == round.liars && word != null,
-      QuizType.reaction || QuizType.senseTimer => true,
       QuizType.fly => false,
     };
     if (!valid) return false;

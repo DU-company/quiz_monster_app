@@ -36,12 +36,18 @@ class MiniGameShortcuts extends ConsumerStatefulWidget {
 class _MiniGameShortcutsState
     extends ConsumerState<MiniGameShortcuts> {
   int get _columns => widget.sidebar ? 2 : 4;
-  int get _rows =>
-      widget.sidebar ? (widget.items.length > 4 ? 3 : 2) : 1;
+  int get _rows => widget.sidebar
+      ? (widget.items.length / _columns).ceil().clamp(2, 4)
+      : 1;
   int get _capacity => _columns * _rows;
   static const _gap = 10.0;
-  double get _tileHeight =>
-      widget.sidebar ? (_rows == 2 ? 118 : 82) : 69;
+  double get _tileHeight => widget.sidebar
+      ? switch (_rows) {
+          2 => 118,
+          3 => 82,
+          _ => 62,
+        }
+      : 69;
   static const _labelGap = 9.0;
 
   final _controller = PageController(keepPage: false);

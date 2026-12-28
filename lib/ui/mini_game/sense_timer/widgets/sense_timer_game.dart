@@ -4,9 +4,10 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
-import 'package:quiz_monster/ui/quiz/etc/measurement/measurement_layout.dart';
-import 'package:quiz_monster/ui/quiz/etc/sense_timer/view_model/sense_timer_state.dart';
-import 'package:quiz_monster/ui/quiz/etc/sense_timer/view_model/sense_timer_view_model.dart';
+import 'package:quiz_monster/ui/mini_game/measurement/measurement_layout.dart';
+import 'package:quiz_monster/ui/mini_game/sense_timer/view_model/sense_timer_state.dart';
+import 'package:quiz_monster/ui/mini_game/sense_timer/view_model/sense_timer_view_model.dart';
+import 'package:quiz_monster/ui/quiz_settings/time/widgets/time_picker.dart';
 
 class SenseTimerGame extends ConsumerWidget {
   const SenseTimerGame({
@@ -20,6 +21,18 @@ class SenseTimerGame extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (state.isComplete) {
+      return MeasurementLayout.result(
+        title: '최고 기록',
+        hint:
+            '목표 시간 ${state.target.inSeconds}초 · 평균 오차 ${state.averageError}초',
+        score: state.labels[state.bestIndex],
+        values: state.labels,
+        unit: '초',
+        bestIndex: state.bestIndex,
+        onReplay: vm.resetScreen,
+      );
+    }
     final theme = ref.watch(themeServiceProvider);
     final colors = theme.color;
     final compact = MediaQuery.sizeOf(context).height < 700;
@@ -93,26 +106,36 @@ class SenseTimerGame extends ConsumerWidget {
       values: state.labels,
       unit: '초',
       rounds: SenseTimerState.rounds,
-      pad: control(
-        state.phase == SenseTimerPhase.recorded
-            ? '이번 기록 $value초, $action'
-            : action,
-        Container(
-          key: const Key('sense-timer-pad'),
-          height: compact ? 112 : 180,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: state.measuring ? colors.ink : colors.mutedSurface,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: state.measuring
-                ? _FirstSecond(vm: vm, readout: readout)
-                : readout(value),
-          ),
-        ),
-      ),
+      pad: state.phase == SenseTimerPhase.ready
+          ? Center(
+              child: TimePicker(
+                mode: TimeMode.target,
+                duration: state.target,
+                onChanged: vm.setTarget,
+              ),
+            )
+          : control(
+              state.phase == SenseTimerPhase.recorded
+                  ? '이번 기록 $value초, $action'
+                  : action,
+              Container(
+                key: const Key('sense-timer-pad'),
+                height: compact ? 112 : 180,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: state.measuring
+                      ? colors.ink
+                      : colors.mutedSurface,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: state.measuring
+                      ? _FirstSecond(vm: vm, readout: readout)
+                      : readout(value),
+                ),
+              ),
+            ),
       button: control(
         action,
         PrimaryButton(label: action, keepColorsWhenDisabled: true),

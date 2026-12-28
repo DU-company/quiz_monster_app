@@ -132,17 +132,17 @@ void main() {
     expect(item(), 'item-0');
   });
 
-  test('반응속도 재시작은 기존 상세 화면을 로딩 상태로 되돌리지 않는다', () async {
+  test('파리 세기 재시작은 기존 상세 화면을 로딩 상태로 되돌리지 않는다', () async {
     container.read(selectedQuizProvider.notifier).state = quiz(
       1,
-      QuizType.reaction,
+      QuizType.fly,
     );
-    rounds.begin(1, type: QuizType.reaction);
+    rounds.begin(1, type: QuizType.fly);
     container.listen(details, (_, _) {});
     await flush();
     final initial = container.read(details);
     expect(initial, isA<QuizDetailSuccess>());
-    rounds.begin(2, type: QuizType.reaction);
+    rounds.begin(2, type: QuizType.fly);
     expect(container.read(details), same(initial));
     expect(source.levels, isEmpty);
   });

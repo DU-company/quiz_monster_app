@@ -1100,24 +1100,22 @@ void main() {
     expect(warnings, 2);
   });
 
-  for (final type in [QuizType.fly, QuizType.reaction]) {
-    testWidgets('$type 가로 전환 시 오른쪽 버튼의 바깥 여백은 한 번만 적용한다', (
-      tester,
-    ) async {
-      await mount(tester, type: type, count: 0);
-      const size = Size(1133, 744);
-      const insets = FakeViewPadding(top: 24, bottom: 20);
-      tester.view.physicalSize = size;
-      tester.view.padding = insets;
-      tester.view.viewPadding = insets;
-      await tester.pump();
-      final gap = app.read(themeServiceProvider).layout.pagePadding;
-      final rect = tester.getRect(find.byType(PrimaryButton));
-      expect(rect.right, closeTo(size.width - gap, .5));
-      expect(
-        rect.bottom,
-        closeTo(size.height - insets.bottom - gap, .5),
-      );
-    });
-  }
+  testWidgets('파리 세기 가로 전환 시 오른쪽 버튼의 바깥 여백은 한 번만 적용한다', (
+    tester,
+  ) async {
+    await mount(tester, type: QuizType.fly, count: 0);
+    const size = Size(1133, 744);
+    const insets = FakeViewPadding(top: 24, bottom: 20);
+    tester.view.physicalSize = size;
+    tester.view.padding = insets;
+    tester.view.viewPadding = insets;
+    await tester.pump();
+    final gap = app.read(themeServiceProvider).layout.pagePadding;
+    final rect = tester.getRect(find.byType(PrimaryButton));
+    expect(rect.right, closeTo(size.width - gap, .5));
+    expect(
+      rect.bottom,
+      closeTo(size.height - insets.bottom - gap, .5),
+    );
+  });
 }

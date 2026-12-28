@@ -20,7 +20,6 @@ class SetTimeScreen extends ConsumerWidget {
     final selectedQuiz = ref.watch(selectedQuizProvider);
     final mode = switch (selectedQuiz?.type) {
       QuizType.pass => TimeMode.total,
-      QuizType.senseTimer => TimeMode.target,
       _ => TimeMode.perQuestion,
     };
     final timeState = ref.watch(timeViewModelProvider);

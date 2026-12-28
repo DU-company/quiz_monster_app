@@ -168,7 +168,7 @@ class _TimeCountScreenState extends ConsumerState<TimeCountScreen>
 
     ref.watch(countdownBeepProvider);
     // 짧은 제한 시간에서도 첫 문제 전에 경고음을 준비한다.
-    if (round.duration != null && !round.type.isMeasurement) {
+    if (round.duration != null) {
       ref.watch(warningSoundProvider);
     }
     ref.watch(timeViewModelProvider);

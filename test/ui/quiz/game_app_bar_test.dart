@@ -4,7 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quiz_monster/core/theme/responsive/light_theme.dart';
 import 'package:quiz_monster/ui/quiz/detail/widgets/detail_app_bar.dart';
-import 'package:quiz_monster/ui/quiz/etc/measurement/measurement_app_bar.dart';
+import 'package:quiz_monster/ui/mini_game/measurement/measurement_app_bar.dart';
 import 'package:quiz_monster/ui/quiz/result/result_summary.dart';
 
 void main() {

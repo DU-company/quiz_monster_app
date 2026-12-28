@@ -49,9 +49,7 @@ QuizModel quizFor(
     'title': '서버 제목 $id',
     'subTitle': '부제',
     'desc': '설명',
-    'game_type': type == QuizType.senseTimer
-        ? 'sense_timer'
-        : type.name,
+    'game_type': type.name,
     'quiz_group': group.name,
   }),
 );
@@ -449,6 +447,11 @@ void main() {
             QuizEntity.fromJson({...fields, 'game_type': 'reaction'}),
             QuizEntity.fromJson({
               ...fields,
+              'id': 80,
+              'game_type': 'fly',
+            }),
+            QuizEntity.fromJson({
+              ...fields,
               'id': 777,
               'game_type': 'sense_timer',
             }),
@@ -460,10 +463,7 @@ void main() {
           ],
         ),
       ).getQuiz();
-      expect(games.items.map((item) => item.type), [
-        QuizType.reaction,
-        QuizType.senseTimer,
-      ]);
+      expect(games.items.map((item) => item.type), [QuizType.fly]);
       expect(
         games.items.map((item) => item.group),
         everyElement(QuizGroup.other),
@@ -512,11 +512,7 @@ void main() {
     });
 
     test('로컬 게임은 문항 RPC를 호출하지 않는다', () async {
-      for (final (id, type) in [
-        (80, QuizType.fly),
-        (100, QuizType.reaction),
-        (777, QuizType.senseTimer),
-      ]) {
+      for (final (id, type) in [(80, QuizType.fly)]) {
         final source = FakeQuizDataSource([entity()]);
         final result = await QuizRepository(source).getQuizDetails(
           quiz: quizFor(id, type),

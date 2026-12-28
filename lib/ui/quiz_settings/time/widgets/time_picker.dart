@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/ui/quiz_settings/widgets/setting_stepper.dart';
 
@@ -15,7 +14,7 @@ enum TimeMode {
     3: '3초',
     5: '5초',
     10: '10초',
-  }, maximum: senseTimerMaxSeconds);
+  }, maximum: 30);
 
   const TimeMode(
     this.title,
@@ -53,10 +52,12 @@ class TimePicker extends ConsumerWidget {
     void select(int value) => onChanged(Duration(seconds: value));
 
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox(
-          height: MediaQuery.sizeOf(context).height < 680 ? 8 : 70,
-        ),
+        if (mode != TimeMode.target)
+          SizedBox(
+            height: MediaQuery.sizeOf(context).height < 680 ? 8 : 70,
+          ),
         SettingStepper(
           label: mode.label,
           semanticValue:
@@ -74,7 +75,7 @@ class TimePicker extends ConsumerWidget {
           step: mode.step,
           onChanged: select,
         ),
-        const SizedBox(height: 32),
+        SizedBox(height: mode == TimeMode.target ? 16 : 32),
         PresetSelector(
           options: mode.options,
           value: duration.inSeconds,

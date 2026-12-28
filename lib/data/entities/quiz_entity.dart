@@ -2,19 +2,15 @@ import 'package:json_annotation/json_annotation.dart';
 
 part 'quiz_entity.g.dart';
 
+// 구버전용 reaction, sense_timer 행은 미지원 유형과 함께 목록에서 제외한다.
 enum QuizType {
   image,
   question,
   pass,
   liar,
-  fly,
-  reaction,
-  @JsonValue('sense_timer')
-  senseTimer;
+  fly;
 
-  bool get isMeasurement => this == reaction || this == senseTimer;
-
-  bool get usesLocalContent => this == fly || isMeasurement;
+  bool get usesLocalContent => this == fly;
 }
 
 enum QuizGroup { guess, liar, continuation, charades, speed, other }

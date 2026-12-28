@@ -57,10 +57,10 @@ class _Home extends QuizViewModel {
       quiz(1),
       const QuizModel(
         id: 2,
-        title: '반응속도',
+        title: '상식 퀴즈',
         subTitle: '',
         desc: '',
-        type: QuizType.reaction,
+        type: QuizType.question,
         group: QuizGroup.other,
       ),
     ],
@@ -334,13 +334,17 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('기타 게임'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('반응속도'));
+    await tester.ensureVisible(find.text('상식 퀴즈'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('반응속도'));
+    await tester.tap(find.text('상식 퀴즈'));
     await tester.pumpAndSettle();
     expect(find.byType(StartQuizDialog), findsOneWidget);
     expect(starts.ids, [1]);
     expect(ad.decisions, [1]);
+    await tester.tap(find.text('게임 설정하기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('다음'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('시작하기'));
     await tester.pump();
     expect(ad.decisions, [1, 2]);

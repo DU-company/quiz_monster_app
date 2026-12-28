@@ -24,14 +24,9 @@ void leaveResult(BuildContext context, WidgetRef ref) {
 }
 
 class ResultActions extends ConsumerStatefulWidget {
-  const ResultActions({
-    super.key,
-    required this.roundId,
-    this.onMeasurementReplay,
-  });
+  const ResultActions({super.key, required this.roundId});
 
   final int? roundId;
-  final VoidCallback? onMeasurementReplay;
 
   @override
   ConsumerState<ResultActions> createState() => _ResultActionsState();
@@ -48,7 +43,7 @@ class _ResultActionsState extends ConsumerState<ResultActions> {
     final id = widget.roundId;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_current) return;
-      // 평균 화면과 별도 결과 경로 모두 첫 프레임 이후 한 번만 기록한다.
+      // 결과 화면의 첫 프레임 이후 한 번만 기록한다.
       ref.read(quizRoundProvider.notifier).resultViewed(id);
     });
   }
@@ -57,9 +52,7 @@ class _ResultActionsState extends ConsumerState<ResultActions> {
     if (_pending || !_current) return;
     final rounds = ref.read(quizRoundProvider.notifier);
     final round = rounds.resultFor(widget.roundId)?.round;
-    if (round == null ||
-        (round.type.isMeasurement &&
-            widget.onMeasurementReplay == null)) {
+    if (round == null) {
       showDialog<void>(
         context: context,
         builder: (dialog) => BaseConfirmDialog(
@@ -85,10 +78,6 @@ class _ResultActionsState extends ConsumerState<ResultActions> {
       liars: round.liars,
       onContinue: () {
         if (!_current) return;
-        if (round.type.isMeasurement) {
-          widget.onMeasurementReplay!();
-          return;
-        }
         ref.read(currentIndexProvider.notifier).state = 0;
         ref.invalidate(showAnswerProvider);
         ref.invalidate(pageControllerProvider);

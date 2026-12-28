@@ -19,9 +19,7 @@ import 'package:quiz_monster/ui/quiz_settings/level/level_provider.dart';
 import 'package:quiz_monster/ui/quiz_settings/level/set_level_screen.dart';
 import 'package:quiz_monster/ui/quiz_settings/pass/set_pass_screen.dart';
 import 'package:quiz_monster/ui/quiz_settings/player/set_player_screen.dart';
-import 'package:quiz_monster/ui/quiz_settings/time/set_time_screen.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/set_time_view_model.dart';
-import 'package:quiz_monster/ui/quiz_settings/time/time_count_screen.dart';
 
 class StartQuizDialog extends ConsumerStatefulWidget {
   final QuizModel model;
@@ -56,7 +54,6 @@ class _StartQuizDialogState extends ConsumerState<StartQuizDialog> {
     final theme = ref.watch(themeServiceProvider);
     final colors = theme.color;
     final supported = model.type != null && model.id > 0;
-    final direct = model.type == QuizType.reaction;
     final compact = MediaQuery.sizeOf(context).height < 650;
     final inset = compact ? 16.0 : 20.0;
     return Dialog(
@@ -135,11 +132,7 @@ class _StartQuizDialogState extends ConsumerState<StartQuizDialog> {
           Padding(
             padding: EdgeInsets.all(inset),
             child: PrimaryButton(
-              label: !supported
-                  ? '확인'
-                  : direct
-                  ? '시작하기'
-                  : '게임 설정하기',
+              label: !supported ? '확인' : '게임 설정하기',
               onPressed: supported
                   ? () => onTapStart(context, ref)
                   : () => context.pop(),
@@ -159,18 +152,6 @@ class _StartQuizDialogState extends ConsumerState<StartQuizDialog> {
     ref.read(levelProvider.notifier).state = null;
     ref.read(currentIndexProvider.notifier).state = 0;
 
-    if (model.type == QuizType.reaction) {
-      rounds.start(
-        onContinue: () {
-          if (!mounted || ModalRoute.of(context)?.isCurrent != true) {
-            return;
-          }
-          context.pop();
-          context.pushNamed(TimeCountScreen.routeName);
-        },
-      );
-      return;
-    }
     if (model.type == QuizType.liar) {
       ref.read(liarCountProvider.notifier).prepareStart();
       context.pop();
@@ -178,11 +159,6 @@ class _StartQuizDialogState extends ConsumerState<StartQuizDialog> {
       return;
     }
     ref.invalidate(timeViewModelProvider);
-    if (model.type == QuizType.senseTimer) {
-      context.pop();
-      context.pushNamed(SetTimeScreen.routeName);
-      return;
-    }
     final pass = model.type == QuizType.pass;
     if (pass) ref.read(passViewModelProvider.notifier).reset();
     context.pop();

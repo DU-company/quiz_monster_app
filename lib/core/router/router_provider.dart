@@ -8,6 +8,8 @@ import 'package:quiz_monster/data/models/quiz_model.dart';
 import 'package:quiz_monster/ui/common/layout/default_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/error_message_widget.dart';
 import 'package:quiz_monster/ui/mini_game/draw/draw_screen.dart';
+import 'package:quiz_monster/ui/mini_game/reaction/reaction_rate_screen.dart';
+import 'package:quiz_monster/ui/mini_game/sense_timer/sense_timer_screen.dart';
 import 'package:quiz_monster/ui/mini_game/throw/throw_screen.dart';
 import 'package:quiz_monster/ui/mini_game/wake/wake_screen.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
@@ -66,6 +68,24 @@ final goRouterProvider = Provider((ref) {
         name: WakeScreen.routeName,
         pageBuilder: (context, state) =>
             buildSlidePage(context, state, child: const WakeScreen()),
+      ),
+      GoRoute(
+        path: '/mini-game/reaction',
+        name: ReactionRateScreen.routeName,
+        pageBuilder: (context, state) => buildSlidePage(
+          context,
+          state,
+          child: const ReactionRateScreen(),
+        ),
+      ),
+      GoRoute(
+        path: '/mini-game/sense-timer',
+        name: SenseTimerScreen.routeName,
+        pageBuilder: (context, state) => buildSlidePage(
+          context,
+          state,
+          child: const SenseTimerScreen(),
+        ),
       ),
       GoRoute(
         path: '/wishlist',

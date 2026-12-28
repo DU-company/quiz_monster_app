@@ -4,9 +4,9 @@ import 'dart:ui'
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quiz_monster/ui/quiz/etc/reaction/reaction_rate_screen.dart';
-import 'package:quiz_monster/ui/quiz/etc/reaction/view_model/reaction_measurement.dart';
-import 'package:quiz_monster/ui/quiz/etc/reaction/view_model/reaction_view_model.dart';
+import 'package:quiz_monster/ui/mini_game/reaction/reaction_rate_screen.dart';
+import 'package:quiz_monster/ui/mini_game/reaction/view_model/reaction_measurement.dart';
+import 'package:quiz_monster/ui/mini_game/reaction/view_model/reaction_view_model.dart';
 
 final _pad = find.byKey(const Key('reaction-pad'));
 final _provider = reactionViewModelProvider;
