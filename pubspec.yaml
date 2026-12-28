@@ -106,6 +106,7 @@ flutter:
     - assets/icons/example-arrow.svg
     - assets/icons/mini/
     - assets/icons/level/
+    - assets/audio/
     - assets/dice_throw.mp3
     - assets/yut_throw.mp3
     - assets/wheel_tick.wav

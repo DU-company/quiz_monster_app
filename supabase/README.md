@@ -154,9 +154,9 @@ flutter test test/data/quiz_statistics_api_test.dart
 
 ## 미니게임 실행 통계
 
-`record_mini_game_start(p_game_key text)`는 실행이 시작되면 `mini_game_start_daily_counts`의 한국 날짜(`stat_date`)와 게임 키(`game_key`)별 `start_count`를 1씩 증가시킨다. 주사위는 `dice`, 윷 던지기는 `yut`, 돌림판은 `wheel`, 추첨볼은 `balls`다. 기존 퀴즈 ID와 집계는 그대로 유지한다.
+`record_mini_game_start(p_game_key text)`는 실행이 시작되면 `mini_game_start_daily_counts`의 한국 날짜(`stat_date`)와 게임 키(`game_key`)별 `start_count`를 1씩 증가시킨다. 주사위는 `dice`, 윷 던지기는 `yut`, 돌림판은 `wheel`, 추첨볼은 `balls`, 퀴몬 깨우기는 `wake`다. 퀴몬 깨우기는 한 판의 첫 유효 버튼 입력만 집계한다. 기존 퀴즈 ID와 집계는 그대로 유지한다.
 
 - 명단 입력, 화면 진입, 진행 중 중복 입력, 초기화, 결과 확인은 제외한다. 앱은 참가자 이름, 결과, 기기 식별자를 전달하지 않는다.
 - 공개 RPC는 anon과 authenticated가 실행할 수 있다. 직접 쓰기는 차단하며 authenticated의 조회는 `is_dashboard_admin()` 정책을 따른다. 서버에서 실제 플레이 여부를 검증하지 않으며, 오프라인이나 요청 실패 시 재전송하지 않으므로 집계값은 이용 추세 확인용이다.
-- `migrations/20261227010000_mini_game_start_recording.sql`을 적용한 뒤 앱을 배포한다. `rollback/mini_game_start_recording.sql`은 RPC만 제거해 누적 데이터를 보존한다.
+- `migrations/20261227010000_mini_game_start_recording.sql`과 `migrations/20261228010000_wake_start_recording.sql`을 차례로 적용한 뒤 앱을 배포한다. `rollback/mini_game_start_recording.sql`은 RPC만 제거해 누적 데이터를 보존한다.
 - `tests/mini_game_start_recording_test.sql`은 격리된 `quiz_statistics_mini_test` DB에서만 실행한다. 테스트용 anon, authenticated 역할을 만들고 `public.is_dashboard_admin()`이 `current_setting('test.admin', true) = 'yes'`를 반환하도록 구성한다.

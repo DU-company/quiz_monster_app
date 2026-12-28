@@ -16,6 +16,7 @@ import 'package:quiz_monster/ui/common/layout/default_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
 import 'package:quiz_monster/ui/mini_game/draw/draw_screen.dart';
 import 'package:quiz_monster/ui/mini_game/throw/throw_screen.dart';
+import 'package:quiz_monster/ui/mini_game/wake/wake_screen.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_view_model.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/mini_game_shortcuts.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/quiz_app_bar.dart';
@@ -78,6 +79,11 @@ class QuizScreen extends ConsumerWidget {
           label: '추첨볼',
           asset: 'assets/icons/mini/balls.svg',
           onTap: () => context.pushNamed(BallDrawScreen.routeName),
+        ),
+        MiniGameShortcut(
+          label: '퀴몬 깨우기',
+          asset: 'assets/icons/mini/wake.svg',
+          onTap: () => context.pushNamed(WakeScreen.routeName),
         ),
       ];
 

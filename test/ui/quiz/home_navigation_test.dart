@@ -16,6 +16,7 @@ import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/data/models/pagination_state.dart';
 import 'package:quiz_monster/data/models/quiz_model.dart';
 import 'package:quiz_monster/ui/ad/monetization_settings_provider.dart';
+import 'package:quiz_monster/ui/mini_game/wake/wake_sound.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_view_model.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/quiz_app_bar.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/quiz_card.dart';
@@ -75,6 +76,10 @@ Future<GoRouter> _pumpHome(
 
   final container = ProviderContainer(
     overrides: [
+      wakeSoundProvider.overrideWithValue((
+        snore: (play: (_) {}, stop: () {}),
+        click: (play: (_) {}, stop: () {}),
+      )),
       quizViewModelProvider.overrideWith(() => _Catalog(items)),
       monetizationSettingsProvider.overrideWithValue(
         const AsyncData({}),
@@ -128,6 +133,25 @@ Future<ByteData> _homePixels(WidgetTester tester) async {
 }
 
 void main() {
+  for (final size in [const Size(320, 640), const Size(1133, 744)]) {
+    testWidgets('홈 미니게임에서 퀴몬 깨우기 진입 및 복귀 $size', (tester) async {
+      final router = await _pumpHome(tester, [
+        _model(1, QuizGroup.guess, '퀴즈'),
+      ], size: size);
+      if (size.width < size.height) {
+        await tester.tap(find.byTooltip('다음 미니게임'));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('퀴몬 깨우기'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(router.state.uri.path, '/mini-game/wake');
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/quiz');
+    });
+  }
+
   testWidgets('태블릿 회전 후에도 카드 보기와 선택한 분류를 유지한다', (tester) async {
     await _pumpHome(tester, [
       for (var i = 1; i <= 8; i++)
@@ -296,10 +320,7 @@ void main() {
     expect(style('화면의 설명 1').fontSize, 14);
     expect(tester.getSize(find.byType(QuizCard).first).height, 96);
     final top = tester.getTopLeft(find.text('QUIZ MONSTER'));
-    await tester.drag(
-      find.byType(CustomScrollView),
-      const Offset(0, -240),
-    );
+    await tester.drag(find.text('퀴즈'), const Offset(0, -240));
     await tester.pumpAndSettle();
     expect(find.text(slogan).hitTestable(), findsNothing);
     expect(
@@ -472,10 +493,7 @@ void main() {
       tester.getTopLeft(find.byKey(const ValueKey(201))).dy,
       tester.getTopLeft(find.byKey(const ValueKey(202))).dy,
     );
-    await tester.drag(
-      find.byType(CustomScrollView),
-      const Offset(0, -420),
-    );
+    await tester.drag(find.text('퀴즈'), const Offset(0, -420));
     await tester.pumpAndSettle();
     double offset() => tester
         .state<ScrollableState>(find.byType(Scrollable).first)
@@ -518,6 +536,11 @@ void main() {
       _model(2, QuizGroup.guess, '수도'),
       _model(3, QuizGroup.guess, '인물'),
     ], scale: 2);
+    // 확대 글씨에서는 미니게임 페이지 아래의 퀴즈 영역으로 먼저 스크롤한다.
+    await tester.drag(find.text('미니게임'), const Offset(0, -200));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byTooltip('카드형으로 보기'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('카드형으로 보기'));
     await tester.pumpAndSettle();
     expect(

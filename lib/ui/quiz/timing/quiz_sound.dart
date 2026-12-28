@@ -36,6 +36,7 @@ class TimedSound {
     this._window, {
     this.leadIn = Duration.zero,
     this.preserveAttack = false,
+    this.loop = false,
   }) {
     _enqueue(_prepare);
   }
@@ -45,13 +46,16 @@ class TimedSound {
   final Duration _window;
   final Duration leadIn;
   final bool preserveAttack;
+  final bool loop;
   Future<void> _queue = Future.value();
   int _generation = 0;
   bool _prepared = false;
   bool _disposed = false;
 
   Future<void> _prepare() async {
-    await _player.setReleaseMode(ReleaseMode.stop);
+    await _player.setReleaseMode(
+      loop ? ReleaseMode.loop : ReleaseMode.stop,
+    );
     await _player.setSourceAsset(_asset);
     _prepared = true;
   }
@@ -71,16 +75,21 @@ class TimedSound {
     final generation = ++_generation;
     final delay = gameStopwatch()..start();
     bool valid() =>
-        generation == _generation && offset + delay.elapsed < _window;
+        generation == _generation &&
+        (loop || offset + delay.elapsed < _window);
     _enqueue(() async {
       if (!valid()) return;
       if (!_prepared) await _prepare();
       if (!valid()) return;
-      await _player.seek(
-        leadIn +
-            offset +
-            (preserveAttack ? Duration.zero : delay.elapsed),
-      );
+      var position =
+          offset + (preserveAttack ? Duration.zero : delay.elapsed);
+      if (loop) {
+        position = Duration(
+          microseconds:
+              position.inMicroseconds % _window.inMicroseconds,
+        );
+      }
+      await _player.seek(leadIn + position);
       if (valid()) await _player.resume();
     });
   }
