@@ -21,10 +21,15 @@ double drawSheetHeight(
       math.max(238.0, 140.0 + 52 * count),
     );
   }
-  final visible = height - MediaQuery.viewInsetsOf(context).bottom;
+  final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+  final visible = height - keyboard;
+  // 키보드가 열리면 앱바·고정 배너 아래에 미리보기 공간을 남긴다.
+  final available = keyboard > 0
+      ? math.min(visible * .55, visible - 320)
+      : visible * .55;
   return math.min(
     count <= 2 ? 250.0 : 328.0,
-    math.max(198.0, visible * .55),
+    math.max(198.0, available),
   );
 }
 

@@ -82,7 +82,10 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: app,
-        child: MaterialApp(home: screen),
+        child: MaterialApp(
+          home: screen,
+          routes: {'/yut': (_) => const YutScreen()},
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -153,6 +156,36 @@ void main() {
       expect(ad.disposals, 1);
     });
 
+    testWidgets('$label 상태바를 반복해서 내려도 같은 배너가 같은 자리에 남는다', (
+      tester,
+    ) async {
+      await mount(tester, screen);
+      final ad = sdk.ads.single..loaded();
+      await tester.pump();
+      final banner = find.byKey(ObjectKey(ad));
+      final element = tester.element(banner);
+      final rect = tester.getRect(banner);
+      for (var i = 0; i < 2; i++) {
+        for (final state in [
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+          final inset = state == AppLifecycleState.inactive
+              ? 48.0
+              : 0.0;
+          tester.view.padding = FakeViewPadding(top: inset);
+          tester.view.viewPadding = FakeViewPadding(top: inset);
+          await tester.pumpAndSettle();
+          expect(tester.element(banner), same(element));
+          expect(tester.getRect(banner), rect);
+        }
+      }
+      expect(sdk.ads, [ad]);
+      expect(ad.loads, 1);
+      expect(ad.disposals, 0);
+    });
+
     testWidgets('$label 가로에서는 왼쪽 게임판 아래에만 배치하고 회전 시 크기를 다시 맞춘다', (
       tester,
     ) async {
@@ -204,29 +237,63 @@ void main() {
     });
   }
 
-  testWidgets('추첨 내역을 열면 배너가 사라지고 늦은 광고 콜백은 무시한다', (tester) async {
+  testWidgets('추첨 내역을 보는 중에 로드된 배너도 같은 게임에서 유지한다', (tester) async {
     await mount(tester, const BallDrawScreen());
     final pending = sdk.ads.single;
     await tester.tap(find.text('공 뽑기'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('추첨 내역 1개'));
     await tester.pumpAndSettle();
-    expect(find.byType(AdaptiveBanner), findsNothing);
-    expect(pending.disposals, 1);
-    pending
-      ..loaded()
-      ..impression()
-      ..paid();
+    pending.loaded();
     await tester.pump();
-    expect(events.map((event) => event['event']), [
-      'ad_load_started',
-    ]);
+    final banner = find.byKey(ObjectKey(pending));
+    final element = tester.element(banner);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.byType(AdaptiveBanner), findsOneWidget);
+    expect(tester.element(banner), same(element));
+    expect(pending.disposals, 0);
+    expect(sdk.ads, [pending]);
     expect(find.text('추첨 내역 1개'), findsOneWidget);
     expect(stats.ids, isEmpty);
   });
+
+  for (final loaded in [true, false]) {
+    testWidgets('주사위 → 윷 → 주사위 전환마다 광고를 새로 요청한다 (최초 로드 완료 $loaded)', (
+      tester,
+    ) async {
+      await mount(tester, const DiceScreen());
+      final first = sdk.ads.single;
+      if (loaded) first.loaded();
+      await tester.pump();
+      final nav = tester.state<NavigatorState>(
+        find.byType(Navigator),
+      );
+      nav.pushNamed('/yut');
+      await tester.pumpAndSettle();
+      await tester.pump(Duration.zero);
+      expect(first.disposals, 1);
+      expect(sdk.ads, hasLength(2));
+      final second = sdk.ads.last..loaded();
+      await tester.pump();
+      expect(find.byKey(ObjectKey(second)), findsOneWidget);
+      final before = events.length;
+      first
+        ..loaded()
+        ..impression()
+        ..paid();
+      await tester.pump();
+      expect(events, hasLength(before));
+      nav.pop();
+      await tester.pumpAndSettle();
+      expect(second.disposals, 1);
+      expect(sdk.ads, hasLength(3));
+      final third = sdk.ads.last..loaded();
+      await tester.pump();
+      expect(find.text('굴리기'), findsOneWidget);
+      expect(find.byKey(ObjectKey(third)), findsOneWidget);
+      expect(third.disposals, 0);
+    });
+  }
 
   testWidgets('광고 로드 실패와 재시도 중에도 주사위 조작 위치는 유지된다', (tester) async {
     await mount(tester, const DiceScreen());
@@ -244,26 +311,72 @@ void main() {
     expect(stats.ids, isEmpty);
   });
 
-  testWidgets('편집 모달과 키보드가 열린 동안에는 배너를 숨긴다', (tester) async {
-    await mount(tester, const WheelScreen());
-    sdk.ads.single.loaded();
-    await tester.pump();
-    await tester.tap(find.text('편집'));
-    await tester.pumpAndSettle();
-    expect(find.byType(AdaptiveBanner), findsNothing);
-    await tester.tap(find.text('완료'));
-    await tester.pumpAndSettle();
-    expect(find.byType(AdaptiveBanner), findsOneWidget);
-    tester.view.physicalSize = tablet;
-    await tester.pumpAndSettle();
-    sdk.ads.last.loaded();
-    await tester.pump();
-    tester.view.viewInsets = const FakeViewPadding(bottom: 180);
-    await tester.pumpAndSettle();
-    expect(find.byType(AdaptiveBanner), findsNothing);
-    expect(find.byType(TextField), findsOneWidget);
-    tester.view.viewInsets = FakeViewPadding.zero;
-    await tester.pumpAndSettle();
-    expect(find.byType(AdaptiveBanner), findsOneWidget);
-  });
+  for (final screen in [
+    const WheelScreen(),
+    const BallDrawScreen(),
+  ]) {
+    for (final size in [phone, tablet]) {
+      testWidgets(
+        '${screen.runtimeType} 편집과 키보드 전환 중 배너 객체와 영역 유지 $size',
+        (tester) async {
+          tester.view.viewPadding = const FakeViewPadding(
+            top: 44,
+            bottom: 24,
+          );
+          tester.view.padding = const FakeViewPadding(
+            top: 44,
+            bottom: 24,
+          );
+          await mount(tester, screen, size: size);
+          final ad = sdk.ads.single..loaded();
+          await tester.pump();
+          final banner = find.byKey(ObjectKey(ad));
+          final rect = tester.getRect(banner);
+          final element = tester.element(banner);
+          Future<void> check() async {
+            await tester.pumpAndSettle();
+            expect(tester.element(banner), same(element));
+            expect(tester.getRect(banner), rect);
+            expect(sdk.ads, [ad]);
+            expect(ad.loads, 1);
+            expect(ad.disposals, 0);
+          }
+
+          if (size == phone || screen is BallDrawScreen) {
+            await tester.tap(
+              find.text(screen is WheelScreen ? '편집' : '이름 편집'),
+            );
+            await check();
+          }
+          await tester.tap(find.byType(TextField));
+          for (final bottom in [180.0, 330.0, 0.0, 290.0, 0.0]) {
+            tester.view.viewInsets = FakeViewPadding(bottom: bottom);
+            tester.view.padding = FakeViewPadding(
+              top: 44,
+              bottom: bottom == 0 ? 24 : 0,
+            );
+            await check();
+            expect(
+              find.byType(TextField).hitTestable(),
+              findsOneWidget,
+            );
+            if (size == phone) {
+              final preview = tester.getRect(board(screen));
+              expect(
+                preview.bottom,
+                lessThanOrEqualTo(
+                  tester.getTopLeft(find.byType(BottomSheet)).dy,
+                ),
+              );
+              expect(preview.height, greaterThan(0));
+            }
+          }
+          if (size == phone || screen is BallDrawScreen) {
+            await tester.tap(find.text('완료'));
+            await check();
+          }
+        },
+      );
+    }
+  }
 }

@@ -8,14 +8,9 @@ import 'package:quiz_monster/ui/ad/banner_ad_view_model.dart';
 
 /// 세로에서는 스크롤 밖 상단, 가로에서는 왼쪽 게임판 하단에만 붙인다.
 class MiniGameBannerLayout extends ConsumerWidget {
-  const MiniGameBannerLayout({
-    super.key,
-    required this.child,
-    this.enabled = true,
-  });
+  const MiniGameBannerLayout({super.key, required this.child});
 
   final Widget child;
-  final bool enabled;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -24,8 +19,6 @@ class MiniGameBannerLayout extends ConsumerWidget {
     final wide = context.isTabletLandscape;
     final theme = ref.watch(themeServiceProvider);
     final allowed =
-        enabled &&
-        ModalRoute.isCurrentOf(context) == true &&
         ref.watch(enabledBannerSdkProvider(placement)) != null;
     final extraText =
         (MediaQuery.textScalerOf(context).scale(20) - 20).clamp(

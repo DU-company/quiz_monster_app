@@ -65,6 +65,12 @@ final bannerAdViewModelProvider = NotifierProvider.autoDispose.family(
   BannerAdViewModel.new,
 );
 
+// 전환 중 같은 크기의 미니게임 두 화면이 겹쳐도 로드 중인 광고까지 진입별로 분리한다.
+final miniGameBannerAdViewModelProvider = NotifierProvider.autoDispose
+    .family(
+      ((BannerSlot, Object) visit) => BannerAdViewModel(visit.$1),
+    );
+
 class BannerAdViewModel extends Notifier<BannerAd?> {
   BannerAdViewModel(this.slot);
 

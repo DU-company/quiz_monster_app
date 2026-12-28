@@ -3,10 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/ui/ad/mini_game_banner_layout.dart';
-import 'package:quiz_monster/ui/common/layout/default_layout.dart';
 import 'package:quiz_monster/ui/common/layout/split_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
-import 'package:quiz_monster/ui/common/widgets/section_app_bar.dart';
 import 'package:quiz_monster/ui/mini_game/draw/draw_sound.dart';
 import 'package:quiz_monster/ui/mini_game/draw/view_model/draw_state.dart';
 import 'package:quiz_monster/ui/mini_game/draw/view_model/draw_view_model.dart';
@@ -17,6 +15,7 @@ import 'package:quiz_monster/ui/mini_game/draw/widgets/draw_editor_sheet.dart';
 import 'package:quiz_monster/ui/mini_game/draw/widgets/draw_side_panel.dart';
 import 'package:quiz_monster/ui/mini_game/draw/widgets/wheel_board.dart';
 import 'package:quiz_monster/ui/mini_game/draw/widgets/wheel_motion.dart';
+import 'package:quiz_monster/ui/mini_game/mini_game_layout.dart';
 import 'package:quiz_monster/ui/quiz/timing/game_visibility.dart';
 import 'package:quiz_monster/ui/quiz/timing/quiz_sound.dart';
 
@@ -243,25 +242,97 @@ class _DrawScreenState extends ConsumerState<_DrawScreen>
           : _start,
     );
     final wide = context.isTabletLandscape && !_editing;
-    final bannerEnabled =
-        gameActive && MediaQuery.viewInsetsOf(context).bottom == 0;
-    Widget withBanner(Widget child) =>
-        MiniGameBannerLayout(enabled: bannerEnabled, child: child);
+    // 키보드에 가려지는 만큼만 편집 영역에서 빼고 배너와 게임판의 기준은 유지한다.
+    final keyboard =
+        (MediaQuery.viewInsetsOf(context).bottom -
+                MediaQuery.viewPaddingOf(context).bottom)
+            .clamp(0.0, double.infinity);
+    Widget portraitContent() => _editing
+        ? Padding(
+            padding: EdgeInsets.fromLTRB(
+              12,
+              6,
+              12,
+              drawSheetHeight(
+                    context,
+                    _weights,
+                    state.entries.length,
+                  ) +
+                  (_weights ? 0 : keyboard) +
+                  6,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: machine,
+              ),
+            ),
+          )
+        : Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: theme.layout.pagePadding,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: CustomScrollView(
+                    controller: _scroll,
+                    slivers: [
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Column(
+                          crossAxisAlignment:
+                              CrossAxisAlignment.stretch,
+                          children: [
+                            if (!empty) result,
+                            Expanded(
+                              child: Padding(
+                                padding: EdgeInsets.symmetric(
+                                  vertical: compact ? 6 : 16,
+                                ),
+                                child: SizedBox(
+                                  height: compact ? 176 : 225,
+                                  child: RepaintBoundary(
+                                    child: machine,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            if (!empty)
+                              DrawControls(
+                                game: game,
+                                state: state,
+                                onEdit: _edit,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.symmetric(
+                    vertical: theme.layout.gap,
+                  ),
+                  child: action,
+                ),
+              ],
+            ),
+          );
 
-    return DefaultLayout(
-      needPadding: false,
-      backgroundColor: theme.color.canvas,
-      appBar:
+    return MiniGameLayout(
+      title: wheel ? '돌림판' : '추첨볼',
+      hideAppBar:
           _editing &&
-              MediaQuery.sizeOf(context).height -
-                      MediaQuery.viewInsetsOf(context).bottom <
-                  450
-          ? null
-          : sectionAppBar(context, theme, wheel ? '돌림판' : '추첨볼'),
+          MediaQuery.sizeOf(context).height < Breakpoints.mobile &&
+          MediaQuery.sizeOf(context).height -
+                  MediaQuery.viewInsetsOf(context).bottom <
+              450,
       child: wide
           ? SplitLayout.sidebar(
-              left: withBanner(
-                Column(
+              left: MiniGameBannerLayout(
+                child: Column(
                   children: [
                     if (!empty) result,
                     Expanded(child: RepaintBoundary(child: machine)),
@@ -269,90 +340,20 @@ class _DrawScreenState extends ConsumerState<_DrawScreen>
                 ),
               ),
               scrollRight: false,
-              right: DrawSidePanel(
-                game: game,
-                state: state,
-                onStart: _start,
-                action: action,
-              ),
-            )
-          : _editing
-          ? Padding(
-              padding: EdgeInsets.fromLTRB(
-                12,
-                6,
-                12,
-                drawSheetHeight(
-                      context,
-                      _weights,
-                      state.entries.length,
-                    ) +
-                    6,
-              ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 520),
-                  child: machine,
+              right: Padding(
+                padding: EdgeInsets.only(bottom: keyboard),
+                child: DrawSidePanel(
+                  game: game,
+                  state: state,
+                  onStart: _start,
+                  action: action,
                 ),
               ),
             )
           : Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 560),
-                child: withBanner(
-                  Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: theme.layout.pagePadding,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: CustomScrollView(
-                            controller: _scroll,
-                            slivers: [
-                              SliverFillRemaining(
-                                hasScrollBody: false,
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    if (!empty) result,
-                                    Expanded(
-                                      child: Padding(
-                                        padding: EdgeInsets.symmetric(
-                                          vertical: compact ? 6 : 16,
-                                        ),
-                                        child: SizedBox(
-                                          height: compact ? 176 : 225,
-                                          child: RepaintBoundary(
-                                            child: machine,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    if (!empty)
-                                      DrawControls(
-                                        game: game,
-                                        state: state,
-                                        onEdit: _edit,
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Padding(
-                          padding: EdgeInsets.symmetric(
-                            vertical: theme.layout.gap,
-                          ),
-                          child: action,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                child: MiniGameBannerLayout(child: portraitContent()),
               ),
             ),
     );

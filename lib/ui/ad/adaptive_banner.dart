@@ -101,7 +101,11 @@ class AdaptiveBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (ModalRoute.isCurrentOf(context) != true ||
+    // 편집·내역 시트는 게임 화면을 유지하고, 다른 페이지에 완전히 가려지면 해제한다.
+    final visible = placement == AdPlacement.miniGameBanner
+        ? TickerMode.of(context)
+        : ModalRoute.isCurrentOf(context) == true;
+    if (!visible ||
         ref.watch(
           interstitialAdViewModelProvider.select(
             (status) => status == InterstitialStatus.showing,
@@ -155,7 +159,10 @@ class _BannerViewState extends ConsumerState<_BannerView> {
 
   @override
   Widget build(BuildContext context) {
-    final provider = bannerAdViewModelProvider(widget.slot);
+    final provider =
+        widget.slot.placement == AdPlacement.miniGameBanner
+        ? miniGameBannerAdViewModelProvider((widget.slot, _owner))
+        : bannerAdViewModelProvider(widget.slot);
     final ad = ref.watch(provider);
     if (ad == null ||
         ad.size.width > widget.slot.width ||

@@ -3,10 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/ui/ad/mini_game_banner_layout.dart';
-import 'package:quiz_monster/ui/common/layout/default_layout.dart';
 import 'package:quiz_monster/ui/common/layout/split_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
-import 'package:quiz_monster/ui/common/widgets/section_app_bar.dart';
+import 'package:quiz_monster/ui/mini_game/mini_game_layout.dart';
 import 'package:quiz_monster/ui/mini_game/throw/throw_sound.dart';
 import 'package:quiz_monster/ui/mini_game/throw/view_model/throw_state.dart';
 import 'package:quiz_monster/ui/mini_game/throw/view_model/throw_view_model.dart';
@@ -195,18 +194,11 @@ class _ThrowScreenState extends ConsumerState<_ThrowScreen>
         ),
       ],
     );
-    final bannerEnabled =
-        gameActive && MediaQuery.viewInsetsOf(context).bottom == 0;
-    Widget withBanner(Widget child) =>
-        MiniGameBannerLayout(enabled: bannerEnabled, child: child);
-
-    return DefaultLayout(
-      backgroundColor: theme.color.canvas,
-      needPadding: false,
-      appBar: sectionAppBar(context, theme, title),
+    return MiniGameLayout(
+      title: title,
       child: context.isTabletLandscape
           ? SplitLayout.sidebar(
-              left: withBanner(board),
+              left: MiniGameBannerLayout(child: board),
               right: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -220,8 +212,8 @@ class _ThrowScreenState extends ConsumerState<_ThrowScreen>
           : Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 620),
-                child: withBanner(
-                  CustomScrollView(
+                child: MiniGameBannerLayout(
+                  child: CustomScrollView(
                     slivers: [
                       SliverFillRemaining(
                         hasScrollBody: false,
