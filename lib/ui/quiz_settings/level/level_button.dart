@@ -13,7 +13,6 @@ class LevelButton extends ConsumerWidget {
 
   final int? level;
   final ValueChanged<int?> onLevelChanged;
-  static const _icons = ['random', 'easy', 'normal', 'hard'];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -21,12 +20,12 @@ class LevelButton extends ConsumerWidget {
     final colors = theme.color;
     final compact = MediaQuery.sizeOf(context).height < 650;
     return Column(
-      children: List.generate(_icons.length, (index) {
-        final value = index == 0 ? null : index;
+      children: levelIconAssets.entries.map((option) {
+        final value = option.key;
         final selected = level == value;
         return Padding(
           padding: EdgeInsets.only(
-            top: index == 0
+            top: value == null
                 ? 0
                 : compact
                 ? 6
@@ -62,7 +61,7 @@ class LevelButton extends ConsumerWidget {
               child: Row(
                 children: [
                   SvgPicture.asset(
-                    'assets/icons/level/${_icons[index]}.svg',
+                    option.value,
                     width: 28,
                     height: 28,
                     excludeFromSemantics: true,
@@ -90,7 +89,7 @@ class LevelButton extends ConsumerWidget {
             ),
           ),
         );
-      }),
+      }).toList(),
     );
   }
 }

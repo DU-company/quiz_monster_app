@@ -158,6 +158,15 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
       ),
       _ => null,
     };
+    // 랜덤 출제도 현재 문항의 난이도를 사용한다. 파리 세기는 문항 없이 진행된다.
+    final level = switch (widget.quiz.type) {
+      QuizType.image || QuizType.question
+          when currentIndex >= 0 &&
+              currentIndex < widget.items.length =>
+        widget.items[currentIndex].level,
+      QuizType.fly => ref.watch(levelProvider),
+      _ => null,
+    };
     if (!_leaving && !_moving && currentIndex + 1 == lastNumber) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted ||
@@ -197,6 +206,7 @@ class _QuizScreenState extends ConsumerState<QuizDetailSuccessView>
         children: [
           DetailAppBar(
             title: widget.quiz.title,
+            level: level,
             itemLength: widget.quiz.type == QuizType.fly
                 ? flyQuestionsPerRound
                 : lastNumber ?? widget.items.length,

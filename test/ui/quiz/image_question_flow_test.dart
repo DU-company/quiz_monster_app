@@ -23,6 +23,7 @@ import 'package:quiz_monster/ui/quiz/detail/widgets/quiz_detail_success_view.dar
 import 'package:quiz_monster/ui/quiz/detail/widgets/timer_widget.dart';
 import 'package:quiz_monster/ui/quiz/pass/pass_result_screen.dart';
 import 'package:quiz_monster/ui/quiz/timing/quiz_sound.dart';
+import 'package:quiz_monster/ui/quiz_settings/level/level_provider.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/set_time_view_model.dart';
 
 import '../../data/quiz_statistics_test.dart'
@@ -43,7 +44,7 @@ class _Data extends Fake implements QuizDataSource {
         count,
         (i) => QuizDetailEntity(
           id: 'id-$i',
-          level: 1,
+          level: i % 3 + 1,
           imgUrl: '$i',
           question: '문항 $i',
           answer: '정답 $i',
@@ -94,6 +95,7 @@ void main() {
     WidgetTester tester, {
     int seconds = 5,
     int count = 3,
+    int? level,
     QuizType type = QuizType.image,
     bool defer = false,
     Duration? limit,
@@ -167,6 +169,7 @@ void main() {
       tester.element(find.byType(MaterialApp)),
     );
     app.read(selectedQuizProvider.notifier).state = quiz(1, type);
+    app.read(levelProvider.notifier).state = level;
     final setting = app.listen(timeViewModelProvider, (_, _) {});
     app.read(timeViewModelProvider.notifier)
       ..onTimeChanged(Duration(seconds: seconds))
@@ -204,6 +207,21 @@ void main() {
   }
 
   for (final type in [QuizType.question, QuizType.image]) {
+    testWidgets('$type 랜덤으로 시작해도 앞뒤 이동에 맞춰 현재 문항 난이도를 표시한다', (
+      tester,
+    ) async {
+      await mount(tester, type: type);
+      expect(app.read(levelProvider), isNull);
+      for (var i = 0; i < 3; i++) {
+        if (i > 0) await move(tester, '다음 문제');
+        if (type == QuizType.image) await display(tester, i);
+        expect(find.text('Lv.${i + 1}'), findsOneWidget);
+      }
+      await move(tester, '이전 문제');
+      expect(find.text('Lv.2'), findsOneWidget);
+      expect(find.text('Lv.3'), findsNothing);
+    });
+
     testWidgets('$type 접근성 이동도 정답을 숨기고 새 문항의 표시 시점부터 시간을 잰다', (
       tester,
     ) async {
@@ -832,10 +850,22 @@ void main() {
     expect(clock(tester).remainingSeconds, 7);
   });
 
+  testWidgets('파리 세기는 선택한 난이도를 다음 문제에서도 유지한다', (tester) async {
+    await mount(tester, type: QuizType.fly, count: 0, level: 2);
+    expect(find.text('Lv.2'), findsOneWidget);
+    await tester.tap(find.text('정답 확인'));
+    await tester.pump();
+    await tester.tap(find.text('다음 문제'));
+    await tester.pump();
+    expect(find.text('2 / 5'), findsOneWidget);
+    expect(find.text('Lv.2'), findsOneWidget);
+  });
+
   testWidgets('파리 이동과 타이머는 종료 확인·앱 전환 중 함께 멈추고 만료 후에도 정답을 기다린다', (
     tester,
   ) async {
     await mount(tester, type: QuizType.fly, count: 0);
+    expect(find.textContaining('Lv.'), findsNothing);
     final fly = find.byKey(const ValueKey('fly-0'));
     await tester.pump(second);
     expect(clock(tester).remainingSeconds, 4);
