@@ -50,7 +50,7 @@ class SupabaseQuizStatisticsDataSource
   Future<void> recordMiniGameStart(MiniGameKey game) async {
     await client.rpc(
       'record_mini_game_start',
-      params: {'p_game_key': game.name},
+      params: {'p_game_key': game.rpcKey},
     );
   }
 }

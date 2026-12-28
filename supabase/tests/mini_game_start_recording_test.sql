@@ -10,6 +10,8 @@ select public.record_mini_game_start('dice');
 select public.record_mini_game_start('dice');
 select public.record_mini_game_start('wheel');
 select public.record_mini_game_start('wake');
+select public.record_mini_game_start('reaction');
+select public.record_mini_game_start('sense_timer');
 do $$
 declare
   game text;
@@ -37,7 +39,7 @@ do $$ begin
 end $$;
 set local test.admin = 'yes';
 do $$ begin
-  assert (select count(*) = 5 and sum(start_count) = 6 from public.mini_game_start_daily_counts);
+  assert (select count(*) = 7 and sum(start_count) = 8 from public.mini_game_start_daily_counts);
   assert (select start_count = 2 from public.mini_game_start_daily_counts where game_key = 'dice');
   assert not exists (select from public.mini_game_start_daily_counts where stat_date <> (updated_at at time zone 'Asia/Seoul')::date);
 end $$;
