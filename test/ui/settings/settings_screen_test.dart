@@ -33,8 +33,17 @@ class _TestNotifications extends NotificationViewModel {
     state = state.copyWith(enabled: enabled);
   }
 
+  void backgroundSync(NotificationSync sync) {
+    state = state.copyWith(sync: sync);
+  }
+
   @override
   Future<void> refresh() async {
+    state = state.copyWith(sync: NotificationSync.unavailable);
+  }
+
+  @override
+  Future<void> renewToken() async {
     state = state.copyWith(sync: NotificationSync.synced);
   }
 }
@@ -136,36 +145,64 @@ void main() {
     expect(find.text('찜 목록: 0'), findsOneWidget);
   });
 
-  testWidgets('허용된 알림 상태를 표시하고 실패한 설정을 재확인한 뒤 끌 수 있다', (
-    tester,
-  ) async {
-    final notifier = _TestNotifications(
-      initial: const NotificationState(
-        ready: true,
-        enabled: true,
-        permission: AuthorizationStatus.authorized,
-        sync: NotificationSync.failed,
-      ),
-    );
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          notificationViewModelProvider.overrideWith(() => notifier),
-          appVersionProvider.overrideWith((ref) async => '1.0.0'),
-        ],
-        child: const MaterialApp(home: SettingsScreen()),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
-    await tester.tap(find.text('알림 설정 다시 확인'));
-    await tester.pumpAndSettle();
-    expect(find.text('알림 설정 다시 확인'), findsNothing);
-    await tester.tap(find.byType(Switch));
-    await tester.pumpAndSettle();
-    expect(notifier.selections, [false]);
-    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
-  });
+  for (final sync in [
+    NotificationSync.failed,
+    NotificationSync.pending,
+    NotificationSync.unavailable,
+    NotificationSync.tokenConflict,
+  ]) {
+    testWidgets('알림 $sync 상태에서 별도 버튼 없이 사용자 변경 실패만 토스트로 표시한다', (
+      tester,
+    ) async {
+      const channel = MethodChannel('PonnamKarthik/fluttertoast');
+      final messages = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        messages.add((call.arguments as Map)['msg'] as String);
+        return true;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(channel, null),
+      );
+      final ready = sync != NotificationSync.unavailable;
+      final notifier = _TestNotifications(
+        initial: NotificationState(
+          ready: ready,
+          enabled: ready,
+          permission: AuthorizationStatus.authorized,
+        ),
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            notificationViewModelProvider.overrideWith(
+              () => notifier,
+            ),
+            appVersionProvider.overrideWith((ref) async => '1.0.0'),
+          ],
+          child: const MaterialApp(home: SettingsScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      notifier.backgroundSync(sync);
+      await tester.pumpAndSettle();
+      expect(find.text('알림 설정 다시 확인'), findsNothing);
+      expect(find.text('알림 등록 다시 시도'), findsNothing);
+      expect(messages, isEmpty);
+      final toggle = find.byType(Switch);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      if (sync == NotificationSync.tokenConflict) {
+        expect(tester.widget<Switch>(toggle).value, isTrue);
+        expect(messages, isEmpty);
+      } else {
+        if (ready) expect(notifier.selections, [false]);
+        expect(tester.widget<Switch>(toggle).value, isFalse);
+        expect(messages.single, contains('동기화에 실패'));
+      }
+      expect(find.byType(SnackBar), findsNothing);
+    });
+  }
 
   testWidgets('좁은 화면에서 큰 글자로 버전 조회 오류를 읽고 재시도한다', (tester) async {
     tester.view.physicalSize = const Size(320, 460);

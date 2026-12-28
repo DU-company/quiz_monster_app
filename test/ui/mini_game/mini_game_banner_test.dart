@@ -15,6 +15,10 @@ import 'package:quiz_monster/ui/mini_game/draw/view_model/draw_settings_provider
 import 'package:quiz_monster/ui/mini_game/draw/view_model/draw_state.dart';
 import 'package:quiz_monster/ui/mini_game/draw/widgets/ball_machine.dart';
 import 'package:quiz_monster/ui/mini_game/draw/widgets/wheel_board.dart';
+import 'package:quiz_monster/ui/mini_game/reaction/reaction_rate_screen.dart';
+import 'package:quiz_monster/ui/mini_game/reaction/view_model/reaction_view_model.dart';
+import 'package:quiz_monster/ui/mini_game/sense_timer/sense_timer_screen.dart';
+import 'package:quiz_monster/ui/mini_game/sense_timer/view_model/sense_timer_view_model.dart';
 import 'package:quiz_monster/ui/mini_game/throw/throw_screen.dart';
 import 'package:quiz_monster/ui/mini_game/throw/throw_sound.dart';
 import 'package:quiz_monster/ui/mini_game/throw/widgets/throw_painter.dart';
@@ -90,6 +94,62 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+  }
+
+  for (final size in [phone, tablet]) {
+    for (final (screen, padKey) in const [
+      (ReactionRateScreen(), 'reaction-pad'),
+      (SenseTimerScreen(), 'sense-timer-pad'),
+    ]) {
+      testWidgets('$padKey $size 측정·결과·재시작에 같은 배너를 유지한다', (
+        tester,
+      ) async {
+        await mount(tester, screen, size: size);
+        final ad = sdk.ads.single..loaded();
+        await tester.pump();
+        final banner = find.byKey(ObjectKey(ad));
+        final rect = tester.getRect(banner);
+        final pad = find.byKey(Key(padKey));
+        for (var i = 0; i < 5; i++) {
+          if (i > 0 || screen is SenseTimerScreen) {
+            await tester.tap(find.text(i == 0 ? '시작' : '다음 회차'));
+            await tester.pump();
+          }
+          await tester.pump(const Duration(seconds: 5));
+          await tester.pump(const Duration(milliseconds: 200));
+          expect(
+            tester.getRect(banner).overlaps(tester.getRect(pad)),
+            isFalse,
+          );
+          await tester.tap(pad);
+          await tester.pump();
+          expect(tester.getRect(banner), rect);
+        }
+        expect(
+          find.byKey(const Key('measurement-result')),
+          findsOneWidget,
+        );
+        expect(stats.miniGames, hasLength(1));
+        await tester.tap(find.text('다시 한 판'));
+        await tester.pumpAndSettle();
+        expect(tester.getRect(banner), rect);
+        expect(sdk.ads, [ad]);
+        expect(ad.disposals, 0);
+        expect(stats.ids, isEmpty);
+        expect(app.read(quizRoundProvider), isNull);
+        // 실제 화면을 나갈 때처럼 앱의 ProviderScope는 남긴다.
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: app,
+            child: const SizedBox.shrink(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(app.exists(reactionViewModelProvider), isFalse);
+        expect(app.exists(senseTimerViewModelProvider), isFalse);
+        expect(ad.disposals, 1);
+      });
+    }
   }
 
   Finder board(Widget screen) {
@@ -422,7 +482,12 @@ void main() {
               );
             }
           }
-          if (size == phone || screen is BallDrawScreen) {
+          if (size == phone) {
+            expect(find.text('완료'), findsNothing);
+            await tester.tapAt(tester.getCenter(board(screen)));
+            await check();
+            expect(find.byType(BottomSheet), findsNothing);
+          } else if (screen is BallDrawScreen) {
             await tester.tap(find.text('완료'));
             await check();
           }

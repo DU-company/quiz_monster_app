@@ -6,7 +6,6 @@ import 'package:quiz_monster/core/provider/monetization_recorder_provider.dart';
 import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/core/theme/app_theme.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
-import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/ui/ad/adaptive_banner.dart';
 import 'package:quiz_monster/ui/common/layout/default_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/error_message_widget.dart';
@@ -33,8 +32,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
   @override
   Widget build(BuildContext context) {
     final result = _snapshot;
-    final missing =
-        result == null || result.round.type == QuizType.reaction;
+    final missing = result == null;
     final theme = ref.watch(themeServiceProvider);
     return GameExitScope.result(
       canOpen: _canClose,

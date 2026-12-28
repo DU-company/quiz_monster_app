@@ -16,7 +16,8 @@ enum SettingStep {
   level,
   pass,
   time,
-  players;
+  players,
+  topic;
 
   bool supports(QuizType? type) => switch (type) {
     QuizType.image ||
@@ -24,7 +25,8 @@ enum SettingStep {
     QuizType.fly => this == level || this == time,
     QuizType.pass => this == pass || this == time,
     QuizType.liar => this == players,
-    QuizType.reaction || null => false,
+    QuizType.publicGood => this == players || this == topic,
+    null => false,
   };
 }
 

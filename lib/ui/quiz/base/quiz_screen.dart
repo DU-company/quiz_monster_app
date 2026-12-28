@@ -15,7 +15,10 @@ import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
 import 'package:quiz_monster/ui/common/layout/default_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
 import 'package:quiz_monster/ui/mini_game/draw/draw_screen.dart';
+import 'package:quiz_monster/ui/mini_game/reaction/reaction_rate_screen.dart';
+import 'package:quiz_monster/ui/mini_game/sense_timer/sense_timer_screen.dart';
 import 'package:quiz_monster/ui/mini_game/throw/throw_screen.dart';
+import 'package:quiz_monster/ui/mini_game/wake/wake_screen.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_view_model.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/mini_game_shortcuts.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/quiz_app_bar.dart';
@@ -78,6 +81,22 @@ class QuizScreen extends ConsumerWidget {
           label: '추첨볼',
           asset: 'assets/icons/mini/balls.svg',
           onTap: () => context.pushNamed(BallDrawScreen.routeName),
+        ),
+        MiniGameShortcut(
+          label: '퀴몬 깨우기',
+          asset: 'assets/icons/mini/wake_zz.svg',
+          onTap: () => context.pushNamed(WakeScreen.routeName),
+        ),
+        MiniGameShortcut(
+          label: '반응속도',
+          asset: 'assets/icons/mini/reaction.svg',
+          onTap: () =>
+              context.pushNamed(ReactionRateScreen.routeName),
+        ),
+        MiniGameShortcut(
+          label: '감각 타이머',
+          asset: 'assets/icons/mini/sense_timer.svg',
+          onTap: () => context.pushNamed(SenseTimerScreen.routeName),
         ),
       ];
 

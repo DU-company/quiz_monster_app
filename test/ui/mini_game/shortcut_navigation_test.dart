@@ -16,6 +16,8 @@ import 'package:quiz_monster/ui/mini_game/draw/view_model/draw_state.dart';
 import 'package:quiz_monster/ui/mini_game/draw/view_model/draw_view_model.dart';
 import 'package:quiz_monster/ui/mini_game/throw/throw_screen.dart';
 import 'package:quiz_monster/ui/mini_game/throw/throw_sound.dart';
+import 'package:quiz_monster/ui/mini_game/wake/wake_screen.dart';
+import 'package:quiz_monster/ui/mini_game/wake/wake_sound.dart';
 import 'package:quiz_monster/ui/mini_game/throw/view_model/throw_state.dart';
 import 'package:quiz_monster/ui/mini_game/throw/view_model/throw_view_model.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
@@ -62,7 +64,7 @@ void main() {
     ('실패', PaginationError(message: '목록 오류')),
     ('성공', PaginationSuccess(items: [quiz(1)])),
   ]) {
-    testWidgets('목록 $label 중에도 네 게임을 바로 실행하고 퀴즈·광고 시작 없이 복귀한다', (
+    testWidgets('목록 $label 중에도 일곱 게임을 바로 실행하고 퀴즈·광고 시작 없이 복귀한다', (
       tester,
     ) async {
       tester.view.devicePixelRatio = 1;
@@ -73,6 +75,10 @@ void main() {
       final ad = _StartAd();
       final container = ProviderContainer(
         overrides: [
+          wakeSoundProvider.overrideWithValue((
+            snore: (play: (_) {}, stop: () {}),
+            click: (play: (_) {}, stop: () {}),
+          )),
           drawSoundProvider.overrideWith(
             (ref, game) => (play: (_) {}, stop: () {}),
           ),
@@ -107,7 +113,7 @@ void main() {
           .map((name) => tester.getCenter(find.text(name)).dx)
           .toList();
       expect(x, orderedEquals([...x]..sort()));
-      expect(find.byTooltip('다음 미니게임'), findsNothing);
+      expect(find.text('1 / 2'), findsNothing);
       final plays = <String>[];
       for (final (name, screen, action, game) in [
         ('주사위', DiceScreen, '굴리기', ThrowGame.dice),
@@ -130,7 +136,8 @@ void main() {
             );
             await tester.pump();
           }
-          await tester.tap(find.text('완료'));
+          expect(find.text('완료'), findsNothing);
+          await tester.binding.handlePopRoute();
           await _transition(tester);
         }
         expect(stats.miniGames.map((game) => game.name), plays);
@@ -207,12 +214,50 @@ void main() {
         await tester.tap(find.byTooltip('뒤로 가기'));
         await _transition(tester);
       }
+      await tester.drag(find.text('추첨볼'), const Offset(-260, 0));
+      await _transition(tester);
+      expect(find.text('2 / 2'), findsNothing);
+      await tester.tap(find.text('퀴몬 깨우기'));
+      await _transition(tester);
+      expect(find.byType(WakeScreen), findsOneWidget);
+      expect(stats.miniGames.map((game) => game.name), plays);
+      await tester.tap(find.bySemanticsLabel('1번 버튼'));
+      await _transition(tester);
+      await tester.tap(find.byTooltip('뒤로 가기'));
+      await _transition(tester);
+      expect(find.text('퀴몬 깨우기').hitTestable(), findsOneWidget);
       expect(stats.miniGames.map((game) => game.name), [
         'dice',
         'yut',
         'wheel',
         'balls',
+        'wake',
       ]);
+      for (final (label, key) in [
+        ('반응속도', 'reaction'),
+        ('감각 타이머', 'sense_timer'),
+      ]) {
+        await tester.tap(find.text(label));
+        await _transition(tester);
+        expect(find.text('1/5 회'), findsOneWidget);
+        if (key == 'sense_timer') {
+          expect(stats.miniGames.last.rpcKey, 'reaction');
+          await tester.tap(find.text('시작'));
+          await tester.pump();
+        }
+        expect(stats.miniGames.last.rpcKey, key);
+        expect(container.read(quizRoundProvider), isNull);
+        if (catalog is PaginationLoading) {
+          await tester.binding.handlePopRoute();
+        } else {
+          await tester.tap(find.byTooltip('뒤로 가기'));
+        }
+        await tester.pump();
+        expect(find.text('종료하기'), findsNothing);
+        await _transition(tester);
+        expect(find.text(label).hitTestable(), findsOneWidget);
+        expect(container.read(selectedQuizProvider), same(selected));
+      }
       expect(stats.ids, isEmpty);
       expect(ad.starts, 0);
       expect(container.read(adCountProvider), 0);

@@ -5,7 +5,6 @@ import 'package:quiz_monster/data/models/pagination_params.dart';
 import 'package:quiz_monster/data/models/pagination_state.dart';
 import 'package:quiz_monster/data/models/quiz_detail_model.dart';
 import 'package:quiz_monster/data/models/quiz_model.dart';
-import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/ui/quiz/detail/view_model/quiz_detail_state.dart';
 
 final quizRepositorProvider = Provider((ref) {
@@ -52,7 +51,7 @@ class QuizRepository {
       if (type == null) {
         throw QuizDataException('지원하지 않는 퀴즈: ${quiz.id}');
       }
-      if (type == QuizType.fly || type == QuizType.reaction) {
+      if (type.usesLocalContent) {
         return QuizDetailSuccess(quiz: quiz, items: const []);
       }
       final params = PaginationParams(

@@ -133,7 +133,14 @@ void main() {
       );
       await _tap(tester, edit);
       expect(find.byType(TextField), findsOneWidget);
-      await _tap(tester, '완료');
+      expect(find.text('완료'), findsNothing);
+      await tester.dragFrom(
+        tester.getRect(find.byType(BottomSheet)).topCenter +
+            const Offset(0, 10),
+        const Offset(0, 380),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
     }
   });
 
@@ -394,6 +401,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> dismissSheet(WidgetTester tester) async {
+    expect(find.text('완료'), findsNothing);
+    final top = tester.getRect(find.byType(BottomSheet)).topCenter;
+    await tester.tapAt(top - const Offset(0, 12));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+  }
+
   Future<void> replaceList(
     WidgetTester tester,
     String first,
@@ -404,13 +419,13 @@ void main() {
     }
     await enter(tester, first);
     expect(find.text('취소'), findsNothing);
-    expect(find.text('완료'), findsOneWidget);
+    expect(find.text('완료'), findsNothing);
     await tester.enterText(find.byType(TextField), second);
     await _tap(tester, '입력');
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.focusNode!.hasFocus, isTrue);
     expect(field.controller!.text, isEmpty);
-    await _tap(tester, '완료');
+    await dismissSheet(tester);
   }
 
   testWidgets('한 항목씩 바로 적용하며 입력 오류·칩 수정·삭제·닫기를 처리한다', (tester) async {
@@ -445,7 +460,7 @@ void main() {
     await tester.tap(find.byTooltip('배 삭제'));
     await tester.pumpAndSettle();
     expect(session.wheel.entries, original.entries);
-    await _tap(tester, '완료');
+    await dismissSheet(tester);
     expect(session.wheel.winnerId, isNull);
     await _tap(tester, '편집');
     await replaceList(tester, ' 사과 ', '사과');
@@ -514,7 +529,7 @@ void main() {
     );
     await _tap(tester, '수정');
     await _tap(tester, '비중·순서');
-    await _tap(tester, '완료');
+    await dismissSheet(tester);
     expect(session.wheel.entries, ['나', '다', '수정중']);
     expect(session.wheel.multipliers, [1, 1, 2]);
     await session.leave(tester, DrawGame.wheel);
@@ -532,7 +547,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(board(tester).labels.values, ['수정중', '나', '다']);
     await _tap(tester, '항목 입력');
-    await _tap(tester, '완료');
+    await dismissSheet(tester);
     expect(session.wheel.entries, ['수정중', '나', '다']);
     expect(session.wheel.multipliers, [2, 1, 1]);
   });
@@ -604,7 +619,7 @@ void main() {
     await enter(tester, '포도');
     await _tap(tester, '비중·순서');
     await step(tester, '사과 배수 늘리기');
-    await _tap(tester, '완료');
+    await dismissSheet(tester);
     await _tap(tester, '돌림판 돌리기');
     final spin = board(tester).spin;
     expect(spin, isNotNull);
@@ -632,7 +647,7 @@ void main() {
     expect(first.wheel.winnerId, isNull);
     await _tap(tester, '편집');
     await _tap(tester, '전체 지우기');
-    await _tap(tester, '완료');
+    await dismissSheet(tester);
     expect(board(tester).layout.sectors, isEmpty);
     await first.leave(tester, DrawGame.wheel);
     await first.open(tester, const WheelScreen(), empty: true);
@@ -681,12 +696,12 @@ void main() {
     await _tap(tester, '공 뽑기');
     await _tap(tester, '이름 편집');
     await _tap(tester, '전체 지우기');
-    await _tap(tester, '완료');
+    await dismissSheet(tester);
     expect(find.text('이름 입력'), findsOneWidget);
     expect(first.balls.history, isEmpty);
   });
 
-  testWidgets('항목 편집과 비중·순서를 분리하고 입력창 없이 배수를 지정해 한 번에 완료한다', (
+  testWidgets('항목 편집과 비중·순서를 분리하고 입력창 없이 배수를 즉시 반영한다', (
     tester,
   ) async {
     final session = _Session();
@@ -718,7 +733,7 @@ void main() {
     );
     expect(find.text('20%'), findsNWidgets(3));
     expect(session.wheel.multipliers, [2, 1, 1, 1]);
-    await _tap(tester, '완료');
+    await dismissSheet(tester);
     expect(find.text('비중·순서'), findsNothing);
     expect(session.wheel.multipliers, [2, 1, 1, 1]);
     await _tap(tester, '돌림판 돌리기');
@@ -736,7 +751,7 @@ void main() {
     expect(find.text('×3'), findsOneWidget);
     await _tap(tester, '모두 ×1');
     expect(find.text('25%'), findsNWidgets(4));
-    await _tap(tester, '완료');
+    await dismissSheet(tester);
     expect(session.wheel.multipliers, [1, 1, 1, 1]);
     expect(session.wheel.winnerId, isNull);
   });
@@ -824,7 +839,7 @@ void main() {
       scrollable: list,
     );
     await step(tester, '테스트항목7 배수 늘리기');
-    await _tap(tester, '완료');
+    await dismissSheet(tester);
     expect(session.wheel.multipliers, [1, 1, 1, 1, 1, 1, 1, 2]);
     await _tap(tester, '돌림판 돌리기');
     expect(session.sounds, [(DrawGame.wheel, Duration.zero)]);
@@ -920,7 +935,7 @@ void main() {
       0,
     );
     await _tap(tester, '이름 편집');
-    await _tap(tester, '완료');
+    await dismissSheet(tester);
     expect(session.balls.history, [0]);
     await _tap(tester, '공 뽑기');
     expect(find.text('민지 2'), findsOneWidget);

@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:quiz_monster/ui/quiz/etc/reaction/view_model/reaction_measurement.dart';
-import 'package:quiz_monster/ui/quiz/etc/reaction/view_model/reaction_state.dart';
+import 'package:quiz_monster/core/provider/quiz_start_statistics_provider.dart';
+import 'package:quiz_monster/data/models/mini_game_key.dart';
+import 'package:quiz_monster/ui/mini_game/reaction/view_model/reaction_measurement.dart';
+import 'package:quiz_monster/ui/mini_game/reaction/view_model/reaction_state.dart';
 
 final reactionViewModelProvider = NotifierProvider.autoDispose(
   ReactionViewModel.new,
@@ -16,8 +18,13 @@ class ReactionViewModel extends Notifier<ReactionState> {
     );
     ref.onDispose(_game.dispose);
     _game.next();
+    _recordStart();
     return state;
   }
+
+  void _recordStart() => ref
+      .read(quizStartStatisticsProvider.notifier)
+      .recordMiniGameStart(MiniGameKey.reaction);
 
   void setActive(bool active) => _game.setActive(active);
   void signalPresented(int attempt) => _game.signalPresented(attempt);
@@ -27,6 +34,8 @@ class ReactionViewModel extends Notifier<ReactionState> {
   void onTapNext() => _game.next();
 
   void resetScreen() {
-    if (state.isComplete) _game.restart();
+    if (!state.isComplete) return;
+    _game.restart();
+    _recordStart();
   }
 }

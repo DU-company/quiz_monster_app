@@ -26,29 +26,11 @@ class SettingsScreen extends ConsumerWidget {
     final version = ref.watch(appVersionProvider);
     final notifications = ref.watch(notificationViewModelProvider);
 
-    ref.listen(notificationViewModelProvider, (previous, next) {
-      // 처리 완료 후 문제가 생긴 경우에만 안내해 중간 상태 토스트를 막는다.
-      if (next.busy ||
-          !(ModalRoute.of(context)?.isCurrent ?? false)) {
-        return;
-      }
-      final needsNotice =
-          next.sync != NotificationSync.idle &&
-          next.sync != NotificationSync.synced;
-      if (needsNotice &&
-          (previous?.busy == true ||
-              previous?.sync != next.sync ||
-              previous?.permission != next.permission)) {
-        DataUtils.showToast(msg: next.description);
-      }
-    });
-
     final canChange =
-        notifications.ready &&
-        (!notifications.busy || notifications.switchValue);
-    final retryStyle = TextButton.styleFrom(
-      foregroundColor: theme.color.primary,
-    );
+        notifications.switchValue ||
+        (!notifications.busy &&
+            (notifications.ready ||
+                notifications.sync != NotificationSync.idle));
     final divider = Divider(height: 1, color: theme.color.divider);
 
     final settings = ListTileTheme.merge(
@@ -68,7 +50,9 @@ class SettingsScreen extends ConsumerWidget {
               title: const Text('알림 허용'),
               trailing: Switch.adaptive(
                 activeTrackColor: theme.color.primary,
-                value: notifications.switchValue,
+                value:
+                    notifications.switchValue &&
+                    !notifications.needsRegistration,
                 onChanged: canChange
                     ? (enabled) =>
                           _setNotifications(context, ref, enabled)
@@ -76,25 +60,6 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
           ),
-          if (!notifications.busy &&
-              (notifications.sync == NotificationSync.failed ||
-                  notifications.sync == NotificationSync.pending))
-            TextButton(
-              style: retryStyle,
-              onPressed: () => ref
-                  .read(notificationViewModelProvider.notifier)
-                  .refresh(),
-              child: const Text('알림 설정 다시 확인'),
-            ),
-          if (!notifications.busy &&
-              notifications.sync == NotificationSync.tokenConflict)
-            TextButton(
-              style: retryStyle,
-              onPressed: () => ref
-                  .read(notificationViewModelProvider.notifier)
-                  .renewToken(),
-              child: const Text('알림 등록 다시 시도'),
-            ),
           divider,
           Semantics(
             onTapHint: '문의 이메일 주소 복사',
@@ -205,20 +170,40 @@ class SettingsScreen extends ConsumerWidget {
     bool enabled,
   ) async {
     final notifier = ref.read(notificationViewModelProvider.notifier);
-    final permission = ref
-        .read(notificationViewModelProvider)
-        .permission;
-    if (!enabled || permission != AuthorizationStatus.denied) {
+    var current = ref.read(notificationViewModelProvider);
+    if (!current.ready) {
+      await notifier.refresh();
+      if (!context.mounted) return;
+      current = ref.read(notificationViewModelProvider);
+      if (!current.ready || current.switchValue == enabled) {
+        _showChangeError(context, current);
+        return;
+      }
+    }
+    if (enabled && current.needsRegistration) {
+      await notifier.renewToken();
+      if (context.mounted) {
+        _showChangeError(
+          context,
+          ref.read(notificationViewModelProvider),
+        );
+      }
+      return;
+    }
+    if (!enabled ||
+        current.permission != AuthorizationStatus.denied) {
       await notifier.setEnabled(enabled);
-      if (!context.mounted ||
-          !enabled ||
-          ref.read(notificationViewModelProvider).permission !=
-              AuthorizationStatus.denied) {
+      if (!context.mounted) return;
+      current = ref.read(notificationViewModelProvider);
+      if (current.enabled != enabled || current.busy) return;
+      if (!enabled ||
+          current.permission != AuthorizationStatus.denied) {
+        _showChangeError(context, current);
         return;
       }
     }
 
-    if (!context.mounted) return;
+    if (ModalRoute.isCurrentOf(context) != true) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => BaseConfirmDialog(
@@ -247,6 +232,19 @@ class SettingsScreen extends ConsumerWidget {
           msg: '앱 설정을 열지 못했어요. 기기 설정에서 직접 변경해 주세요.',
         );
       }
+    }
+  }
+
+  // 앱 시작이나 백그라운드 복귀 시의 자동 동기화는 조용히 처리한다.
+  void _showChangeError(
+    BuildContext context,
+    NotificationState state,
+  ) {
+    final message = state.changeError;
+    if (message != null &&
+        !state.busy &&
+        ModalRoute.isCurrentOf(context) == true) {
+      DataUtils.showToast(msg: message);
     }
   }
 

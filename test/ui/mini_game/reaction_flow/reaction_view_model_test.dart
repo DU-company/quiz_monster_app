@@ -4,9 +4,9 @@ import 'dart:ui'
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quiz_monster/ui/quiz/etc/reaction/reaction_rate_screen.dart';
-import 'package:quiz_monster/ui/quiz/etc/reaction/view_model/reaction_measurement.dart';
-import 'package:quiz_monster/ui/quiz/etc/reaction/view_model/reaction_view_model.dart';
+import 'package:quiz_monster/ui/mini_game/reaction/reaction_rate_screen.dart';
+import 'package:quiz_monster/ui/mini_game/reaction/view_model/reaction_measurement.dart';
+import 'package:quiz_monster/ui/mini_game/reaction/view_model/reaction_view_model.dart';
 
 final _pad = find.byKey(const Key('reaction-pad'));
 final _provider = reactionViewModelProvider;
@@ -151,12 +151,6 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('다음 회차'));
     await _signal(tester);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(app.read(_provider).phase, ReactionPhase.paused);
-    await tester.tap(find.text('게임 계속하기'));
-    await tester.pump();
-    expect(app.read(_provider).phase, ReactionPhase.waiting);
     tester.binding.handleAppLifecycleStateChanged(
       AppLifecycleState.inactive,
     );

@@ -14,6 +14,7 @@ import 'package:quiz_monster/ui/quiz/detail/widgets/quiz_detail_success_view.dar
 import 'package:quiz_monster/ui/quiz/etc/liar/liar_view_model.dart';
 import 'package:quiz_monster/ui/quiz/pass/view_model/pass_view_model.dart';
 import 'package:quiz_monster/ui/quiz_settings/level/level_provider.dart';
+import 'package:quiz_monster/ui/quiz_settings/player/set_player_screen.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/set_time_view_model.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/time_count_screen.dart';
 
@@ -24,14 +25,9 @@ void leaveResult(BuildContext context, WidgetRef ref) {
 }
 
 class ResultActions extends ConsumerStatefulWidget {
-  const ResultActions({
-    super.key,
-    required this.roundId,
-    this.onReactionReplay,
-  });
+  const ResultActions({super.key, required this.roundId});
 
   final int? roundId;
-  final VoidCallback? onReactionReplay;
 
   @override
   ConsumerState<ResultActions> createState() => _ResultActionsState();
@@ -48,7 +44,7 @@ class _ResultActionsState extends ConsumerState<ResultActions> {
     final id = widget.roundId;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_current) return;
-      // 평균 화면과 별도 결과 경로 모두 첫 프레임 이후 한 번만 기록한다.
+      // 결과 화면의 첫 프레임 이후 한 번만 기록한다.
       ref.read(quizRoundProvider.notifier).resultViewed(id);
     });
   }
@@ -57,9 +53,7 @@ class _ResultActionsState extends ConsumerState<ResultActions> {
     if (_pending || !_current) return;
     final rounds = ref.read(quizRoundProvider.notifier);
     final round = rounds.resultFor(widget.roundId)?.round;
-    if (round == null ||
-        (round.type == QuizType.reaction &&
-            widget.onReactionReplay == null)) {
+    if (round == null) {
       showDialog<void>(
         context: context,
         builder: (dialog) => BaseConfirmDialog(
@@ -83,12 +77,9 @@ class _ResultActionsState extends ConsumerState<ResultActions> {
       passes: round.passes,
       players: round.players,
       liars: round.liars,
+      publicGood: round.publicGood,
       onContinue: () {
         if (!_current) return;
-        if (round.type == QuizType.reaction) {
-          widget.onReactionReplay!();
-          return;
-        }
         ref.read(currentIndexProvider.notifier).state = 0;
         ref.invalidate(showAnswerProvider);
         ref.invalidate(pageControllerProvider);
@@ -115,21 +106,30 @@ class _ResultActionsState extends ConsumerState<ResultActions> {
   Widget build(BuildContext context) {
     // 결과에서는 다음 시작용 광고만 준비하고, 노출 판단은 시작 확정에 맡긴다.
     ref.watch(interstitialAdViewModelProvider.notifier);
+    final edit = ref.watch(
+      quizRoundProvider.select(
+        (round) => round?.type == QuizType.publicGood,
+      ),
+    );
     final colors = ref.watch(themeServiceProvider).color;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
           Expanded(
-            flex: 2,
+            flex: edit ? 3 : 2,
             child: PrimaryButton(
-              label: '홈으로',
+              label: edit ? '설정 변경' : '홈으로',
               backgroundColor: colors.mutedSurface,
               foregroundColor: colors.ink,
               onPressed: _pending
                   ? null
                   : () {
                       if (!_pending && _current) {
+                        if (edit) {
+                          context.goNamed(PlayerScreen.routeName);
+                          return;
+                        }
                         _pending = true;
                         leaveResult(context, ref);
                       }

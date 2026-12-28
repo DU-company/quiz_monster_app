@@ -45,8 +45,7 @@ class TimeViewModel extends Notifier<Duration> {
     if (quiz == null ||
         quiz.id <= 0 ||
         quiz.type == null ||
-        quiz.type == QuizType.liar ||
-        quiz.type == QuizType.reaction) {
+        quiz.type == QuizType.liar) {
       return;
     }
     _startConfirmed = true;

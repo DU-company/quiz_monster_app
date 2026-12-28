@@ -17,6 +17,7 @@ import 'package:quiz_monster/ui/ad/adaptive_banner.dart';
 import 'package:quiz_monster/ui/ad/banner_ad_view_model.dart';
 import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_view_model.dart';
+import 'package:quiz_monster/ui/quiz/etc/fly/fly_screen.dart';
 import 'package:quiz_monster/ui/quiz/timing/quiz_sound.dart';
 import 'package:quiz_monster/ui/settings/notification_listener.dart'
     as app;
@@ -37,7 +38,7 @@ class _Notifications extends FakeService {
 class _Home extends QuizViewModel {
   @override
   PaginationState build() =>
-      PaginationSuccess(items: [quiz(100, QuizType.reaction)]);
+      PaginationSuccess(items: [quiz(100, QuizType.fly)]);
 }
 
 class _Offline extends Fake implements QuizDataSource {}
@@ -119,6 +120,10 @@ void main() {
     expect(find.text('찜한 퀴즈'), findsOneWidget);
     await tester.tap(find.text('test'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('게임 설정하기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('다음'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('시작하기'));
     await tester.pumpAndSettle();
     expect(find.byKey(ObjectKey(banner)), findsOneWidget);
@@ -127,7 +132,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump();
-    expect(find.text('1/5 회'), findsOneWidget);
+    expect(find.byType(FlyScreen), findsOneWidget);
     final round = container.read(quizRoundProvider)!;
     expect(round.entry, GameEntry.wishlist);
     await tester.binding.handlePopRoute();
@@ -156,9 +161,9 @@ void main() {
     await tester.tap(find.text('게임 계속하기'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('1/5 회'), findsOneWidget);
+    expect(find.byType(FlyScreen), findsOneWidget);
     expect(events.where((e) => e['event'] == 'game_exit'), isEmpty);
-    await tester.tap(find.byTooltip('뒤로 가기'));
+    await tester.tap(find.byTooltip('게임 종료'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('종료하기'));

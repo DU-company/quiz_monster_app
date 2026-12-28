@@ -120,7 +120,8 @@ void main() {
       expect(labels.any(number.overlaps), isFalse);
       labels.add(number);
     }
-    expect(find.bySemanticsLabel('총 18마리'), findsOneWidget);
+    expect(find.bySemanticsLabel('18 마리'), findsOneWidget);
+    expect(find.text('몇 마리?'), findsNothing);
     expect(find.bySemanticsLabel('18'), findsNothing);
   }
 
@@ -140,11 +141,14 @@ void main() {
     expect(beat, isNot(closeTo(firstBeat, .001)));
     expect(_positions(tester), isNot(start));
     expect(find.text('다음 문제'), findsNothing);
-    expect(find.text('총 18마리'), findsNothing);
+    expect(find.text('몇 마리?'), findsOneWidget);
+    expect(find.text('18 마리'), findsNothing);
+    final board = tester.getRect(_field);
 
     final last = _positions(tester);
     await tester.tap(find.text('정답 확인'));
     await tester.pump(_frame);
+    expect(tester.getRect(_field), board);
     expect(_positions(tester), last);
     verifyNumbers(tester);
 
@@ -156,6 +160,7 @@ void main() {
 
     revealed = false;
     await show(tester, round: 2);
+    expect(find.text('몇 마리?'), findsOneWidget);
     expect(find.text('정답 확인'), findsOneWidget);
     expect(_positions(tester), isNot(last));
   });
@@ -192,7 +197,7 @@ void main() {
     expect(_positions(tester), last);
     expect(wingWidth(tester, 0), closeTo(beat, .001));
     expect(find.text('시간 종료'), findsOneWidget);
-    expect(find.text('총 18마리'), findsNothing);
+    expect(find.text('18 마리'), findsNothing);
     expect(find.text('1'), findsNothing);
     await tester.tap(find.text('정답 확인'));
     await tester.pump(_frame);
@@ -213,14 +218,14 @@ void main() {
     final button = tester.getRect(find.byType(OutlinedButton));
     expect(button.bottom, divider.bottom);
     expect(
-      tester.getCenter(find.text('파리를 세어 보세요')).dy,
+      tester.getCenter(find.text('몇 마리?')).dy,
       lessThan(divider.center.dy),
     );
     await tester.tap(find.text('정답 확인'));
     await tester.pump(_frame);
     expect(tester.getRect(find.byType(OutlinedButton)), button);
     expect(
-      tester.getCenter(find.text('총 18마리')).dy,
+      tester.getCenter(find.text('18 마리')).dy,
       lessThan(divider.center.dy),
     );
     expect(find.text('다음 문제').hitTestable(), findsOneWidget);

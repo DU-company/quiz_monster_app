@@ -21,8 +21,6 @@ import 'package:quiz_monster/ui/quiz/detail/quiz_detail_screen.dart';
 import 'package:quiz_monster/ui/quiz/detail/view_model/quiz_detail_state.dart';
 import 'package:quiz_monster/ui/quiz/detail/view_model/quiz_detail_view_model.dart';
 import 'package:quiz_monster/ui/quiz/etc/liar/liar_view_model.dart';
-import 'package:quiz_monster/ui/quiz/etc/reaction/reaction_rate_screen.dart';
-import 'package:quiz_monster/ui/quiz/etc/reaction/view_model/reaction_view_model.dart';
 import 'package:quiz_monster/ui/quiz/pass/view_model/pass_view_model.dart';
 import 'package:quiz_monster/ui/quiz_settings/level/level_provider.dart';
 import 'package:quiz_monster/ui/quiz_settings/level/set_level_screen.dart';
@@ -407,7 +405,7 @@ void main() {
   testWidgets('잘못된 설정 경로에서는 시작하지 않고 복귀를 안내한다', (tester) async {
     container.read(selectedQuizProvider.notifier).state = quiz(
       100,
-      QuizType.reaction,
+      QuizType.liar,
     );
     await mount(tester, const SetTimeScreen());
     expect(find.text('퀴즈를 다시 선택해 주세요.'), findsOneWidget);
@@ -717,33 +715,37 @@ void main() {
         expect(source.ids, isEmpty);
         expect(ad.starts, isEmpty);
         await tap('test');
-        if (type != QuizType.reaction) {
-          await tap('게임 설정하기');
-          if (type == QuizType.liar) {
-            expect(find.text('참여 인원'), findsOneWidget);
-            expect(find.text('라이어'), findsOneWidget);
-          } else {
-            if (type == QuizType.pass) {
-              expect(
-                container.read(passViewModelProvider).passCount,
-                3,
-              );
-            } else {
-              expect(find.text('랜덤'), findsOneWidget);
-              expect(container.read(levelProvider), isNull);
-            }
-            await tap('다음');
+        await tap('게임 설정하기');
+        if (type == QuizType.publicGood) {
+          expect(find.text('참여 인원'), findsOneWidget);
+          await tap('다음');
+          expect(find.text('주제 설정'), findsOneWidget);
+        } else if (type == QuizType.liar) {
+          expect(find.text('참여 인원'), findsOneWidget);
+          expect(find.text('라이어'), findsOneWidget);
+        } else {
+          if (type == QuizType.pass) {
             expect(
-              find.text(type == QuizType.pass ? '03:00' : '00:05'),
-              findsOneWidget,
+              container.read(passViewModelProvider).passCount,
+              3,
             );
+          } else {
+            expect(find.text('랜덤'), findsOneWidget);
+            expect(container.read(levelProvider), isNull);
           }
+          await tap('다음');
+          expect(
+            find.text(type == QuizType.pass ? '03:00' : '00:05'),
+            findsOneWidget,
+          );
         }
         expect(source.ids, isEmpty);
         expect(find.textContaining('전면 광고'), findsNothing);
         ad.deferCompletion = true;
         final confirm = find.text(
-          type == QuizType.liar ? '게임 시작' : '시작하기',
+          type == QuizType.liar || type == QuizType.publicGood
+              ? '게임 시작'
+              : '시작하기',
         );
         await tester.tap(confirm);
         await tester.tap(confirm);
@@ -795,103 +797,4 @@ void main() {
       expect(find.text('countdown'), findsOneWidget);
     });
   }
-
-  testWidgets(
-    'reaction initial cancel is zero, confirm and duplicate callback count once',
-    (tester) async {
-      await mount(
-        tester,
-        Builder(
-          builder: (context) => TextButton(
-            onPressed: () => showDialog(
-              context: context,
-              builder: (_) => StartQuizDialog(
-                model: quiz(100, QuizType.reaction),
-              ),
-            ),
-            child: const Text('open'),
-          ),
-        ),
-      );
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('닫기'));
-      await tester.pumpAndSettle();
-      expect(source.ids, isEmpty);
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-      ad.deferCompletion = true;
-      await tester.tap(find.text('시작하기'));
-      await tester.tap(find.text('시작하기'));
-      ad.continuations.single();
-      ad.continuations.single();
-      await tester.pumpAndSettle();
-      expect(source.ids, [100]);
-      expect(find.text('countdown'), findsOneWidget);
-      expect(ad.starts, [1]);
-    },
-  );
-
-  testWidgets('반응속도는 다시 한 판 연타와 지연된 광고 콜백에도 측정을 한 번 초기화한다', (
-    tester,
-  ) async {
-    container.read(selectedQuizProvider.notifier).state = quiz(
-      100,
-      QuizType.reaction,
-    );
-    await tester.binding.setSurfaceSize(const Size(400, 1000));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    container
-        .read(quizRoundProvider.notifier)
-        .start(onContinue: proceed);
-    ad.deferCompletion = true;
-    await mount(tester, const ReactionRateScreen());
-    Future<void> finishGame() async {
-      for (var i = 0; i < 5; i++) {
-        await tester.pump(const Duration(seconds: 5));
-        await tester.tap(find.byKey(const Key('reaction-pad')));
-        await tester.pump();
-        if (i < 4) {
-          await tester.tap(find.text('다음 회차'));
-          await tester.pump();
-        }
-      }
-      await tester.pump();
-    }
-
-    await finishGame();
-    expect(source.ids, [100]);
-    await tester.tap(find.text('다시 한 판'));
-    await tester.tap(find.text('다시 한 판'));
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(source.ids, [100, 100]);
-    expect(ad.starts, [1, 2]);
-    expect(
-      container.read(reactionViewModelProvider).isComplete,
-      isTrue,
-    );
-    ad.continuations.last();
-    ad.continuations.last();
-    await tester.pump();
-    final reset = container.read(reactionViewModelProvider);
-    expect(reset.currentStep, 1);
-    expect(reset.resultList, isEmpty);
-    expect(events.map((e) => e['event']), [
-      'game_start_confirmed',
-      'game_playable',
-      'game_completed',
-      'result_viewed',
-      'game_start_confirmed',
-      'game_playable',
-      'replay_started',
-    ]);
-    expect(events[4]['entry'], 'replay');
-    expect(events.last['source_round_id'], 1);
-    await finishGame();
-    await tester.tap(find.text('다시 한 판'));
-    await tester.pump();
-    expect(source.ids, [100, 100, 100]);
-    await tester.pumpWidget(const SizedBox());
-    container.dispose();
-  });
 }

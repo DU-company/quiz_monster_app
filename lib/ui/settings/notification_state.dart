@@ -34,30 +34,19 @@ class NotificationState {
 
   bool get switchValue => enabled && permitted;
 
-  String get description {
-    if (!ready) return busy ? '알림 설정을 확인하고 있어요.' : '알림 기능을 준비하고 있어요.';
-    if (sync == NotificationSync.authFailed) {
-      return '알림 등록 정보를 확인하지 못했어요. 개발자에게 문의해 주세요.';
-    }
-    if (sync == NotificationSync.conflict) {
-      return '다른 알림 설정이 먼저 반영됐어요. 알림을 다시 선택해 주세요.';
-    }
-    if (sync == NotificationSync.tokenConflict) {
-      return '알림 등록을 완료하지 못했어요. 다시 등록해 주세요.';
-    }
-    if (busy) return '알림 설정을 저장하고 있어요.';
-    if (sync == NotificationSync.failed) {
-      return '설정을 반영하지 못했어요. 다시 시도해 주세요.';
-    }
-    if (sync == NotificationSync.unavailable) {
-      return '알림 서비스 연결을 준비하고 있어요.';
-    }
-    if (sync == NotificationSync.pending) {
-      return '설정을 반영하는 중이에요. 연결 후 다시 확인해 주세요.';
-    }
-    if (enabled && !permitted) return '기기 설정에서 퀴즈몬스터의 알림을 허용해 주세요.';
-    return switchValue ? '알림을 받을 수 있어요.' : '알림을 받지 않아요.';
-  }
+  // 다른 설치와 토큰이 겹치면 사용자가 스위치를 다시 켤 때만 재등록한다.
+  bool get needsRegistration =>
+      switchValue && sync == NotificationSync.tokenConflict;
+
+  String? get changeError => switch (sync) {
+    NotificationSync.idle || NotificationSync.synced => null,
+    NotificationSync.authFailed => '알림 등록 정보를 확인하지 못했습니다.',
+    NotificationSync.tokenConflict => '알림 등록에 실패했습니다. 다시 켜 주세요.',
+    NotificationSync.conflict => '다른 설정이 먼저 반영됐습니다. 다시 선택해 주세요.',
+    NotificationSync.failed ||
+    NotificationSync.unavailable ||
+    NotificationSync.pending => '알림 설정 동기화에 실패했습니다. 연결을 확인해 주세요.',
+  };
 
   NotificationState copyWith({
     bool? ready,

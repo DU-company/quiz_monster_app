@@ -67,6 +67,32 @@ void main() {
     expect(player.calls.skip(4), ['stop', 'dispose']);
   });
 
+  testWidgets('반복음은 준비 도중 한 주기가 지나도 현재 위치부터 반복하고 명시적으로 중지한다', (
+    tester,
+  ) async {
+    player = _Player();
+    sound = TimedSound(
+      player,
+      'audio/qmon_sleep.mp3',
+      const Duration(milliseconds: 3150),
+      loop: true,
+    );
+    sound.play(Duration.zero);
+    await tester.pump(const Duration(milliseconds: 3200));
+    player.prepared.complete();
+    await tester.pump();
+    sound.stop();
+    await sound.dispose();
+    expect(player.calls, [
+      ReleaseMode.loop,
+      'audio/qmon_sleep.mp3',
+      const Duration(milliseconds: 50),
+      'play',
+      'stop',
+      'dispose',
+    ]);
+  });
+
   testWidgets('짧은 틱은 준비 시간이 걸려도 소리의 첫 부분을 잘라내지 않는다', (tester) async {
     player = _Player();
     sound = TimedSound(

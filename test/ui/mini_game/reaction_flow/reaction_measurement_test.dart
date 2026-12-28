@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quiz_monster/ui/quiz/etc/reaction/view_model/reaction_measurement.dart';
+import 'package:quiz_monster/ui/mini_game/reaction/view_model/reaction_measurement.dart';
 
 class _Delay extends Fake implements Random {
   _Delay(this.extra);

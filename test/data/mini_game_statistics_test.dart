@@ -45,7 +45,15 @@ void main() {
       await dataSource.recordMiniGameStart(game);
     }
     expect(calls.map((r) => jsonDecode(r.body)), [
-      for (final key in ['dice', 'yut', 'wheel', 'balls'])
+      for (final key in [
+        'dice',
+        'yut',
+        'wheel',
+        'balls',
+        'wake',
+        'reaction',
+        'sense_timer',
+      ])
         {'p_game_key': key},
     ]);
     for (final request in calls) {

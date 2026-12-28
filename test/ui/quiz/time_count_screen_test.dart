@@ -207,7 +207,7 @@ void main() {
       app
           .read(quizRoundProvider.notifier)
           .start(
-            duration: const Duration(seconds: 65),
+            duration: Duration(seconds: 65),
             passes: 0,
             players: 3,
             liars: 1,
@@ -270,7 +270,6 @@ void main() {
       '시간 안에 최대한 많이 맞히기',
     ),
     (QuizType.liar, '참가자 3명   ·   라이어 1명', '자기 차례에만 화면 확인'),
-    (QuizType.reaction, '유효 측정 5회', '초록색으로 바뀌는 순간 누르기'),
     (
       QuizType.fly,
       '난이도 보통   ·   문제당 1분 5초   ·   5문제',
@@ -306,6 +305,7 @@ void main() {
       passes: 9,
       players: null,
       liars: null,
+      publicGood: null,
     );
     expect(
       guideFor(round(QuizType.image), null)?.settings,
@@ -517,7 +517,7 @@ void main() {
       tester,
       home: true,
       size: const Size(520, 860),
-      type: QuizType.reaction,
+      type: QuizType.fly,
     );
     final first = ads.single;
     first.ready();

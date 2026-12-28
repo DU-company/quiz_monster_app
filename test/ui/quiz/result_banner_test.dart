@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart' show AdSize;
 import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/core/provider/selected_quiz_provider.dart';
 import 'package:quiz_monster/data/data_sources/quiz_statistics_data_source.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
+import 'package:quiz_monster/data/models/public_good.dart';
 import 'package:quiz_monster/ui/ad/adaptive_banner.dart';
 import 'package:quiz_monster/ui/ad/banner_ad_view_model.dart';
 import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
 import 'package:quiz_monster/ui/ad/monetization_settings_provider.dart';
-import 'package:quiz_monster/ui/common/layout/default_layout.dart';
-import 'package:quiz_monster/ui/quiz/etc/reaction/reaction_rate_screen.dart';
-import 'package:quiz_monster/ui/quiz/etc/reaction/view_model/reaction_view_model.dart';
 import 'package:quiz_monster/ui/quiz/pass/pass_result_screen.dart';
 import 'package:quiz_monster/ui/quiz/pass/view_model/pass_state.dart';
+import 'package:quiz_monster/ui/quiz_settings/time/time_count_screen.dart';
 
 import '../../data/quiz_statistics_test.dart'
     show FakeStatisticsSource, quiz;
@@ -92,7 +92,9 @@ void main() {
     addTearDown(app.dispose);
     app.read(selectedQuizProvider.notifier).state = quiz(1, type);
     final rounds = app.read(quizRoundProvider.notifier);
+    const voteSettings = PublicGoodSettings(players: 3);
     rounds.start(
+      publicGood: type == QuizType.publicGood ? voteSettings : null,
       duration: const Duration(seconds: 10),
       players: 3,
       liars: 1,
@@ -100,46 +102,46 @@ void main() {
       onContinue: () {},
     );
     final id = app.read(quizRoundProvider)!.id;
-    if (type != QuizType.reaction) {
-      rounds.playable(id);
-      if (type == QuizType.image) rounds.imageDisplayed(id, 0);
-      if (type == QuizType.question) rounds.lastQuestion(id, 1);
-      final completed = rounds.complete(
-        id,
-        count: 1,
-        pass: type == QuizType.pass
-            ? pass ?? PassState(itemCount: 1, correctWords: ['사과'])
-            : null,
-        liarIndices: type == QuizType.liar ? {0} : null,
-        word: type == QuizType.liar ? '사과' : null,
-      );
-      expect(completed, type != QuizType.fly);
-    }
+    rounds.playable(id);
+    if (type == QuizType.image) rounds.imageDisplayed(id, 0);
+    if (type == QuizType.question) rounds.lastQuestion(id, 1);
+    final completed = rounds.complete(
+      id,
+      count: 1,
+      ballots: type == QuizType.publicGood
+          ? const BallotBox(voteSettings)
+                .cast(VoteChoice.common)
+                .cast(VoteChoice.personal)
+                .cast(VoteChoice.common)
+          : null,
+      pass: type == QuizType.pass
+          ? pass ?? PassState(itemCount: 1, correctWords: ['사과'])
+          : null,
+      liarIndices: type == QuizType.liar ? {0} : null,
+      word: type == QuizType.liar ? '사과' : null,
+    );
+    expect(completed, type != QuizType.fly);
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) =>
+              ResultScreen(roundId: missing ? null : id),
+        ),
+        GoRoute(
+          path: '/count',
+          name: TimeCountScreen.routeName,
+          builder: (_, _) => const Text('카운트다운'),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: app,
-        child: MaterialApp(
-          home: type == QuizType.reaction
-              ? const DefaultLayout(
-                  needPadding: false,
-                  child: ReactionRateScreen(),
-                )
-              : ResultScreen(roundId: missing ? null : id),
-        ),
+        child: MaterialApp.router(routerConfig: router),
       ),
     );
-    if (type == QuizType.reaction) {
-      for (var i = 1; i <= 5; i++) {
-        await tester.pump(const Duration(seconds: 5));
-        expect(sdk.ads, isEmpty);
-        await tester.tap(find.byKey(const Key('reaction-pad')));
-        await tester.pump();
-        if (i < 5) {
-          await tester.tap(find.text('다음 회차'));
-          await tester.pump();
-        }
-      }
-    }
     await tester.pumpAndSettle();
     expect(start.decisions, [1]);
     expect(starts.ids, [1]);
@@ -147,7 +149,14 @@ void main() {
 
   List<Rect> buttons(WidgetTester tester) => [
     tester.getRect(find.widgetWithText(OutlinedButton, '다시 한 판')),
-    tester.getRect(find.widgetWithText(OutlinedButton, '홈으로')),
+    tester.getRect(
+      find.widgetWithText(
+        OutlinedButton,
+        app.read(quizRoundProvider)?.publicGood != null
+            ? '설정 변경'
+            : '홈으로',
+      ),
+    ),
   ];
 
   for (final type in QuizType.values.where(
@@ -233,9 +242,8 @@ void main() {
       final banner = find.byKey(ObjectKey(ad));
       final element = tester.element(banner);
       final before = buttons(tester);
-      final reaction = type == QuizType.reaction;
       expect(banner.hitTestable(), findsOneWidget);
-      final cancel = find.text(reaction ? '게임 계속하기' : '취소');
+      final cancel = find.text('취소');
       final close = find.byTooltip('결과 닫기');
       await tester.tap(close);
       await tester.pumpAndSettle();
@@ -367,7 +375,7 @@ void main() {
   });
 
   testWidgets('결과 배너를 개별 중단하거나 설정을 잃어도 다시 한 판이 동작한다', (tester) async {
-    await mount(tester, QuizType.reaction, mutableSettings: true);
+    await mount(tester, QuizType.question, mutableSettings: true);
     final ad = sdk.ads.single..loaded();
     await tester.pump();
     const other = {
@@ -390,10 +398,8 @@ void main() {
     await tester.pump();
     expect(starts.ids, [1, 1]);
     expect(start.decisions, [1, 2]);
-    expect(app.read(reactionViewModelProvider).currentStep, 1);
-    expect(app.read(reactionViewModelProvider).resultList, isEmpty);
-    await tester.pumpWidget(const SizedBox.shrink());
-    app.dispose();
+    await tester.pumpAndSettle();
+    expect(find.text('카운트다운'), findsOneWidget);
   });
 
   testWidgets('파리와 결과 정보가 유실된 화면에서는 배너를 요청하지 않는다', (tester) async {
@@ -405,7 +411,7 @@ void main() {
     expect(find.text('다시 한 판'), findsNothing);
   });
 
-  for (final type in [QuizType.question, QuizType.reaction]) {
+  for (final type in [QuizType.question, QuizType.image]) {
     testWidgets('$type 다시 한 판의 시작 전 전면 광고가 열리면 배너가 사라진다', (
       tester,
     ) async {
