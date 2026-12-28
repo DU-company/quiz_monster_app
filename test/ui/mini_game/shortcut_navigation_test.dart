@@ -113,7 +113,7 @@ void main() {
           .map((name) => tester.getCenter(find.text(name)).dx)
           .toList();
       expect(x, orderedEquals([...x]..sort()));
-      expect(find.text('1 / 2'), findsOneWidget);
+      expect(find.text('1 / 2'), findsNothing);
       final plays = <String>[];
       for (final (name, screen, action, game) in [
         ('주사위', DiceScreen, '굴리기', ThrowGame.dice),
@@ -214,9 +214,9 @@ void main() {
         await tester.tap(find.byTooltip('뒤로 가기'));
         await _transition(tester);
       }
-      await tester.tap(find.byTooltip('다음 미니게임'));
+      await tester.drag(find.text('추첨볼'), const Offset(-260, 0));
       await _transition(tester);
-      expect(find.text('2 / 2'), findsOneWidget);
+      expect(find.text('2 / 2'), findsNothing);
       await tester.tap(find.text('퀴몬 깨우기'));
       await _transition(tester);
       expect(find.byType(WakeScreen), findsOneWidget);

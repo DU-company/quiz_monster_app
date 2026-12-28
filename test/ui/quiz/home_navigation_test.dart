@@ -139,7 +139,7 @@ void main() {
         _model(1, QuizGroup.guess, '퀴즈'),
       ], size: size);
       if (size.width < size.height) {
-        await tester.tap(find.byTooltip('다음 미니게임'));
+        await tester.drag(find.text('추첨볼'), const Offset(-260, 0));
         await tester.pumpAndSettle();
       }
       await tester.tap(find.text('퀴몬 깨우기'));

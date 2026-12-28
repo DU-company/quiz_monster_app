@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/mini_game_shortcuts.dart';
 
 const _assets = ['dice', 'yut', 'wheel', 'balls'];
@@ -45,6 +46,36 @@ Widget _home(
   );
 }
 
+void _expectPage(WidgetTester tester, int page, int total) {
+  final indicator = find.bySemanticsLabel('미니게임 페이지');
+  expect(tester.getSemantics(indicator).value, '총 $total쪽 중 $page쪽');
+  expect(find.text('$page / $total'), findsNothing);
+  final dots = find.descendant(
+    of: indicator,
+    matching: find.byType(DecoratedBox),
+  );
+  expect(dots, findsNWidgets(total));
+  final viewport = tester.getRect(find.byType(PageView));
+  final first = tester.getCenter(dots.first);
+  final last = tester.getCenter(dots.last);
+  expect(first.dy, greaterThan(viewport.bottom));
+  expect((first.dx + last.dx) / 2, closeTo(viewport.center.dx, 0.5));
+  final colors = ProviderScope.containerOf(
+    tester.element(indicator),
+    listen: false,
+  ).read(themeServiceProvider).color;
+  for (var i = 0; i < total; i++) {
+    final dot =
+        tester.widget<DecoratedBox>(dots.at(i)).decoration
+            as BoxDecoration;
+    expect(dot.shape, BoxShape.circle);
+    expect(
+      dot.color,
+      i + 1 == page ? colors.primary : isNot(colors.primary),
+    );
+  }
+}
+
 void main() {
   testWidgets('실행 가능한 게임이 없으면 제목과 영역을 숨긴다', (tester) async {
     await tester.pumpWidget(_home(0, []));
@@ -63,7 +94,7 @@ void main() {
     await tester.pumpWidget(_home(4, taps, controller: home));
     expect(find.byType(PageView), findsNothing);
     expect(find.byTooltip('다음 미니게임'), findsNothing);
-    expect(find.text('1 / 1'), findsNothing);
+    expect(find.bySemanticsLabel('미니게임 페이지'), findsNothing);
     for (final label in _labels) {
       expect(find.text(label), findsOneWidget);
       await tester.tap(find.text(label));
@@ -77,54 +108,82 @@ void main() {
     expect(taps, hasLength(5));
   });
 
-  testWidgets('5개는 쪽수와 버튼을 표시하고 마지막 쪽의 빈칸은 동작하지 않는다', (tester) async {
+  testWidgets('좌우 스와이프로 페이지를 넘기고 양 끝이나 빈칸에서는 게임을 실행하지 않는다', (
+    tester,
+  ) async {
     final taps = <int>[];
     await tester.pumpWidget(_home(5, taps));
-    expect(find.text('1 / 2'), findsOneWidget);
-    await tester.tap(find.byTooltip('이전 미니게임'));
+    final area = find.byType(PageView);
+    expect(find.byTooltip('이전 미니게임'), findsNothing);
+    expect(find.byTooltip('다음 미니게임'), findsNothing);
+    _expectPage(tester, 1, 2);
+    await tester.drag(area, const Offset(220, 0));
     await tester.pumpAndSettle();
-    expect(find.text('1 / 2'), findsOneWidget);
-    await tester.tap(find.byTooltip('다음 미니게임'));
+    _expectPage(tester, 1, 2);
+    await tester.drag(find.text('추첨볼'), const Offset(-220, 0));
     await tester.pumpAndSettle();
-    expect(find.text('2 / 2'), findsOneWidget);
-    await tester.tap(find.byTooltip('다음 미니게임'));
+    _expectPage(tester, 2, 2);
+    await tester.drag(area, const Offset(-220, 0));
     await tester.pumpAndSettle();
-    expect(find.text('2 / 2'), findsOneWidget);
-    await tester.tapAt(tester.getCenter(find.byType(PageView)));
+    _expectPage(tester, 2, 2);
+    await tester.tapAt(tester.getCenter(area));
     expect(taps, isEmpty);
     await tester.tap(find.text('게임 5'));
     expect(taps, [5]);
-    await tester.tap(find.byTooltip('이전 미니게임'));
+    await tester.drag(find.text('게임 5'), const Offset(220, 0));
     await tester.pumpAndSettle();
-    expect(find.text('1 / 2'), findsOneWidget);
+    _expectPage(tester, 1, 2);
+    expect(taps, [5]);
   });
 
-  testWidgets('9개는 세로로 세 쪽을 탐색하고 양 끝에서는 홈으로 스크롤한다', (tester) async {
+  testWidgets('넘기는 중에도 페이지 경계와 카드 사이의 간격이 같다', (tester) async {
+    final taps = <int>[];
+    Rect tile(String label) =>
+        tester.getRect(find.widgetWithText(InkWell, label));
+    await tester.pumpWidget(_home(4, taps));
+    final first = tile('주사위');
+    final last = tile('추첨볼');
+    final gap = last.left - tile('돌림판').right;
+    expect(gap, greaterThan(0));
+
+    await tester.pumpWidget(_home(7, taps));
+    expect(tile('주사위'), first);
+    expect(tile('추첨볼'), last);
+    final gesture = await tester.startGesture(last.center);
+    await gesture.moveBy(const Offset(-30, 0));
+    await gesture.moveBy(const Offset(-110, 0));
+    await tester.pump();
+    expect(tile('게임 5').left - tile('추첨볼').right, closeTo(gap, 0.01));
+    await gesture.moveBy(const Offset(-90, 0));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(tile('게임 5').left, closeTo(first.left, 0.01));
+    expect(tile('게임 5').width, closeTo(first.width, 0.01));
+    expect(taps, isEmpty);
+  });
+
+  testWidgets('세로 드래그는 중간 페이지에서도 홈만 스크롤한다', (tester) async {
     final taps = <int>[];
     final home = ScrollController();
     addTearDown(home.dispose);
     await tester.pumpWidget(_home(9, taps, controller: home));
     final area = find.byType(PageView);
-    expect(find.text('1 / 3'), findsOneWidget);
-    for (final next in [2, 3]) {
-      await tester.drag(area, const Offset(0, -80));
-      await tester.pumpAndSettle();
-      expect(find.text('$next / 3'), findsOneWidget);
-      expect(home.offset, 0);
-    }
+    _expectPage(tester, 1, 3);
+    await tester.drag(area, const Offset(-220, 0));
+    await tester.pumpAndSettle();
+    _expectPage(tester, 2, 3);
+    expect(home.offset, 0);
     await tester.drag(area, const Offset(0, -65));
     await tester.pumpAndSettle();
     expect(home.offset, greaterThan(0));
-    expect(find.text('3 / 3'), findsOneWidget);
-    for (final previous in [2, 1]) {
-      await tester.drag(area, const Offset(0, 80));
-      await tester.pumpAndSettle();
-      expect(find.text('$previous / 3'), findsOneWidget);
-    }
+    _expectPage(tester, 2, 3);
     final before = home.offset;
     await tester.drag(area, const Offset(0, 65));
     await tester.pumpAndSettle();
     expect(home.offset, lessThan(before));
+    await tester.drag(area, const Offset(-220, 0));
+    await tester.pumpAndSettle();
+    _expectPage(tester, 3, 3);
     expect(taps, isEmpty);
   });
 
@@ -136,7 +195,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('윷 던지기'));
-    await tester.tap(find.byTooltip('다음 미니게임'));
+    await tester.drag(find.byType(PageView), const Offset(-220, 0));
     await tester.pumpAndSettle();
     await tester.tap(find.text('게임 5'));
     expect(taps, [2, 5]);
