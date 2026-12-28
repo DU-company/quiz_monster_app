@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quiz_monster/core/provider/selected_quiz_provider.dart';
 import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
+import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/ui/common/layout/setting_layout.dart';
 import 'package:quiz_monster/ui/common/widgets/quiz_topic_icon.dart';
 import 'package:quiz_monster/ui/quiz/etc/liar/liar_view_model.dart';
+import 'package:quiz_monster/ui/quiz_settings/player/public_good_settings_screen.dart';
 import 'package:quiz_monster/ui/quiz_settings/player/set_player_view_model.dart';
 import 'package:quiz_monster/ui/quiz_settings/player/widgets/count_selector.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/quiz_start_button.dart';
@@ -16,11 +18,14 @@ class PlayerScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final quiz = ref.watch(selectedQuizProvider);
+    if (quiz?.type == QuizType.publicGood) {
+      return PublicGoodSettingsScreen(iconUrl: quiz?.iconUrl);
+    }
     final players = ref.watch(playerViewModelProvider);
     final liars = ref.watch(liarCountProvider);
     final model = ref.read(liarCountProvider.notifier);
     final colors = ref.watch(themeServiceProvider).color;
-    final quiz = ref.watch(selectedQuizProvider);
 
     final icon = QuizTopicIcon(
       iconUrl: quiz?.iconUrl,

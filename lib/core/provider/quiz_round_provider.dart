@@ -3,6 +3,7 @@ import 'package:quiz_monster/core/provider/monetization_recorder_provider.dart';
 import 'package:quiz_monster/core/provider/quiz_start_statistics_provider.dart';
 import 'package:quiz_monster/core/provider/selected_quiz_provider.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
+import 'package:quiz_monster/data/models/public_good.dart';
 import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
 import 'package:quiz_monster/ui/quiz/pass/view_model/pass_state.dart';
 import 'package:quiz_monster/ui/quiz_settings/level/level_provider.dart';
@@ -17,6 +18,7 @@ typedef QuizRound = ({
   int? passes,
   int? players,
   int? liars,
+  PublicGoodSettings? publicGood,
 });
 
 extension RoundSettings on QuizRound {
@@ -27,6 +29,8 @@ extension RoundSettings on QuizRound {
         timed && (level == null || (level! >= 1 && level! <= 3)),
       QuizType.pass =>
         timed && passes != null && passes! >= 0 && passes! <= 9,
+      QuizType.publicGood =>
+        publicGood?.isValid == true && players == publicGood!.players,
       QuizType.liar =>
         players != null &&
             players! >= 3 &&
@@ -47,6 +51,7 @@ typedef QuizResult = ({
   List<String> passedWords,
   Set<int> liarIndices,
   String? word,
+  BallotBox? ballots,
 });
 
 final quizRoundProvider = NotifierProvider(QuizRoundController.new);
@@ -115,6 +120,7 @@ class QuizRoundController extends Notifier<QuizRound?> {
     int? passes,
     int? players,
     int? liars,
+    PublicGoodSettings? publicGood,
     bool replay = false,
   }) {
     if (state != null && !_continued && !_exited) return;
@@ -130,7 +136,8 @@ class QuizRoundController extends Notifier<QuizRound?> {
       level: ref.read(levelProvider),
       duration: duration,
       passes: passes,
-      players: players,
+      players: publicGood?.players ?? players,
+      publicGood: publicGood,
       liars: liars,
     );
     if (!round.hasSettings) return;
@@ -248,6 +255,7 @@ class QuizRoundController extends Notifier<QuizRound?> {
     PassState? pass,
     Set<int>? liarIndices,
     String? word,
+    BallotBox? ballots,
   }) {
     final round = state;
     if (round == null ||
@@ -263,6 +271,10 @@ class QuizRoundController extends Notifier<QuizRound?> {
         pass != null && pass.finished && pass.itemCount > 0,
       QuizType.liar =>
         liarIndices?.length == round.liars && word != null,
+      QuizType.publicGood =>
+        ballots != null &&
+            ballots.full &&
+            ballots.settings == round.publicGood,
       QuizType.fly => false,
     };
     if (!valid) return false;
@@ -286,6 +298,7 @@ class QuizRoundController extends Notifier<QuizRound?> {
       ),
       liarIndices: Set<int>.unmodifiable(liarIndices ?? const {}),
       word: word,
+      ballots: round.type == QuizType.publicGood ? ballots : null,
     );
     // 결과가 고정된 판은 이후 종료나 중복 완료를 기록하지 않는다.
     ref

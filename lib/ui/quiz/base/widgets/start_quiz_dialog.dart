@@ -152,8 +152,11 @@ class _StartQuizDialogState extends ConsumerState<StartQuizDialog> {
     ref.read(levelProvider.notifier).state = null;
     ref.read(currentIndexProvider.notifier).state = 0;
 
-    if (model.type == QuizType.liar) {
-      ref.read(liarCountProvider.notifier).prepareStart();
+    if (model.type == QuizType.liar ||
+        model.type == QuizType.publicGood) {
+      if (model.type == QuizType.liar) {
+        ref.read(liarCountProvider.notifier).prepareStart();
+      }
       context.pop();
       context.pushNamed(PlayerScreen.routeName);
       return;

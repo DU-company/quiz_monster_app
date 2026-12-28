@@ -716,7 +716,11 @@ void main() {
         expect(ad.starts, isEmpty);
         await tap('test');
         await tap('게임 설정하기');
-        if (type == QuizType.liar) {
+        if (type == QuizType.publicGood) {
+          expect(find.text('참여 인원'), findsOneWidget);
+          await tap('다음');
+          expect(find.text('주제 설정'), findsOneWidget);
+        } else if (type == QuizType.liar) {
           expect(find.text('참여 인원'), findsOneWidget);
           expect(find.text('라이어'), findsOneWidget);
         } else {
@@ -739,7 +743,9 @@ void main() {
         expect(find.textContaining('전면 광고'), findsNothing);
         ad.deferCompletion = true;
         final confirm = find.text(
-          type == QuizType.liar ? '게임 시작' : '시작하기',
+          type == QuizType.liar || type == QuizType.publicGood
+              ? '게임 시작'
+              : '시작하기',
         );
         await tester.tap(confirm);
         await tester.tap(confirm);

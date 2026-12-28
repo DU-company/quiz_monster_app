@@ -15,6 +15,7 @@ import 'package:quiz_monster/ui/quiz/detail/view_model/quiz_detail_view_model.da
 import 'package:quiz_monster/ui/quiz/detail/widgets/playable_frame.dart';
 import 'package:quiz_monster/ui/quiz/detail/widgets/quiz_detail_success_view.dart';
 import 'package:quiz_monster/ui/quiz/etc/liar/liar_screen.dart';
+import 'package:quiz_monster/ui/quiz/etc/public_good/public_good_screen.dart';
 import 'package:quiz_monster/ui/quiz_settings/time/set_time_view_model.dart';
 
 class QuizDetailScreen extends ConsumerWidget {
@@ -43,7 +44,7 @@ class QuizDetailScreen extends ConsumerWidget {
             ? ref.watch(themeServiceProvider).color.canvas
             : null,
         needPadding: switch (type) {
-          QuizType.liar => false,
+          QuizType.liar || QuizType.publicGood => false,
           // 가로 파리 세기는 SplitLayout에서 양쪽 패널의 여백을 함께 적용한다.
           QuizType.fly => !context.isTabletLandscape,
           _ => true,
@@ -86,7 +87,24 @@ class QuizDetailScreen extends ConsumerWidget {
       // 서버형 문항은 빈 응답·오류를 제외하고 실제 화면 표시 후 기록한다.
       recordPlayableFrame(context, ref, type);
     }
-    // 라이어 게임은 별도의 앱바가 필요 & 다른 게임들과 화면 분리가 필요
+    if (type == QuizType.publicGood) {
+      final round = ref.read(quizRoundProvider);
+      final settings = round?.publicGood;
+      if (round == null || round.quizId != qid || settings == null) {
+        return ErrorMessageWidget(
+          message: '투표 설정을 확인할 수 없습니다.',
+          onTap: () => context.goNamed(QuizScreen.routeName),
+          label: '홈으로',
+        );
+      }
+      recordPlayableFrame(context, ref, QuizType.publicGood);
+      return PublicGoodScreen(
+        key: ValueKey(round.id),
+        roundId: round.id,
+        settings: settings,
+        title: state.quiz.title,
+      );
+    }
     if (state.quiz.type == QuizType.liar) {
       return LiarGameScreen(
         title: state.quiz.title,

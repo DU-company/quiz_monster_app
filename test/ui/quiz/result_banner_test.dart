@@ -7,6 +7,7 @@ import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/core/provider/selected_quiz_provider.dart';
 import 'package:quiz_monster/data/data_sources/quiz_statistics_data_source.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
+import 'package:quiz_monster/data/models/public_good.dart';
 import 'package:quiz_monster/ui/ad/adaptive_banner.dart';
 import 'package:quiz_monster/ui/ad/banner_ad_view_model.dart';
 import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
@@ -91,7 +92,9 @@ void main() {
     addTearDown(app.dispose);
     app.read(selectedQuizProvider.notifier).state = quiz(1, type);
     final rounds = app.read(quizRoundProvider.notifier);
+    const voteSettings = PublicGoodSettings(players: 3);
     rounds.start(
+      publicGood: type == QuizType.publicGood ? voteSettings : null,
       duration: const Duration(seconds: 10),
       players: 3,
       liars: 1,
@@ -105,6 +108,12 @@ void main() {
     final completed = rounds.complete(
       id,
       count: 1,
+      ballots: type == QuizType.publicGood
+          ? const BallotBox(voteSettings)
+                .cast(VoteChoice.common)
+                .cast(VoteChoice.personal)
+                .cast(VoteChoice.common)
+          : null,
       pass: type == QuizType.pass
           ? pass ?? PassState(itemCount: 1, correctWords: ['사과'])
           : null,
@@ -140,7 +149,14 @@ void main() {
 
   List<Rect> buttons(WidgetTester tester) => [
     tester.getRect(find.widgetWithText(OutlinedButton, '다시 한 판')),
-    tester.getRect(find.widgetWithText(OutlinedButton, '홈으로')),
+    tester.getRect(
+      find.widgetWithText(
+        OutlinedButton,
+        app.read(quizRoundProvider)?.publicGood != null
+            ? '설정 변경'
+            : '홈으로',
+      ),
+    ),
   ];
 
   for (final type in QuizType.values.where(

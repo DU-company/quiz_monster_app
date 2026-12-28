@@ -8,9 +8,11 @@ enum QuizType {
   question,
   pass,
   liar,
-  fly;
+  fly,
+  @JsonValue('public_good')
+  publicGood;
 
-  bool get usesLocalContent => this == fly;
+  bool get usesLocalContent => this == fly || this == publicGood;
 }
 
 enum QuizGroup { guess, liar, continuation, charades, speed, other }

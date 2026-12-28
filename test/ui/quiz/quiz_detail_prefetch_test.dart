@@ -31,6 +31,7 @@ class _Rounds extends QuizRoundController {
       passes: null,
       players: null,
       liars: null,
+      publicGood: null,
     );
   }
 }

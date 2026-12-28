@@ -305,6 +305,7 @@ void main() {
       passes: 9,
       players: null,
       liars: null,
+      publicGood: null,
     );
     expect(
       guideFor(round(QuizType.image), null)?.settings,

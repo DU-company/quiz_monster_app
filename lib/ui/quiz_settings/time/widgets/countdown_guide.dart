@@ -48,6 +48,14 @@ CountdownGuide? guideFor(QuizRound round, int? itemCount) {
         settings: '총 $time   ·   $pass$count',
         tip: '시간 안에 최대한 많이 맞히기',
       );
+    case QuizType.publicGood:
+      final settings = round.publicGood;
+      if (settings == null) return null;
+      return (
+        settings:
+            '참가자 $players명   ·   ${settings.disclose ? "결과에 번호 공개" : "익명 투표"}',
+        tip: '자기 차례에만 화면 확인',
+      );
     case QuizType.liar:
       if (players == null || liars == null) return null;
       return (

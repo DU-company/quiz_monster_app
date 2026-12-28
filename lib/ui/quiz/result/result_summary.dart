@@ -7,6 +7,7 @@ import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/ui/common/widgets/section_app_bar.dart';
+import 'package:quiz_monster/ui/quiz/etc/public_good/widgets/vote_result.dart';
 import 'package:quiz_monster/ui/quiz_settings/level/level_provider.dart';
 
 class ResultSummary extends ConsumerWidget {
@@ -28,6 +29,22 @@ class ResultSummary extends ConsumerWidget {
         ? result.title
         : '$topic · ${result.title}';
 
+    if (result.ballots case final box?) {
+      return ResultHeader(
+        title: '공공 ${box.common}표   ·   개인 ${box.personal}표',
+        onClose: onClose,
+        score: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            box.passed ? '공공의 이익 성립' : '공공의 이익 무산',
+            style: theme.typo.headline1.copyWith(
+              color: theme.color.onPrimary,
+            ),
+          ),
+        ),
+        details: VoteResult(box: box),
+      );
+    }
     final isLiar = result.round.type == QuizType.liar;
     final liars = result.liarIndices.toList()..sort();
     return ResultHeader(
