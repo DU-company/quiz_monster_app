@@ -164,3 +164,7 @@ flutter test test/data/quiz_statistics_api_test.dart
 ## 감각 타이머
 
 `migrations/20261228020000_sense_timer.sql`은 기타 게임에 쓸 `sense_timer` 유형을 허용하고 대시보드의 문항 등록 대상에서 제외한다. `quiz-icons/b15988ae-ef98-4d4a-9550-cad1e63e98bf.svg`를 같은 이름으로 공개 `quiz-icons` 버킷에 업로드한 후 `scripts/register-sense-timer.sql`로 아이콘, 안내, 카테고리를 함께 등록한다. ID는 DB에서 발급한다. 구버전 호환용으로 유지한다. 새 앱은 반응속도와 감각 타이머를 퀴즈 목록에서 제외하고 오프라인 미니게임으로 제공한다.
+
+## 공공의 이익
+
+`migrations/20261228040000_public_good.sql`로 문항 없는 `public_good` 유형을 추가한다. `quiz-icons/15ac48d3-0d0a-45c8-a8de-d5bc35ddb877.svg`를 같은 이름으로 공개 `quiz-icons` 버킷에 올리고 `scripts/register-public-good.sql`로 기타 게임 카테고리와 시작 안내를 등록한다. 기존 퀴즈 ID는 변경하지 않는다. 시작 횟수만 기존 퀴즈 통계로 집계하고 투표 주제와 결과는 전송하지 않는다.
