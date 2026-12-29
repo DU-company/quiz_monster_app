@@ -63,6 +63,31 @@ class _TestNotifications extends NotificationViewModel {
 }
 
 void main() {
+  testWidgets('환경설정에서 새 개인정보 처리방침 페이지를 연다', (tester) async {
+    Uri? opened;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          notificationViewModelProvider.overrideWith(
+            () => _TestNotifications(),
+          ),
+          appVersionProvider.overrideWith((ref) async => '1.1.11'),
+          openPrivacyPolicyProvider.overrideWithValue((uri) async {
+            opened = uri;
+            return true;
+          }),
+        ],
+        child: const MaterialApp(home: SettingsScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('개인정보 처리방침'));
+    expect(
+      opened.toString(),
+      'https://quiz-monster-admin.vercel.app/privacy',
+    );
+  });
+
   testWidgets('소개 문구 없이 다운로드 URL만 공유하고 리뷰는 스토어로 직접 연결한다', (
     tester,
   ) async {

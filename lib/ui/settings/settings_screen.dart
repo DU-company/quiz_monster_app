@@ -92,6 +92,26 @@ class SettingsScreen extends ConsumerWidget {
           ),
           divider,
           ListTile(
+            leading: const Icon(Icons.privacy_tip_outlined),
+            title: const Text('개인정보 처리방침'),
+            trailing: const Icon(Icons.open_in_new_rounded, size: 20),
+            onTap: () async {
+              try {
+                if (await ref.read(openPrivacyPolicyProvider)(
+                  Uri.parse(privacyPolicyUrl),
+                )) {
+                  return;
+                }
+              } on Exception {
+                // 브라우저 실행 실패와 예외는 같은 메시지로 안내한다.
+              }
+              if (context.mounted) {
+                DataUtils.showToast(msg: '개인정보 처리방침을 열지 못했어요.');
+              }
+            },
+          ),
+          divider,
+          ListTile(
             leading: const Icon(Icons.info_outline_rounded),
             title: Wrap(
               alignment: WrapAlignment.spaceBetween,
