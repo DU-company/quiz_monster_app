@@ -10,6 +10,7 @@ import 'package:quiz_monster/core/service/app_store_service.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
+import 'package:quiz_monster/ui/app_update/app_update_view_model.dart';
 import 'package:quiz_monster/ui/common/widgets/dialog/base_confirm_dialog.dart';
 import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
@@ -61,6 +62,9 @@ class _ResultActionsState extends ConsumerState<ResultActions> {
       WidgetsBinding.instance.lifecycleState ==
           AppLifecycleState.resumed &&
       ref.read(quizRoundProvider)?.id == widget.roundId &&
+      // 업데이트 안내는 라우터 위에 표시되어 결과 화면이 여전히 현재 경로다.
+      (!ref.exists(appUpdateProvider) ||
+          !ref.read(appUpdateProvider.notifier).blocksReview) &&
       ref.read(interstitialAdViewModelProvider) !=
           InterstitialStatus.showing;
 

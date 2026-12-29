@@ -8,8 +8,10 @@ import 'package:quiz_monster/core/provider/page_controller_provider.dart';
 import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/core/provider/selected_quiz_provider.dart';
 import 'package:quiz_monster/core/router/router_provider.dart';
+import 'package:quiz_monster/data/data_sources/app_version_data_source.dart';
 import 'package:quiz_monster/data/data_sources/quiz_data_source.dart';
 import 'package:quiz_monster/data/data_sources/quiz_statistics_data_source.dart';
+import 'package:quiz_monster/data/entities/app_version_entity.dart';
 import 'package:quiz_monster/data/entities/quiz_detail_entity.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/data/models/pagination_params.dart';
@@ -17,6 +19,7 @@ import 'package:quiz_monster/data/models/pagination_state.dart';
 import 'package:quiz_monster/data/models/quiz_model.dart';
 import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
 import 'package:quiz_monster/ui/ad/monetization_settings_provider.dart';
+import 'package:quiz_monster/ui/app_update/app_update_gate.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_view_model.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/start_quiz_dialog.dart';
@@ -29,6 +32,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/quiz_statistics_test.dart'
     show FakeStatisticsSource, quiz;
+
+class _Updates implements AppVersionDataSource {
+  AppVersionEntity? policy;
+
+  @override
+  Future<AppVersionEntity?> fetch(String platform) async => policy;
+}
 
 class _Source extends Fake implements QuizDataSource {
   final levels = <int?>[];
@@ -99,6 +109,7 @@ void main() {
     WidgetTester tester, {
     QuizType type = QuizType.question,
     int completed = 0,
+    _Updates? updates,
     String path = '/quiz-detail/1',
   }) async {
     final fonts = FontLoader('Roboto')
@@ -116,6 +127,8 @@ void main() {
     events = [];
     app = ProviderContainer(
       overrides: [
+        if (updates != null)
+          appVersionDataSourceProvider.overrideWithValue(updates),
         quizDataSourceProvider.overrideWithValue(data),
         quizStatisticsDataSourceProvider.overrideWithValue(starts),
         quizViewModelProvider.overrideWith(_Home.new),
@@ -155,7 +168,12 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: app,
-        child: MaterialApp.router(routerConfig: router),
+        child: MaterialApp.router(
+          routerConfig: router,
+          builder: updates == null
+              ? null
+              : (_, child) => AppUpdateGate(child: child!),
+        ),
       ),
     );
     await tester.pump();
@@ -188,8 +206,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   }
 
-  for (final replay in [false, true]) {
-    testWidgets('다섯 번째 결과에서 2초 대기 후 요청하며 재시작 시 건너뛴다 (재시작 $replay)', (
+  for (final (action, expected) in [
+    ('유지', 1),
+    ('재시작', 0),
+    ('선택 업데이트', 0),
+  ]) {
+    testWidgets('다섯 번째 결과에서 2초 후 리뷰 요청 여부를 확인한다 ($action)', (
       tester,
     ) async {
       PackageInfo.setMockInitialValues(
@@ -212,7 +234,8 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(
         AppLifecycleState.resumed,
       );
-      await mount(tester, completed: 4);
+      final updates = action == '선택 업데이트' ? _Updates() : null;
+      await mount(tester, completed: 4, updates: updates);
       expect(
         (await SharedPreferences.getInstance()).getInt(
           'review.completedRounds',
@@ -220,10 +243,24 @@ void main() {
         5,
       );
       expect(requests, 0);
-      if (replay) await tester.tap(find.text('다시 한 판'));
+      if (action == '재시작') await tester.tap(find.text('다시 한 판'));
+      if (updates != null) {
+        updates.policy = AppVersionEntity.fromJson({
+          'min_version': '1.2.3',
+          'latest_version': '1.2.4',
+        });
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('나중에 할래'), findsOneWidget);
+      }
       await tester.pump(const Duration(seconds: 2));
       await tester.pump();
-      expect(requests, replay ? 0 : 1);
+      expect(requests, expected);
     });
   }
 

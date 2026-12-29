@@ -6,6 +6,7 @@ import 'package:quiz_monster/core/const/data.dart';
 import 'package:quiz_monster/core/router/router_provider.dart';
 import 'package:quiz_monster/core/theme/responsive/device_orientation.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
+import 'package:quiz_monster/ui/app_update/app_update_gate.dart';
 import 'package:quiz_monster/ui/settings/notification_listener.dart'
     as notifications;
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -41,9 +42,11 @@ class _App extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       routerConfig: router,
       scaffoldMessengerKey: _messengerKey,
-      builder: (context, child) => notifications.NotificationListener(
-        messengerKey: _messengerKey,
-        child: child ?? const SizedBox.shrink(),
+      builder: (context, child) => AppUpdateGate(
+        child: notifications.NotificationListener(
+          messengerKey: _messengerKey,
+          child: child ?? const SizedBox.shrink(),
+        ),
       ),
       theme: theme,
     );
