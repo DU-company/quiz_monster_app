@@ -1,3 +1,4 @@
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,8 +8,10 @@ import 'package:quiz_monster/core/provider/page_controller_provider.dart';
 import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
 import 'package:quiz_monster/core/provider/selected_quiz_provider.dart';
 import 'package:quiz_monster/core/router/router_provider.dart';
+import 'package:quiz_monster/data/data_sources/app_version_data_source.dart';
 import 'package:quiz_monster/data/data_sources/quiz_data_source.dart';
 import 'package:quiz_monster/data/data_sources/quiz_statistics_data_source.dart';
+import 'package:quiz_monster/data/entities/app_version_entity.dart';
 import 'package:quiz_monster/data/entities/quiz_detail_entity.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/data/models/pagination_params.dart';
@@ -16,6 +19,7 @@ import 'package:quiz_monster/data/models/pagination_state.dart';
 import 'package:quiz_monster/data/models/quiz_model.dart';
 import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
 import 'package:quiz_monster/ui/ad/monetization_settings_provider.dart';
+import 'package:quiz_monster/ui/app_update/app_update_gate.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_view_model.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/start_quiz_dialog.dart';
@@ -28,6 +32,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/quiz_statistics_test.dart'
     show FakeStatisticsSource, quiz;
+
+class _Updates implements AppVersionDataSource {
+  AppVersionEntity? policy;
+
+  @override
+  Future<AppVersionEntity?> fetch(String platform) async => policy;
+}
 
 class _Source extends Fake implements QuizDataSource {
   final levels = <int?>[];
@@ -97,6 +108,8 @@ void main() {
   Future<void> mount(
     WidgetTester tester, {
     QuizType type = QuizType.question,
+    int completed = 0,
+    _Updates? updates,
     String path = '/quiz-detail/1',
   }) async {
     final fonts = FontLoader('Roboto')
@@ -105,13 +118,17 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.reset);
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      'review.completedRounds': completed,
+    });
     data = _Source();
     ad = _Start();
     starts = FakeStatisticsSource();
     events = [];
     app = ProviderContainer(
       overrides: [
+        if (updates != null)
+          appVersionDataSourceProvider.overrideWithValue(updates),
         quizDataSourceProvider.overrideWithValue(data),
         quizStatisticsDataSourceProvider.overrideWithValue(starts),
         quizViewModelProvider.overrideWith(_Home.new),
@@ -151,7 +168,12 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: app,
-        child: MaterialApp.router(routerConfig: router),
+        child: MaterialApp.router(
+          routerConfig: router,
+          builder: updates == null
+              ? null
+              : (_, child) => AppUpdateGate(child: child!),
+        ),
       ),
     );
     await tester.pump();
@@ -182,6 +204,64 @@ void main() {
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
+  }
+
+  for (final (action, expected) in [
+    ('유지', 1),
+    ('재시작', 0),
+    ('선택 업데이트', 0),
+  ]) {
+    testWidgets('다섯 번째 결과에서 2초 후 리뷰 요청 여부를 확인한다 ($action)', (
+      tester,
+    ) async {
+      PackageInfo.setMockInitialValues(
+        appName: '퀴즈몬스터',
+        packageName: 'test',
+        version: '1.2.3',
+        buildNumber: '123',
+        buildSignature: '',
+      );
+      const channel = MethodChannel('dev.britannio.in_app_review');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      var requests = 0;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'requestReview') requests++;
+        return call.method == 'isAvailable' ? true : null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(channel, null),
+      );
+      tester.binding.handleAppLifecycleStateChanged(
+        AppLifecycleState.resumed,
+      );
+      final updates = action == '선택 업데이트' ? _Updates() : null;
+      await mount(tester, completed: 4, updates: updates);
+      expect(
+        (await SharedPreferences.getInstance()).getInt(
+          'review.completedRounds',
+        ),
+        5,
+      );
+      expect(requests, 0);
+      if (action == '재시작') await tester.tap(find.text('다시 한 판'));
+      if (updates != null) {
+        updates.policy = AppVersionEntity.fromJson({
+          'min_version': '1.2.3',
+          'latest_version': '1.2.4',
+        });
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('나중에 할래'), findsOneWidget);
+      }
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump();
+      expect(requests, expected);
+    });
   }
 
   testWidgets('파리 5문제를 연속으로 진행하고 다시하기에서만 설정을 유지해 새 판을 시작한다', (

@@ -1,16 +1,17 @@
-# quiz
+# 퀴즈몬스터
 
-quiz_project
+Flutter와 Supabase를 사용하는 Android·iOS 퀴즈 앱입니다.
 
-## Getting Started
+## 앱 버전과 업데이트 정책
 
-This project is a starting point for a Flutter application.
+기존 앱에서도 퀴즈를 계속 즐길 수 있도록 하위 호환성을 우선합니다. 새 컬럼은 기본값을 두거나 `NULL`을 허용하고, RPC의 인자나 응답 구조가 달라지면 기존 RPC를 유지하면서 새 버전을 추가합니다.
 
-A few resources to get you started if this is your first Flutter project:
+### 배포 체크리스트
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+- [ ] `pubspec.yaml`에서 앱 버전을 올리면 Supabase `public.app_version`의 **`latest_version`도 같은 버전으로 올립니다.** 빌드 번호는 제외합니다. 예를 들어 `1.1.12+10112`는 `1.1.12`로 저장합니다. 빌드 번호만 바뀌면 버전 정책은 그대로 둡니다.
+- [ ] Android와 iOS는 각 스토어의 배포 일정에 맞춰 해당 플랫폼 행만 갱신합니다. 새 퀴즈가 없는 배포라면 `optional_title`에 실제 변경 사항에 맞는 제목을 입력합니다.
+- [ ] 일반 업데이트는 **`min_version`을 유지합니다.** 구버전에서 게임 진행이 불가능한 경우처럼 업데이트가 필수일 때만, 해당 스토어에서 대상 사용자 모두가 새 버전을 설치할 수 있는지 확인한 후 `min_version`을 올립니다. 심사 승인 직후나 Google Play 단계적 출시 중에는 올리지 않습니다.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+예를 들어 `latest_version`을 `1.1.2`로 올리고 `min_version`을 `1.1.1`로 유지하면 `1.1.1` 사용자는 업데이트를 미룰 수 있습니다. 배포 확인 후 `min_version`을 `1.1.2`로 올리면 같은 사용자에게 강제 업데이트가 적용됩니다.
+
+[업데이트 운영 가이드](supabase/APP_UPDATE.md)에서 플랫폼별 SQL과 긴급 해제 방법을 확인할 수 있습니다.

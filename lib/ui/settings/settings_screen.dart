@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:permission_handler/permission_handler.dart'
     as permissions;
+import 'package:quiz_monster/core/service/app_store_service.dart';
 import 'package:quiz_monster/core/theme/responsive/layout.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/core/utils/data_utils.dart';
@@ -59,6 +60,22 @@ class SettingsScreen extends ConsumerWidget {
                     : null,
               ),
             ),
+          ),
+          divider,
+          Builder(
+            builder: (tileContext) => ListTile(
+              leading: const Icon(Icons.share_outlined),
+              title: const Text('친구에게 공유하기'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => _share(tileContext, ref),
+            ),
+          ),
+          divider,
+          ListTile(
+            leading: const Icon(Icons.star_outline_rounded),
+            title: const Text('리뷰 작성하기'),
+            trailing: const Icon(Icons.open_in_new_rounded, size: 20),
+            onTap: () => _openListing(context, ref),
           ),
           divider,
           Semantics(
@@ -245,6 +262,43 @@ class SettingsScreen extends ConsumerWidget {
         !state.busy &&
         ModalRoute.isCurrentOf(context) == true) {
       DataUtils.showToast(msg: message);
+    }
+  }
+
+  Future<void> _share(BuildContext context, WidgetRef ref) async {
+    // iPad 공유 팝오버가 메뉴 행에서 열리도록 화면 좌표를 전달한다.
+    final box = context.findRenderObject() as RenderBox;
+    try {
+      await ref
+          .read(appStoreServiceProvider)
+          .share(box.localToGlobal(Offset.zero) & box.size);
+    } catch (_) {
+      if (!context.mounted) return;
+      try {
+        await Clipboard.setData(
+          const ClipboardData(text: AppStoreService.downloadUrl),
+        );
+        if (context.mounted) {
+          DataUtils.showToast(msg: '공유창을 열지 못해 링크를 복사했어요.');
+        }
+      } catch (_) {
+        if (context.mounted) {
+          DataUtils.showToast(msg: '공유할 수 없어요. 다시 시도해 주세요.');
+        }
+      }
+    }
+  }
+
+  Future<void> _openListing(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    try {
+      await ref.read(appStoreServiceProvider).openListing();
+    } catch (_) {
+      if (context.mounted) {
+        DataUtils.showToast(msg: '스토어를 열지 못했어요. 다시 시도해 주세요.');
+      }
     }
   }
 

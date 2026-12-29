@@ -312,9 +312,9 @@ class QuizRoundController extends Notifier<QuizRound?> {
   }
 
   // 결과를 실제 표시한 판만 다음 플레이의 출처가 된다.
-  void resultViewed(int? id) {
+  bool resultViewed(int? id) {
     final result = resultFor(id);
-    if (result == null || _viewed) return;
+    if (result == null || _viewed) return false;
     _viewed = true;
     _sourceId = result.round.id;
     // 결과 진입 전 게임이 끝나는 패스도 표시 시점에만 기록한다.
@@ -325,6 +325,7 @@ class QuizRoundController extends Notifier<QuizRound?> {
           roundId: result.round.id,
           type: result.round.type,
         );
+    return true;
   }
 
   // 명시적 중도 종료만 집계한다.

@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:quiz_monster/core/provider/monetization_recorder_provider.dart';
 import 'package:quiz_monster/core/provider/page_controller_provider.dart';
 import 'package:quiz_monster/core/provider/quiz_round_provider.dart';
+import 'package:quiz_monster/core/service/app_store_service.dart';
 import 'package:quiz_monster/core/theme/theme_provider.dart';
 import 'package:quiz_monster/data/entities/quiz_entity.dart';
 import 'package:quiz_monster/ui/ad/interstitial_ad_view_model.dart';
+import 'package:quiz_monster/ui/app_update/app_update_view_model.dart';
 import 'package:quiz_monster/ui/common/widgets/dialog/base_confirm_dialog.dart';
 import 'package:quiz_monster/ui/common/widgets/primary_button.dart';
 import 'package:quiz_monster/ui/quiz/base/quiz_screen.dart';
@@ -34,6 +38,7 @@ class ResultActions extends ConsumerStatefulWidget {
 }
 
 class _ResultActionsState extends ConsumerState<ResultActions> {
+  Timer? _reviewTimer;
   bool _pending = false;
   bool get _current =>
       mounted && ModalRoute.isCurrentOf(context) == true;
@@ -45,8 +50,38 @@ class _ResultActionsState extends ConsumerState<ResultActions> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_current) return;
       // 결과 화면의 첫 프레임 이후 한 번만 기록한다.
-      ref.read(quizRoundProvider.notifier).resultViewed(id);
+      if (ref.read(quizRoundProvider.notifier).resultViewed(id)) {
+        unawaited(_scheduleReview());
+      }
     });
+  }
+
+  bool _canRequestReview() =>
+      _current &&
+      !_pending &&
+      WidgetsBinding.instance.lifecycleState ==
+          AppLifecycleState.resumed &&
+      ref.read(quizRoundProvider)?.id == widget.roundId &&
+      // 업데이트 안내는 라우터 위에 표시되어 결과 화면이 여전히 현재 경로다.
+      (!ref.exists(appUpdateProvider) ||
+          !ref.read(appUpdateProvider.notifier).blocksReview) &&
+      ref.read(interstitialAdViewModelProvider) !=
+          InterstitialStatus.showing;
+
+  Future<void> _scheduleReview() async {
+    final store = ref.read(appStoreServiceProvider);
+    if (!await store.recordResult() || !_canRequestReview()) return;
+    _reviewTimer = Timer(const Duration(seconds: 2), () {
+      if (_canRequestReview()) {
+        unawaited(store.requestIfEligible(_canRequestReview));
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _reviewTimer?.cancel();
+    super.dispose();
   }
 
   void _replay() {

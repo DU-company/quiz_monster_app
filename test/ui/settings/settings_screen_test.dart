@@ -5,13 +5,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:in_app_review/in_app_review.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:quiz_monster/core/service/app_store_service.dart';
 import 'package:go_router/go_router.dart';
 import 'package:quiz_monster/ui/quiz/base/widgets/quiz_app_bar.dart';
 import 'package:quiz_monster/ui/settings/settings_screen.dart';
 import 'package:quiz_monster/ui/wishlist/wishlist_screen.dart';
 import 'package:quiz_monster/core/router/router_provider.dart';
 import 'package:quiz_monster/ui/settings/settings_view_model.dart';
+
+class _Review extends Fake implements InAppReview {
+  String? listing;
+
+  @override
+  Future<void> openStoreListing({
+    String? appStoreId,
+    String? microsoftStoreId,
+  }) async {
+    listing = appStoreId;
+  }
+}
 
 class _TestNotifications extends NotificationViewModel {
   _TestNotifications({
@@ -49,6 +63,53 @@ class _TestNotifications extends NotificationViewModel {
 }
 
 void main() {
+  testWidgets('소개 문구 없이 다운로드 URL만 공유하고 리뷰는 스토어로 직접 연결한다', (
+    tester,
+  ) async {
+    const share = MethodChannel('dev.fluttercommunity.plus/share');
+    final review = _Review();
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(share, (call) async {
+      calls.add(call);
+      return '';
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(share, null),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appStoreServiceProvider.overrideWithValue(
+            AppStoreService(review: review),
+          ),
+          notificationViewModelProvider.overrideWith(
+            () => _TestNotifications(),
+          ),
+          appVersionProvider.overrideWith((ref) async => '1.0.0'),
+        ],
+        child: const MaterialApp(home: SettingsScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('친구에게 공유하기'));
+    await tester.pumpAndSettle();
+    expect(calls.single.method, 'share');
+    final params = calls.single.arguments as Map;
+    expect(
+      params['uri'],
+      'https://quiz-monster-admin.vercel.app/download',
+    );
+    expect(params.containsKey('text'), isFalse);
+    expect(params.containsKey('subject'), isFalse);
+    expect(params.containsKey('title'), isFalse);
+    expect(params['originWidth'], greaterThan(0));
+    expect(params['originHeight'], greaterThan(0));
+    await tester.tap(find.text('리뷰 작성하기'));
+    await tester.pumpAndSettle();
+    expect(review.listing, '6741863450');
+  });
+
   testWidgets('거절 상태에서 취소하면 유지하고 확인해야 앱 설정을 연다', (tester) async {
     final notifier = _TestNotifications();
     var opened = 0;
