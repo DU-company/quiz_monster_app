@@ -76,7 +76,7 @@ void main() {
     }
   });
 
-  test('수정은 즉시 유지되고 전체 지우기는 해당 게임만 비운다', () async {
+  test('마지막 이름을 삭제해도 다른 게임의 항목과 배수는 유지한다', () async {
     final app = _container(_FixedRandom([]));
     final a = app.listen(wheel, (_, _) {});
     final b = app.listen(balls, (_, _) {});
@@ -84,7 +84,7 @@ void main() {
       ..setEntries(['가', '나'], multipliers: [1, 2])
       ..setEntries(['다', '라']);
     app.read(balls.notifier)
-      ..setEntries(['민지', '준호'])
+      ..setEntries(['민지'])
       ..setEntries([]);
     a.close();
     b.close();
