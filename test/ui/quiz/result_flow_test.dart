@@ -1,3 +1,4 @@
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -97,6 +98,7 @@ void main() {
   Future<void> mount(
     WidgetTester tester, {
     QuizType type = QuizType.question,
+    int completed = 0,
     String path = '/quiz-detail/1',
   }) async {
     final fonts = FontLoader('Roboto')
@@ -105,7 +107,9 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.reset);
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      'review.completedRounds': completed,
+    });
     data = _Source();
     ad = _Start();
     starts = FakeStatisticsSource();
@@ -182,6 +186,45 @@ void main() {
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
+  }
+
+  for (final replay in [false, true]) {
+    testWidgets('다섯 번째 결과에서 2초 대기 후 요청하며 재시작 시 건너뛴다 (재시작 $replay)', (
+      tester,
+    ) async {
+      PackageInfo.setMockInitialValues(
+        appName: '퀴즈몬스터',
+        packageName: 'test',
+        version: '1.2.3',
+        buildNumber: '123',
+        buildSignature: '',
+      );
+      const channel = MethodChannel('dev.britannio.in_app_review');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      var requests = 0;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'requestReview') requests++;
+        return call.method == 'isAvailable' ? true : null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(channel, null),
+      );
+      tester.binding.handleAppLifecycleStateChanged(
+        AppLifecycleState.resumed,
+      );
+      await mount(tester, completed: 4);
+      expect(
+        (await SharedPreferences.getInstance()).getInt(
+          'review.completedRounds',
+        ),
+        5,
+      );
+      expect(requests, 0);
+      if (replay) await tester.tap(find.text('다시 한 판'));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump();
+      expect(requests, replay ? 0 : 1);
+    });
   }
 
   testWidgets('파리 5문제를 연속으로 진행하고 다시하기에서만 설정을 유지해 새 판을 시작한다', (
