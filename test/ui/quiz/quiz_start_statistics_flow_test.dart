@@ -474,7 +474,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('단계 탭·스와이프·시스템 뒤로가기에서 경로와 설정을 유지한다', (tester) async {
+  testWidgets('다음 버튼으로만 진행하고 이전 단계로 돌아와도 경로와 설정을 유지한다', (
+    tester,
+  ) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.reset);
@@ -489,6 +491,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('설정 2단계 중 2단계, 한 문제당 시간'));
     await tester.pumpAndSettle();
+    expect(find.text('다음'), findsOneWidget);
+    await tester.drag(find.byType(PageView), const Offset(-320, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('난이도 선택'), findsOneWidget);
+    await tester.tap(find.text('다음'));
+    await tester.pumpAndSettle();
     await expectLater(
       tester,
       meetsGuideline(labeledTapTargetGuideline),
@@ -499,15 +507,19 @@ void main() {
     );
     await tester.tap(find.text('15초'));
     await tester.pumpAndSettle();
+    await tester.drag(find.byType(PageView), const Offset(320, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('00:15'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('난이도 선택'), findsOneWidget);
     expect(container.read(levelProvider), 3);
-    await tester.drag(find.byType(PageView), const Offset(-320, 0));
+    await tester.tap(find.text('다음'));
     await tester.pumpAndSettle();
     expect(find.text('00:15'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('설정 2단계 중 1단계, 난이도 선택'));
     await tester.pumpAndSettle();
+    expect(find.text('난이도 선택'), findsOneWidget);
     await tester.tap(find.text('다음'));
     await tester.pumpAndSettle();
     expect(find.text('00:15'), findsOneWidget);

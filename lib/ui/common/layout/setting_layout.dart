@@ -138,6 +138,8 @@ class _SettingLayoutState extends ConsumerState<SettingLayout> {
                                 'quiz-setup-steps',
                               ),
                               controller: _controller,
+                              physics:
+                                  const NeverScrollableScrollPhysics(),
                               onPageChanged: (page) =>
                                   setState(() => _page = page),
                               children: pages,
@@ -216,7 +218,9 @@ class _StepTabs extends ConsumerWidget {
                   shape: const RoundedRectangleBorder(),
                   overlayColor: theme.color.primary,
                 ),
-                onPressed: () => onSelect(index),
+                onPressed: index < current
+                    ? () => onSelect(index)
+                    : null,
                 child: Semantics(
                   selected: current == index,
                   label:
