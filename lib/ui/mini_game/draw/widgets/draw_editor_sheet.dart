@@ -120,24 +120,18 @@ class _DrawEditorSheetState extends ConsumerState<DrawEditorSheet> {
         ),
       );
     });
-    _inputScroll.jumpTo(0);
+    if (widget.inlineAction != null) _inputScroll.jumpTo(0);
     _focus.requestFocus();
   }
 
-  void _remove(int? index) {
+  void _remove(int index) {
     final state = _state;
-    final entries = [...state.entries];
+    final entries = [...state.entries]..removeAt(index);
     final weights = [...state.multipliers];
-    if (index == null) {
-      entries.clear();
-      weights.clear();
-    } else {
-      entries.removeAt(index);
-      if (weights.isNotEmpty) weights.removeAt(index);
-    }
+    if (weights.isNotEmpty) weights.removeAt(index);
     _model.setEntries(entries, multipliers: weights);
     setState(() {
-      if (index == null || index == _editing) {
+      if (index == _editing) {
         _controller.clear();
         _editing = null;
         _error = null;
@@ -171,7 +165,15 @@ class _DrawEditorSheetState extends ConsumerState<DrawEditorSheet> {
       _editing = null;
       _error = null;
     });
-    if (_inputScroll.hasClients) _inputScroll.jumpTo(0);
+    if (widget.inlineAction != null) {
+      _inputScroll.jumpTo(0);
+    } else if (index == null) {
+      // 새 칩이 다음 줄로 넘어간 경우에도 입력란과 함께 보이도록 한다.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_inputScroll.hasClients) return;
+        _inputScroll.jumpTo(_inputScroll.position.maxScrollExtent);
+      });
+    }
   }
 
   @override
@@ -184,28 +186,6 @@ class _DrawEditorSheetState extends ConsumerState<DrawEditorSheet> {
     final weights = keys != null;
     final action = widget.inlineAction;
     final inline = action != null;
-    final reset = TextButton(
-      style: TextButton.styleFrom(
-        foregroundColor: inline ? colors.ink : colors.subtext,
-        disabledForegroundColor: colors.inactive,
-        backgroundColor: inline ? colors.mutedSurface : null,
-        minimumSize: Size(0, inline ? theme.layout.buttonHeight : 44),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(
-            theme.layout.buttonRadius,
-          ),
-        ),
-        textStyle: theme.typo.quizTitle.copyWith(
-          fontSize: inline ? 15 : 14,
-        ),
-      ),
-      onPressed: !weights
-          ? () => _remove(null)
-          : state.multipliers.any((v) => v != 1)
-          ? () => _adjust(List.filled(count, 1))
-          : null,
-      child: Text(weights ? '모두 ×1' : '전체 지우기'),
-    );
     return SafeArea(
       top: false,
       child: Padding(
@@ -270,20 +250,8 @@ class _DrawEditorSheetState extends ConsumerState<DrawEditorSheet> {
                 ),
                 if (action != null) ...[
                   const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      if (count > 0) ...[
-                        Expanded(child: reset),
-                        const SizedBox(width: 10),
-                      ],
-                      Expanded(child: action),
-                    ],
-                  ),
-                ] else if (count > 0)
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: reset,
-                  ),
+                  action,
+                ],
               ],
             ),
           ),
@@ -296,9 +264,9 @@ class _DrawEditorSheetState extends ConsumerState<DrawEditorSheet> {
     final theme = ref.watch(themeServiceProvider);
     final colors = theme.color;
     final wheel = widget.game == DrawGame.wheel;
-    return SingleChildScrollView(
-      controller: _inputScroll,
-      padding: const EdgeInsets.only(top: 10),
+    final form = Container(
+      color: colors.canvas,
+      padding: const EdgeInsets.only(top: 6, bottom: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -373,8 +341,18 @@ class _DrawEditorSheetState extends ConsumerState<DrawEditorSheet> {
                 ),
               ),
             ),
-          const SizedBox(height: 6),
-          Wrap(
+        ],
+      ),
+    );
+    return CustomScrollView(
+      controller: _inputScroll,
+      slivers: [
+        if (widget.inlineAction == null)
+          PinnedHeaderSliver(child: form)
+        else
+          SliverToBoxAdapter(child: form),
+        SliverToBoxAdapter(
+          child: Wrap(
             spacing: 8,
             children: [
               for (final (i, name) in entries.indexed)
@@ -401,8 +379,8 @@ class _DrawEditorSheetState extends ConsumerState<DrawEditorSheet> {
                 ),
             ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -449,7 +427,10 @@ class _EditorTabs extends ConsumerWidget {
                   ),
                 ),
               ),
-              child: Text(label),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(label),
+              ),
             ),
           ),
         ),

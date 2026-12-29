@@ -18,7 +18,7 @@ class MiniGameShortcut {
   final VoidCallback onTap;
 }
 
-class MiniGameShortcuts extends ConsumerStatefulWidget {
+class MiniGameShortcuts extends ConsumerWidget {
   const MiniGameShortcuts({
     super.key,
     required this.items,
@@ -29,18 +29,132 @@ class MiniGameShortcuts extends ConsumerStatefulWidget {
   final List<MiniGameShortcut> items;
 
   @override
-  ConsumerState<MiniGameShortcuts> createState() =>
-      _MiniGameShortcutsState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (items.isEmpty) return const SizedBox.shrink();
+    final theme = ref.watch(themeServiceProvider);
+    final style = DefaultTextStyle.of(context).style.merge(
+      theme.typo.quizSubtitle.copyWith(
+        color: theme.color.ink,
+        fontWeight: theme.typo.semiBold,
+      ),
+    );
+    final scaler = MediaQuery.textScalerOf(context);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final space = box.maxWidth - 2 * theme.layout.pagePadding;
+        final fourColumnWidth = (space - 3 * _gap) / 4;
+        // 기본 글자 5자, 확대 글자 3자를 한 줄에 놓을 수 있는 폭을 확보한다.
+        final minWidth = math.max(
+          72.0,
+          scaler.scale(style.fontSize!) * 3,
+        );
+        final columns = sidebar
+            ? 2
+            : (fourColumnWidth >= minWidth ? 4 : 3);
+        final width = (space - (columns - 1) * _gap) / columns;
+        final painter = TextPainter(
+          textDirection: Directionality.of(context),
+          textScaler: scaler,
+          maxLines: 2,
+          ellipsis: '…',
+        );
+        final labels = <Widget>[];
+        var height = 0.0;
+        for (final item in items) {
+          final name = _wrapName(item.label, style, painter, width);
+          final label = Text(
+            name,
+            semanticsLabel: item.label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: style,
+          );
+          labels.add(
+            painter.didExceedMaxLines
+                ? Tooltip(
+                    message: item.label,
+                    excludeFromSemantics: true,
+                    child: label,
+                  )
+                : label,
+          );
+          height = math.max(height, painter.height);
+        }
+        painter.dispose();
+        return _ShortcutPages(
+          items: items,
+          sidebar: sidebar,
+          columns: columns,
+          theme: theme,
+          labels: labels,
+          labelHeight: height.ceilToDouble(),
+        );
+      },
+    );
+  }
+
+  // 한 줄을 넘으면 두 단어 사이에서 우선 줄바꿈하고, 긴 단어는 글자 단위로 감싼다.
+  String _wrapName(
+    String name,
+    TextStyle style,
+    TextPainter painter,
+    double width,
+  ) {
+    painter.text = TextSpan(text: name, style: style);
+    painter.layout();
+    if (painter.width <= width) return name;
+
+    var best = name;
+    var bestWidth = double.infinity;
+    for (final space in ' '.allMatches(name)) {
+      final candidate = name.replaceRange(
+        space.start,
+        space.end,
+        '\n',
+      );
+      painter.text = TextSpan(text: candidate, style: style);
+      painter.layout();
+      if (painter.width <= width && painter.width < bestWidth) {
+        best = candidate;
+        bestWidth = painter.width;
+      }
+    }
+    painter.text = TextSpan(text: best, style: style);
+    painter.layout(maxWidth: width);
+    return best;
+  }
 }
 
-class _MiniGameShortcutsState
-    extends ConsumerState<MiniGameShortcuts> {
-  int get _columns => widget.sidebar ? 2 : 4;
+const _gap = 10.0;
+
+class _ShortcutPages extends StatefulWidget {
+  const _ShortcutPages({
+    required this.items,
+    required this.sidebar,
+    required this.columns,
+    required this.theme,
+    required this.labels,
+    required this.labelHeight,
+  });
+
+  final List<MiniGameShortcut> items;
+  final bool sidebar;
+  final int columns;
+  final AppTheme theme;
+  final List<Widget> labels;
+  final double labelHeight;
+
+  @override
+  State<_ShortcutPages> createState() => _ShortcutPagesState();
+}
+
+class _ShortcutPagesState extends State<_ShortcutPages> {
+  int get _columns => widget.columns;
   int get _rows => widget.sidebar
       ? (widget.items.length / _columns).ceil().clamp(2, 4)
       : 1;
   int get _capacity => _columns * _rows;
-  static const _gap = 10.0;
   double get _tileHeight => widget.sidebar
       ? switch (_rows) {
           2 => 118,
@@ -56,7 +170,7 @@ class _MiniGameShortcutsState
   int get _pageCount => (widget.items.length / _capacity).ceil();
 
   @override
-  void didUpdateWidget(MiniGameShortcuts oldWidget) {
+  void didUpdateWidget(_ShortcutPages oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_page >= _pageCount) _page = math.max(0, _pageCount - 1);
   }
@@ -81,16 +195,10 @@ class _MiniGameShortcutsState
 
   @override
   Widget build(BuildContext context) {
-    if (widget.items.isEmpty) return const SizedBox.shrink();
-    final theme = ref.watch(themeServiceProvider);
+    final theme = widget.theme;
     final inset = theme.layout.pagePadding;
     // 페이지 양쪽에 카드 간격을 반씩 배분하고 바깥 여백에서 그만큼 뺀다.
     final pageInset = _pageCount > 1 ? _gap / 2 : 0.0;
-    final label = theme.typo.quizSubtitle.copyWith(
-      color: theme.color.ink,
-      fontWeight: theme.typo.semiBold,
-    );
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -111,37 +219,23 @@ class _MiniGameShortcutsState
             horizontal: inset - pageInset,
           ),
           child: _pageCount == 1
-              ? _pageContent(0, theme, label)
-              : LayoutBuilder(
-                  builder: (context, constraints) {
-                    final width =
-                        constraints.maxWidth / _columns - _gap;
-                    return SizedBox(
-                      height:
-                          (_tileHeight +
-                                  _labelGap +
-                                  _labelHeight(
-                                    context,
-                                    label,
-                                    width,
-                                  )) *
-                              _rows +
-                          (_rows - 1) * _gap,
-                      child: PageView.builder(
-                        controller: _controller,
-                        scrollDirection: Axis.horizontal,
-                        onPageChanged: (i) =>
-                            setState(() => _page = i),
-                        itemCount: _pageCount,
-                        itemBuilder: (_, i) => Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: pageInset,
-                          ),
-                          child: _pageContent(i, theme, label),
-                        ),
+              ? _pageContent(0)
+              : SizedBox(
+                  height:
+                      (_tileHeight + _labelGap + widget.labelHeight) *
+                          _rows +
+                      (_rows - 1) * _gap,
+                  child: PageView.builder(
+                    controller: _controller,
+                    onPageChanged: (i) => setState(() => _page = i),
+                    itemCount: _pageCount,
+                    itemBuilder: (_, i) => Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: pageInset,
                       ),
-                    );
-                  },
+                      child: _pageContent(i),
+                    ),
+                  ),
                 ),
         ),
         if (_pageCount > 1)
@@ -158,26 +252,6 @@ class _MiniGameShortcutsState
           ),
       ],
     );
-  }
-
-  // 좌우로 넘겨도 홈의 높이가 바뀌지 않도록 가장 긴 라벨을 기준으로 잡는다.
-  double _labelHeight(
-    BuildContext context,
-    TextStyle style,
-    double width,
-  ) {
-    final painter = TextPainter(
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-    );
-    var height = 0.0;
-    for (final item in widget.items) {
-      painter.text = TextSpan(text: item.label, style: style);
-      painter.layout(maxWidth: width);
-      height = math.max(height, painter.height);
-    }
-    painter.dispose();
-    return height.ceilToDouble();
   }
 
   Widget _pageIndicator(AppTheme theme) {
@@ -211,38 +285,36 @@ class _MiniGameShortcutsState
     );
   }
 
-  Widget _pageContent(int page, AppTheme theme, TextStyle label) {
-    if (!widget.sidebar) return _row(page, theme, label);
+  Widget _pageContent(int page) {
+    if (!widget.sidebar) return _row(page);
     return Column(
       mainAxisSize: MainAxisSize.min,
       spacing: _gap,
       children: [
         for (int i = 0; i < _rows; i++)
           if ((page * _rows + i) * _columns < widget.items.length)
-            _row(page * _rows + i, theme, label),
+            _row(page * _rows + i),
       ],
     );
   }
 
-  Widget _row(int page, AppTheme theme, TextStyle label) {
+  Widget _row(int page) {
     return Row(
       spacing: _gap,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (int i = page * _columns; i < (page + 1) * _columns; i++)
           if (i < widget.items.length)
-            Expanded(child: _tile(widget.items[i], theme, label))
+            Expanded(child: _tile(i))
           else
             const Spacer(),
       ],
     );
   }
 
-  Widget _tile(
-    MiniGameShortcut item,
-    AppTheme theme,
-    TextStyle label,
-  ) {
+  Widget _tile(int index) {
+    final item = widget.items[index];
+    final theme = widget.theme;
     final size = widget.sidebar
         ? 44.0
         : theme.layout.shortcutIconSize;
@@ -273,10 +345,9 @@ class _MiniGameShortcutsState
               ),
             ),
             const SizedBox(height: _labelGap),
-            Text(
-              item.label,
-              textAlign: TextAlign.center,
-              style: label,
+            SizedBox(
+              height: widget.labelHeight,
+              child: widget.labels[index],
             ),
           ],
         ),

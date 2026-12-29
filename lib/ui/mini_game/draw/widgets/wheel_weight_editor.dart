@@ -100,7 +100,10 @@ class _MultiplierRow extends ConsumerWidget {
     final name = Text(label, style: style);
     final probability = Text(
       percent,
-      style: theme.typo.quizSubtitle.copyWith(fontSize: 15),
+      style: theme.typo.quizSubtitle.copyWith(
+        fontSize: 15,
+        color: colors.primary,
+      ),
       textAlign: TextAlign.end,
     );
     final stepper = Row(

@@ -217,7 +217,7 @@ void main() {
       await tester.drag(find.text('추첨볼'), const Offset(-260, 0));
       await _transition(tester);
       expect(find.text('2 / 2'), findsNothing);
-      await tester.tap(find.text('퀴몬 깨우기'));
+      await tester.tap(find.bySemanticsLabel('퀴몬 깨우기'));
       await _transition(tester);
       expect(find.byType(WakeScreen), findsOneWidget);
       expect(stats.miniGames.map((game) => game.name), plays);
@@ -225,7 +225,10 @@ void main() {
       await _transition(tester);
       await tester.tap(find.byTooltip('뒤로 가기'));
       await _transition(tester);
-      expect(find.text('퀴몬 깨우기').hitTestable(), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('퀴몬 깨우기').hitTestable(),
+        findsOneWidget,
+      );
       expect(stats.miniGames.map((game) => game.name), [
         'dice',
         'yut',
@@ -237,7 +240,7 @@ void main() {
         ('반응속도', 'reaction'),
         ('감각 타이머', 'sense_timer'),
       ]) {
-        await tester.tap(find.text(label));
+        await tester.tap(find.bySemanticsLabel(label));
         await _transition(tester);
         expect(find.text('1/5 회'), findsOneWidget);
         if (key == 'sense_timer') {
@@ -255,7 +258,10 @@ void main() {
         await tester.pump();
         expect(find.text('종료하기'), findsNothing);
         await _transition(tester);
-        expect(find.text(label).hitTestable(), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(label).hitTestable(),
+          findsOneWidget,
+        );
         expect(container.read(selectedQuizProvider), same(selected));
       }
       expect(stats.ids, isEmpty);

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,10 +14,12 @@ Widget _home(
   List<int> taps, {
   ScrollController? controller,
   double scale = 1,
+  double width = 390,
+  List<String> labels = _labels,
 }) {
   final items = List.generate(count, (i) {
     return MiniGameShortcut(
-      label: i < 4 ? _labels[i] : '게임 ${i + 1}',
+      label: i < labels.length ? labels[i] : '게임 ${i + 1}',
       asset: 'assets/icons/mini/${_assets[i % 4]}.svg',
       onTap: () => taps.add(i + 1),
     );
@@ -27,7 +30,7 @@ Widget _home(
         body: MediaQuery(
           data: MediaQueryData(textScaler: TextScaler.linear(scale)),
           child: SizedBox(
-            width: 320,
+            width: width,
             child: CustomScrollView(
               controller: controller,
               slivers: [
@@ -187,17 +190,108 @@ void main() {
     expect(taps, isEmpty);
   });
 
+  testWidgets('좁은 화면은 3열이고 마지막 페이지에서 화면을 넓혀도 표시와 카드가 일치한다', (
+    tester,
+  ) async {
+    final taps = <int>[];
+    await tester.pumpWidget(_home(7, taps, width: 320));
+    _expectPage(tester, 1, 3);
+    expect(find.byType(SvgPicture).hitTestable(), findsNWidgets(3));
+    final pages = find.byType(PageView);
+    for (var i = 0; i < 2; i++) {
+      await tester.drag(pages, const Offset(-220, 0));
+      await tester.pumpAndSettle();
+    }
+    _expectPage(tester, 3, 3);
+    expect(find.text('게임 7').hitTestable(), findsOneWidget);
+    await tester.pumpWidget(_home(7, taps));
+    await tester.pumpAndSettle();
+    _expectPage(tester, 2, 2);
+    expect(find.text('게임 7').hitTestable(), findsOneWidget);
+    expect(find.text('게임 5').hitTestable(), findsOneWidget);
+  });
+
+  for (final width in [320.0, 360.0, 390.0]) {
+    testWidgets(
+      '폭 $width 에서 열 글자 이름도 14 크기로 두 줄에 표시하고 페이지 높이를 유지한다',
+      (tester) async {
+        const name = '가나다라마바사아자차';
+        final taps = <int>[];
+        await tester.pumpWidget(
+          _home(5, taps, width: width, labels: [..._labels, name]),
+        );
+        final pages = find.byType(PageView);
+        final viewport = tester.getRect(pages);
+        await tester.drag(pages, const Offset(-260, 0));
+        await tester.pumpAndSettle();
+        expect(tester.getRect(pages), viewport);
+        final label = find.text(name);
+        expect(tester.widget<Text>(label).style!.fontSize, 14);
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(of: label, matching: find.byType(RichText)),
+        );
+        expect(paragraph.didExceedMaxLines, isFalse);
+        expect(paragraph.size.height, greaterThan(28));
+        expect(
+          tester.getRect(label).bottom,
+          lessThanOrEqualTo(viewport.bottom),
+        );
+        await tester.tap(label);
+        expect(taps, [5]);
+      },
+    );
+  }
+
+  testWidgets('확대 글자에서 이름은 단어 단위로 나누고 접근성 이름은 유지한다', (tester) async {
+    const names = ['퀴몬 깨우기', '반응속도', '감각 타이머'];
+    final taps = <int>[];
+    await tester.pumpWidget(
+      _home(7, taps, labels: [..._labels, ...names], scale: 1.6),
+    );
+    final pages = find.byType(PageView);
+    final viewport = tester.getRect(pages);
+    await tester.drag(pages, const Offset(-260, 0));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(pages), viewport);
+    for (final name in names) {
+      final label = find.text(name.replaceAll(' ', '\n'));
+      expect(tester.widget<Text>(label).semanticsLabel, name);
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: label, matching: find.byType(RichText)),
+      );
+      expect(paragraph.didExceedMaxLines, isFalse);
+      expect(
+        tester.getRect(label).bottom,
+        lessThanOrEqualTo(viewport.bottom),
+      );
+      await tester.tap(label);
+    }
+    expect(taps, [5, 6, 7]);
+  });
+
+  testWidgets('두 줄도 넘는 확대 이름은 길게 눌러 전체 이름을 확인한다', (tester) async {
+    const name = '가나다라마바사아자차';
+    final taps = <int>[];
+    await tester.pumpWidget(
+      _home(1, taps, width: 320, scale: 2, labels: [name]),
+    );
+    await tester.longPress(find.text(name));
+    await tester.pumpAndSettle();
+    expect(find.text(name, findRichText: true), findsNWidgets(2));
+    expect(taps, isEmpty);
+  });
+
   testWidgets('좁은 화면의 확대 글자에서도 모든 쪽의 이름을 읽고 바로가기를 누를 수 있다', (
     tester,
   ) async {
     final taps = <int>[];
-    await tester.pumpWidget(_home(5, taps, scale: 2));
+    await tester.pumpWidget(_home(5, taps, width: 320, scale: 2));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('윷 던지기'));
+    await tester.tap(find.text('윷\n던지기'));
     await tester.drag(find.byType(PageView), const Offset(-220, 0));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('게임 5'));
+    await tester.tap(find.bySemanticsLabel('게임 5'));
     expect(taps, [2, 5]);
     expect(tester.takeException(), isNull);
   });
